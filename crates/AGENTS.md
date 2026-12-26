@@ -37,8 +37,8 @@ one can find their way in the next.
 - Each algorithm's module doc names the paper or textbook it follows and
   states its assumptions. Open the reference and check its authors, title,
   year and the section behind the claim before citing it.
-- Frames and units are part of a signature's meaning. Say in the doc
-  comment which frame a value is in and what its unit is, wherever the
-  type does not.
+- Frames, units and numbers follow the
+  [conventions](../docs/conventions.md). Say in the doc comment which
+  frame a value is in and what its unit is, wherever the type does not.
 - No allocation in a loop that runs every step, every node or every
   point, where the crate's design says it must not.

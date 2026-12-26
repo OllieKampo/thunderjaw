@@ -11,6 +11,7 @@ A design change is agreed with the developer, then written here in the same bran
 | Page | What it holds |
 | --- | --- |
 | [Overview](overview.md) | Goals and non-goals, the architecture, the shared conventions, every crate at a glance and the build order |
+| [Conventions](conventions.md) | Frames, units, rotations and numbers: the rules every crate, the app and Python follow |
 | [Repository](repository.md) | The workspace layout, the shape of a crate, the dependencies between crates, what is public, licensing and publishing |
 | [Algorithms](algorithms.md) | The loop the algorithms form, what each release adds, what the set can build, and the gaps and choices that were settled |
 | [Demos](demos.md) | The six headline demos, the supporting ones and the rules each follows |

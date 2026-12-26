@@ -95,7 +95,7 @@ The Python package sits beside the app. A binding crate under `python/` uses eve
 
 ### Shared conventions
 
-These are written down in 0.1.0 and enforced in `thunderjaw-core`:
+These are the main ones, enforced in `thunderjaw-core`. The full list for frames, units and numbers is on the [conventions page](conventions.md).
 
 - **Frames.** Right-handed, x forward, y left, z up. Every transform names its source and target frame.
 - **Units.** SI throughout: metres, seconds, radians.
