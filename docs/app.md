@@ -22,7 +22,7 @@ Workspace names are working titles. The app is not a published crate.
 ### How an app is built
 
 - **Simulation runs in Rust at a fixed step.** The front end never advances the world, so an app session and a headless run of the same scenario give the same result.
-- **State crosses to the front end as binary frames.** Point clouds and maps are too large for JSON, so each frame is a packed buffer sent over a Tauri channel.
+- **State crosses to the front end as binary frames.** Point clouds and maps are too large for JSON, so each frame is a packed buffer sent over a Tauri channel. Decided (26 December 2026): what is drawn, such as positions, clouds and maps, goes as `f32`, and what is read, such as times, estimates and errors, goes as `f64`. A number that a view shows is worked out in Rust, never from drawn positions. A world far from its origin is shifted to a near one in Rust before it is cast.
 - **The front end draws with WebGL in the webview.** It holds no simulation logic.
 - **Shared parts live in two places.** An unpublished Rust crate holds the Tauri commands and frame encoding. A front-end package holds the 3D view, the plots and the parameter panels. The 3D view draws with three.js, since rendering is not the subject (decided 21 December 2026).
 - **Every app view is also a test.** The scenario behind a view runs headless in CI with a fixed seed and checks a number, such as final position error.
