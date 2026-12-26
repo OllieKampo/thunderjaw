@@ -21,7 +21,8 @@ You need [Rust](https://rustup.rs), [uv](https://docs.astral.sh/uv/) and
 `rust-toolchain.toml`.
 
 ```sh
-just check    # everything CI checks
+just check    # what CI checks on every system
+just oldest   # the tests on the oldest Rust version we support
 just status   # the branch, its plan and the open milestones
 ```
 

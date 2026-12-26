@@ -12,7 +12,7 @@ python := "uv run --no-project python"
 default:
     @just --list
 
-# Everything CI checks, in the order that fails fastest.
+# Everything CI checks but `oldest`, in the order that fails fastest.
 check: rules test-tools fmt-check lint test docs targets
 
 # Format the Rust in place.
@@ -30,6 +30,11 @@ lint:
 # Run the tests: `just test` or `just test core`.
 test crate="":
     cargo test {{ if crate == "" { "--workspace" } else { "-p thunderjaw-" + crate } }} --all-features
+
+# Run the tests on the oldest Rust version the crates support. It builds
+# everything again, so `check` leaves it out and CI gives it a job.
+oldest:
+    {{ python }} tools/oldest.py
 
 # Build the API docs, which fails on a warning.
 docs:

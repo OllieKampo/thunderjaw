@@ -36,7 +36,7 @@ The crate's README, its docs and the changelog change in the commit that changes
 
 ## Commit points
 
-- [ ] `build: set the oldest Rust version and test it in CI`: step 1
+- [x] `build: set the oldest Rust version and test it in CI`: step 1
 - [ ] `build(core): take every maths function from one library`: step 2
 - [ ] `feat(core): add the number type and the vector names`: step 3
 - [ ] `feat(core): add the angle helpers`: step 4
@@ -51,7 +51,7 @@ The crate's README, its docs and the changelog change in the commit that changes
 
 ## Next step
 
-Step 1: `rust-version` in the root `Cargo.toml`, `tools/oldest.py`, `just oldest` and its CI job.
+Step 2: the nalgebra dependency, `clippy.toml`, and the check in `tools/rules.py` that nalgebra's `std` stays off.
 
 ## In progress
 

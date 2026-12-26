@@ -57,3 +57,12 @@ jobs:
       # The command a contributor runs, whole, since 0.1.0 promises that it
       # passes on all three.
       - run: uvx --from rust-just just check
+
+  oldest:
+    name: Oldest Rust version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - uses: Swatinem/rust-cache@v2
+      - run: uvx --from rust-just just oldest

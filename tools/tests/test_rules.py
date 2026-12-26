@@ -95,6 +95,7 @@ None.
 CRATE = """[package]
 name = "thunderjaw-core"
 version.workspace = true
+rust-version.workspace = true
 publish = false
 
 [lints]
@@ -301,8 +302,12 @@ class Crates(Repository):
         self.assertEqual(rules.check_crates(self.root), [])
 
     def test_a_version_of_its_own_is_refused(self) -> None:
-        self.crate(CRATE.replace("version.workspace = true", 'version = "0.2.0"'))
-        self.assert_problem(rules.check_crates(self.root), "version.workspace = true")
+        self.crate(CRATE.replace("\nversion.workspace = true", '\nversion = "0.2.0"'))
+        self.assert_problem(rules.check_crates(self.root), "(version.workspace = true)")
+
+    def test_an_oldest_rust_version_of_its_own_is_refused(self) -> None:
+        self.crate(CRATE.replace("rust-version.workspace = true\n", ""))
+        self.assert_problem(rules.check_crates(self.root), "rust-version.workspace")
 
     def test_a_crate_needs_a_row_in_the_dependency_table(self) -> None:
         self.crate(CRATE.replace("thunderjaw-core", "thunderjaw-new"), "thunderjaw-new")

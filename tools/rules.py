@@ -342,6 +342,11 @@ def check_crates(root: Path) -> list[str]:
                 f"{where} must take its version from the workspace "
                 "(version.workspace = true): every crate carries the release's"
             )
+        if package.get("rust-version") != {"workspace": True}:
+            problems.append(
+                f"{where} must take its oldest Rust version from the workspace "
+                "(rust-version.workspace = true), which `just oldest` tests"
+            )
         if manifest.get("lints") != {"workspace": True}:
             problems.append(f"{where} must take its lints from the workspace")
         if not (crate / "README.md").is_file():
