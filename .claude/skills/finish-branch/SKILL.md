@@ -5,8 +5,11 @@ description: Finish a branch before its pull request opens. Update it, run the c
 
 # Finish a branch
 
-1. **Update.** `git fetch origin`, then `git merge origin/main`. Pull
-   requests are squash-merged, so a merge commit here costs nothing.
+1. **Update.** `git fetch origin`, then `git merge origin/main` if `main`
+   has moved. Pull requests are merged with a merge commit and never
+   squashed, so every commit of the branch lands on `main`. Look through
+   `git log origin/main..`: each commit is one logical change with a
+   Conventional Commits subject, and none holds anything private.
 
 2. **Check.** `just check` must pass. A change users would notice has its
    entry in the open release's file in `changelogs/`, starting with the

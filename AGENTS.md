@@ -77,7 +77,9 @@ folders, and a line here, when they are built.
 - A change that users would notice gets an entry in the open release's
   file in `changelogs/`, in the same commit, starting with the crate's
   name. Any other change gets one line under **Internal changes**.
-- Never commit to `main`. Pull requests are squash-merged.
+- Never commit to `main`. Pull requests are merged with a merge commit
+  and never squashed, so each commit of a branch stays in `main`'s
+  history as it was pushed.
 - Finish a branch with the `finish-branch` skill. Open the pull request
   only when the developer asks.
 - The `release` skill ships a release once every goal of its milestone is

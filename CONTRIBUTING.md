@@ -24,7 +24,9 @@ usually an issue, not a pull request.
 4. Run `just check`. CI runs the same checks.
 5. Open a pull request titled `<type>(<crate>): <summary>`, such as
    `fix(core): keep the frame tree's root when a frame is removed`. Pull
-   requests are squash-merged, so the title becomes the commit.
+   requests are merged with a merge commit and are not squashed, so
+   every commit lands on `main` as it is. Give each one a subject of
+   the same form.
 
 A change that users would notice needs a line in the open release's file
 in [`changelogs/`](changelogs/), starting with the crate's name.
