@@ -61,13 +61,13 @@ pub trait Occupancy<const D: usize, T: Float = f64> {
     fn is_free(&self, point: &Point<T, D>) -> bool;
     fn is_segment_free(&self, from: &Point<T, D>, to: &Point<T, D>) -> bool;
     // Four more queries, each with a default body, so simple maps need no new code
-    // (decided 22 December 2026; the names are proposals).
+    // (decided 22 December 2026, and their names on 26 December 2026).
     fn state(&self, point: &Point<T, D>) -> CellState;  // Free, Occupied or Unknown
     fn clearance(&self, point: &Point<T, D>) -> Option<T>;  // distance to the nearest obstacle, where the map knows it
     fn first_hit(&self, from: &Point<T, D>, to: &Point<T, D>) -> Option<Point<T, D>>;  // where a segment is first blocked
-    fn cost(&self, point: &Point<T, D>) -> T;  // extra cost of passing here, zero in open space
-    // And one for robots with a width (decided 23 December 2026)
-    // . It walks along the segment by the clearance, unless a map can sweep a circle.
+    fn cost(&self, point: &Point<T, D>) -> T;  // extra cost of passing here for each metre, zero in open space
+    // And one for robots with a width (decided 23 December 2026). It walks along the
+    // segment by the clearance, unless a map can sweep a circle.
     fn is_sweep_free(&self, from: &Point<T, D>, to: &Point<T, D>, radius: T) -> bool;
 }
 
@@ -125,7 +125,14 @@ pub trait Env {
 }
 ```
 
-**Decided (22 December 2026).** `Occupancy` answers four more questions, each with a default body so the simulator's world and simple maps need no new code: whether a point is free, occupied or unknown; the distance to the nearest obstacle, where the map knows it; where a segment is first blocked; and a cost. The Explorer uses the first, and planners that keep away from walls use the distance and the cost. The names and exact signatures are proposals, settled when 0.1.0 starts. A fifth question was decided on 23 December 2026: whether a round robot can go along a segment.
+**Decided (22 December 2026).** `Occupancy` answers four more questions, each with a default body so the simulator's world and simple maps need no new code: whether a point is free, occupied or unknown; the distance to the nearest obstacle, where the map knows it; where a segment is first blocked; and a cost. The Explorer uses the first, and planners that keep away from walls use the distance and the cost. A fifth question was decided on 23 December 2026: whether a round robot can go along a segment.
+
+**Decided (26 December 2026).** The queries stay separate, with the names and signatures above, and their answers mean the following.
+
+- **`is_free` and `state` can differ.** `is_free` says whether a planner may go there, and `state` says what the map knows. A hopeful view of a map lets a robot into unknown space and still calls it unknown.
+- **No clearance means that the map cannot say how far.** It does not mean that the place is free or blocked, so a planner then asks `is_free`. The default gives none.
+- **A cost is extra metres per metre.** A cost of 1 makes a metre count as two. It is never negative.
+- **A map that wraps another passes on every question.** One that it forgets falls back to the default without a word, so a test asks a wrapper and what it wraps the same questions.
 
 **Decided (22 December 2026).** `Planner::plan` takes a budget and a stop signal and returns a typed outcome. The Navigator can then cap or stop any planner in one way, and can tell a found path from the best so far, a spent budget, a cancelled search, a blocked start, a blocked goal and no path. The types and their names were decided on 23 December 2026: the budget counts nodes and a time limit is one kind of stop, a search that is kept lives in a `Route` beside the planner, and planners take the world as `&dyn Occupancy`. Neither roadmaps nor improving a path in place needs a trait of its own, as decided the same day: a roadmap that has been built is a planner, and RRT\* goes on improving its path through its route.
 
