@@ -1,0 +1,50 @@
+[package]
+name = "thunderjaw"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Robotics algorithms and a simulator to try them in"
+[features]
+# What a robot needs, on or off a computer with a screen.
+default = ["std", "filters", "tracking", "cloud", "mapping", "slam", "planning", "control", "nav"]
+filters = ["dep:thunderjaw-filters"]
+tracking = ["dep:thunderjaw-tracking"]
+cloud = ["dep:thunderjaw-cloud"]
+mapping = ["dep:thunderjaw-mapping"]
+slam = ["dep:thunderjaw-slam"]
+planning = ["dep:thunderjaw-planning"]
+control = ["dep:thunderjaw-control"]
+nav = ["dep:thunderjaw-nav"]
+# What it needs to be simulated, trained, reached from outside and measured. Where two of these
+# work together, having both is enough.
+sim = ["dep:thunderjaw-sim", "thunderjaw-link?/sim", "thunderjaw-lab?/sim"]
+dynamics = ["dep:thunderjaw-dynamics", "thunderjaw-sim?/dynamics"]
+gym = ["dep:thunderjaw-gym"]
+link = ["dep:thunderjaw-link"]
+lab = ["dep:thunderjaw-lab"]
+# Other tools' formats.
+mcap = ["sim", "thunderjaw-sim/mcap"]
+mavlink = ["link", "thunderjaw-link/mavlink"]
+# For all that is turned on.
+serde = [
+    "thunderjaw-core/serde", "thunderjaw-filters?/serde", "thunderjaw-tracking?/serde", "thunderjaw-cloud?/serde",
+    "thunderjaw-mapping?/serde", "thunderjaw-slam?/serde", "thunderjaw-planning?/serde", "thunderjaw-control?/serde",
+    "thunderjaw-nav?/serde", "thunderjaw-dynamics?/serde",
+]
+std = ["thunderjaw-core/std", "thunderjaw-filters?/std", "thunderjaw-control?/std"]
+full = ["default", "sim", "dynamics", "gym", "link", "lab", "mcap", "mavlink", "serde"]
+[dependencies]
+thunderjaw-core = { path = "../thunderjaw-core", default-features = false }
+thunderjaw-filters = { path = "../thunderjaw-filters", default-features = false, optional = true }
+thunderjaw-tracking = { path = "../thunderjaw-tracking", optional = true }
+thunderjaw-cloud = { path = "../thunderjaw-cloud", optional = true }
+thunderjaw-mapping = { path = "../thunderjaw-mapping", optional = true }
+thunderjaw-slam = { path = "../thunderjaw-slam", optional = true }
+thunderjaw-planning = { path = "../thunderjaw-planning", optional = true }
+thunderjaw-control = { path = "../thunderjaw-control", default-features = false, optional = true }
+thunderjaw-nav = { path = "../thunderjaw-nav", optional = true }
+thunderjaw-sim = { path = "../thunderjaw-sim", optional = true }
+thunderjaw-dynamics = { path = "../thunderjaw-dynamics", optional = true }
+thunderjaw-gym = { path = "../thunderjaw-gym", optional = true }
+thunderjaw-link = { path = "../thunderjaw-link", optional = true }
+thunderjaw-lab = { path = "../thunderjaw-lab", optional = true }

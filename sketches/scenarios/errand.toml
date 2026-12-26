@@ -1,0 +1,96 @@
+# H5. A robot on four legs fetches something from a house at the far end of a yard. It has never seen
+# the place. On the way somebody pushes it.
+format = 1
+seed = 1
+step = 0.002
+duration = 170.0
+
+[world.generate]
+place = { yard = { height = 0.04, spacing = 0.8, crates = 10, door_width = 1.0 } }
+size = [14.0, 8.0]
+seed = 1
+robot_radius = 0.4 # there is a way 80 cm wide or more, 12 cm more than it needs on its map
+
+[[robots]]
+name = "dog"
+start = { x = 0.8, y = 0.8, z = -0.013, yaw = 0.5 }
+
+[robots.model.dynamic]
+file = "quadruped.xml"
+posture = "stand"
+leave_out = ["own contact"]
+gains = { stiffness = 10.0, damping = 0.3 }
+
+[[robots.sensors]]
+name = "joints"
+hz = 50.0
+sensor = { joint_encoders = { resolution = 0.001, velocity_noise = 0.05 } }
+faults = { loss = 0.02 }
+
+[[robots.sensors]]
+name = "feet"
+hz = 50.0
+sensor = { foot_switches = { threshold = 3.0 } }
+faults = { loss = 0.02 }
+
+[[robots.sensors]]
+name = "imu"
+hz = 250.0
+sensor = { imu = {} }
+faults = { loss = 0.02 }
+
+[[robots.sensors]]
+name = "lidar"
+hz = 10.0
+at = { z = 0.12 }
+# It turns ten times a second while the robot sways. What it says comes late, or not at all.
+sensor = { lidar3 = { beams = 360, sweep = 0.1 } }
+faults = { delay = 0.03, jitter = 0.02, loss = 0.05 }
+
+[[script]]
+time = 0.5
+robot = "dog"
+order = { goal = { x = 11.55, y = 6.0 } }
+
+[[script]]
+time = 12.0
+robot = "dog"
+order = { push = { force = [0.0, 10.0, 0.0], time = 0.1 } }
+
+[[pass]]
+name = "falls"
+measure = { fallen = { robot = "dog" } }
+at_most = 0.0
+because = "asked for"
+
+[[pass]]
+name = "bumps"
+measure = { collisions = { robot = "dog" } }
+at_most = 0.0
+because = "asked for"
+
+[[pass]]
+name = "seconds there"
+measure = { note = "at the goal" }
+at_most = 90.0
+
+[[pass]]
+name = "seconds there and back"
+measure = { note = "back" }
+at_most = 160.0
+because = "twice the usual 78 s, over 200 fresh yards"
+
+[[pass]]
+name = "walks as it is told"
+measure = { speed_error = { robot = "dog" } }
+at_most = 0.1
+because = "a fifth of its top speed; it is off by 0.03 m/s, over whole strides"
+
+[[pass]]
+name = "metres off"
+measure = { note = "metres off" }
+at_most = 0.5
+when = "always"
+because = "at worst 0.34 in 100 fresh yards, with and without sensor faults, and 0.15 in the middle"
+
+[program.errand]

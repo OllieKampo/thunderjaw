@@ -1,0 +1,32 @@
+[package]
+name = "thunderjaw-python"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+[lib]
+name = "_core"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+[dependencies]
+thunderjaw-core = { path = "../crates/thunderjaw-core" }
+thunderjaw-filters = { path = "../crates/thunderjaw-filters" }
+thunderjaw-sim = { path = "../crates/thunderjaw-sim", features = ["mcap", "dynamics"] }
+thunderjaw-tracking = { path = "../crates/thunderjaw-tracking" }
+thunderjaw-planning = { path = "../crates/thunderjaw-planning" }
+thunderjaw-control = { path = "../crates/thunderjaw-control" }
+thunderjaw-dynamics = { path = "../crates/thunderjaw-dynamics" }
+thunderjaw-nav = { path = "../crates/thunderjaw-nav" }
+thunderjaw-gym = { path = "../crates/thunderjaw-gym" }
+thunderjaw-cloud = { path = "../crates/thunderjaw-cloud" }
+thunderjaw-mapping = { path = "../crates/thunderjaw-mapping" }
+thunderjaw-slam = { path = "../crates/thunderjaw-slam" }
+thunderjaw-link = { path = "../crates/thunderjaw-link", features = ["sim", "mavlink"] }
+thunderjaw-lab = { path = "../crates/thunderjaw-lab", features = ["sim"] }
+thunderjaw-demos = { path = "../demos" }
+nalgebra = { workspace = true, features = ["convert-bytemuck"] }
+bytemuck = "1"
+pyo3 = { version = "0.30", features = ["abi3-py312", "experimental-inspect"] }
+numpy = "0.30"
+rayon = "1.12"
+toml = "1.2"

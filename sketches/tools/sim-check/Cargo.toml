@@ -1,0 +1,23 @@
+[package]
+name = "thunderjaw-sim-check"
+version = "0.0.0"
+edition.workspace = true
+publish = false
+[lib]
+crate-type = ["rlib", "cdylib"]
+[dependencies]
+thunderjaw-core = { path = "../../crates/thunderjaw-core" }
+thunderjaw-sim = { path = "../../crates/thunderjaw-sim", features = ["dynamics"] }
+thunderjaw-dynamics = { path = "../../crates/thunderjaw-dynamics" }
+thunderjaw-filters = { path = "../../crates/thunderjaw-filters", features = ["serde"] }
+thunderjaw-tracking = { path = "../../crates/thunderjaw-tracking" }
+thunderjaw-lab = { path = "../../crates/thunderjaw-lab" }
+thunderjaw-planning = { path = "../../crates/thunderjaw-planning" }
+thunderjaw-control = { path = "../../crates/thunderjaw-control" }
+thunderjaw-gym = { path = "../../crates/thunderjaw-gym" }
+thunderjaw-nav = { path = "../../crates/thunderjaw-nav" }
+thunderjaw-mapping = { path = "../../crates/thunderjaw-mapping" }
+thunderjaw-cloud = { path = "../../crates/thunderjaw-cloud" }
+thunderjaw-slam = { path = "../../crates/thunderjaw-slam" }
+thunderjaw-demos = { path = "../../demos" }
+nalgebra = { workspace = true }

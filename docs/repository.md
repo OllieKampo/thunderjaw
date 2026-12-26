@@ -37,7 +37,8 @@ thunderjaw/
 ├── python/                 the Python package and its binding crate, shown under Python bindings
 ├── scenarios/              scenario files for the app, tests and benchmarks
 ├── reference/              MuJoCo comparison scripts, in Python on the official mujoco package (decided 22 December 2026), and recorded trajectories
-├── docs/                   the design, one page for each crate
+├── sketches/               the frozen trial code behind the API sketches: a Cargo workspace of its own, outside the checks
+├── docs/                   the design, one page for each crate, with the views of the app and the API sketches
 ├── planning/               milestones, roadmaps, branch plans and decisions (decided 24 December 2026)
 └── changelogs/             one file for each release
 ```

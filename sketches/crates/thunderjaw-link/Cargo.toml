@@ -1,0 +1,36 @@
+[package]
+name = "thunderjaw-link"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+thunderjaw-core = { path = "../thunderjaw-core", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+postcard = { version = "1.2", features = ["use-std"] } # as in a log
+thunderjaw-sim = { path = "../thunderjaw-sim", optional = true }
+mavlink = { version = "0.21", default-features = false, features = ["std", "dialect-common"], optional = true }
+
+[features]
+sim = ["dep:thunderjaw-sim"] # the server that steps a simulation
+mavlink = ["dep:mavlink"]    # the bridge to MAVLink
+
+[dev-dependencies]
+mavlink = { version = "0.21", default-features = false, features = ["std", "dialect-common"] }
+thunderjaw-sim = { path = "../thunderjaw-sim" }
+thunderjaw-control = { path = "../thunderjaw-control" }
+thunderjaw-nav = { path = "../thunderjaw-nav" }
+thunderjaw-mapping = { path = "../thunderjaw-mapping" }
+thunderjaw-planning = { path = "../thunderjaw-planning" }
+
+[[test]]
+name = "drive"
+required-features = ["sim"]
+
+[[test]]
+name = "pilots"
+required-features = ["sim"]
+
+[[test]]
+name = "bridge"
+required-features = ["sim", "mavlink"]

@@ -1,0 +1,9 @@
+# Python adds the turned-round operator to any class that has the plain one.
+thunderjaw\..*\.__radd__
+thunderjaw\..*\.__rmul__
+# The compiled module lists its names in __all__ only when it is asked to.
+thunderjaw\._core(\..*)?\.__all__
+# Its arrays are properties made by a macro, which the generator cannot see.
+thunderjaw\._core\.gym\.Robots\.__getattr__
+# Needs the extra rsl-rl.
+thunderjaw\.gym\.rsl_rl

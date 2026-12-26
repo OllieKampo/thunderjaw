@@ -30,6 +30,9 @@ before changing the crate. A folder with rules of its own has its own
   decisions. [`planning/README.md`](planning/README.md) explains each
   record.
 - `changelogs/`: one file for each release.
+- `sketches/`: the frozen trial code behind the API sketches in
+  `docs/sketches/`. Read it, and never change it or depend on it. What a
+  crate takes from it goes through the branch's plan, tests and review.
 - `tools/`: the scripts behind the `just` recipes.
 - `.claude/`: the skills, the agents and the hooks of this workflow.
 

@@ -1,0 +1,22 @@
+[package]
+name = "thunderjaw-slam"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+serde = ["dep:serde", "thunderjaw-core/serde", "thunderjaw-cloud/serde", "thunderjaw-mapping/serde", "thunderjaw-filters/serde"]
+
+[dependencies]
+thunderjaw-core = { path = "../thunderjaw-core" }
+thunderjaw-cloud = { path = "../thunderjaw-cloud" }
+thunderjaw-filters = { path = "../thunderjaw-filters" }
+thunderjaw-mapping = { path = "../thunderjaw-mapping" }
+nalgebra = { workspace = true }
+serde = { version = "1", features = ["derive"], optional = true }
+
+[dev-dependencies]
+thunderjaw-control = { path = "../thunderjaw-control" }
+thunderjaw-nav = { path = "../thunderjaw-nav" }
+thunderjaw-planning = { path = "../thunderjaw-planning" }
+thunderjaw-sim = { path = "../thunderjaw-sim" }

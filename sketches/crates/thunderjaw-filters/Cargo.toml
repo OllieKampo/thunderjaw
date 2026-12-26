@@ -1,0 +1,19 @@
+[package]
+name = "thunderjaw-filters"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["std"]
+std = ["alloc", "thunderjaw-core/std"]
+alloc = ["thunderjaw-core/alloc", "nalgebra/alloc"] # the forms sized at run time
+serde = ["dep:serde", "thunderjaw-core/serde"]
+
+[dependencies]
+thunderjaw-core = { path = "../thunderjaw-core", default-features = false }
+nalgebra = { workspace = true }
+serde = { version = "1", default-features = false, features = ["derive"], optional = true }
+
+[dev-dependencies]
+thunderjaw-sim = { path = "../thunderjaw-sim" }

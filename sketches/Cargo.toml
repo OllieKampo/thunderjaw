@@ -1,0 +1,12 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "demos", "tools/*", "python"]
+default-members = ["crates/*", "demos"]
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+[workspace.dependencies]
+nalgebra = { version = "0.35", default-features = false, features = ["libm-force"] }
+[profile.dev]
+opt-level = 1

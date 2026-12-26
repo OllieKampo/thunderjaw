@@ -18,6 +18,7 @@ A design change is agreed with the developer, then written here in the same bran
 | [Views of the app](views.md) | A drawing of each view, as an image and as an HTML file |
 | [Python](python.md) | What the Python package offers, the rules that keep it from costing the crates anything, and its steps |
 | [Training and testing a gait](gait.md) | What a simulator needs before a walking policy can be trusted in it |
+| [API sketches](sketches/README.md) | Indicative Rust and Python for every part of the planned API, in twenty chunks, with what each chunk's code was checked against |
 
 ## The crates
 

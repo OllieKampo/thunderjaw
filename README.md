@@ -10,7 +10,9 @@ writing Rust.
 > and the development workflow are in place, and
 > [`thunderjaw-core`](crates/thunderjaw-core/) is an empty crate. The
 > design is in [`docs/`](docs/README.md), and the twelve releases that
-> lead to 1.0.0 are in [`planning/`](planning/README.md).
+> lead to 1.0.0 are in [`planning/`](planning/README.md). The
+> [API sketches](docs/sketches/README.md) try the planned API in code, and
+> [Views of the app](docs/views.md) draws each view.
 
 ## Developing
 

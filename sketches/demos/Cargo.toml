@@ -1,0 +1,15 @@
+[package]
+name = "thunderjaw-demos"
+version.workspace = true
+edition.workspace = true
+publish = false # it comes with the app and with the Python package
+[features]
+default = ["errand", "fleet"]
+errand = ["thunderjaw/gym"]  # it walks by a trained policy
+fleet = ["thunderjaw/link"]  # it takes orders from other programs, though not in a browser
+[dependencies]
+thunderjaw = { path = "../crates/thunderjaw", features = ["sim", "dynamics", "lab", "serde"] } # and nothing beside it
+serde = { version = "1", features = ["derive"] }
+[[bin]]
+name = "thunderjaw-demo"
+path = "src/bin/demo.rs"
