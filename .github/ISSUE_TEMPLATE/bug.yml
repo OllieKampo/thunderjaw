@@ -1,0 +1,34 @@
+name: Bug
+description: Something in a Thunderjaw crate or the app does not behave as documented.
+labels: [bug]
+body:
+  - type: input
+    id: part
+    attributes:
+      label: Crate or app, and version
+      description: A release, or the commit if you built it yourself.
+      placeholder: thunderjaw-core at commit 1a2b3c4
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Rust version and platform
+      placeholder: Rust 1.101.0, Windows 11 x86_64
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Smallest example that shows it
+      description: Code, or the scenario file and seed.
+      render: rust
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened
+      description: Include the full error message if there is one.
+    validations:
+      required: true

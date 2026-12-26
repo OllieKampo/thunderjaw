@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rules:
+    name: Rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v7
+      - name: Check the repository's rules
+        if: github.event_name != 'pull_request'
+        run: uv run --no-project python tools/rules.py --ci
+      - name: Check the repository's rules and the pull request
+        if: github.event_name == 'pull_request'
+        env:
+          # Passed through the environment, never pasted into the script.
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: >
+          uv run --no-project python tools/rules.py --ci
+          --base "$BASE" --pr-title "$PR_TITLE"
+      - name: Test the scripts in tools/
+        run: uvx --from rust-just just test-tools
+
+  lint:
+    name: Format, lint, docs and targets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - uses: Swatinem/rust-cache@v2
+      - run: uvx --from rust-just just fmt-check lint docs targets
+
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - uses: Swatinem/rust-cache@v2
+      - run: uvx --from rust-just just test
