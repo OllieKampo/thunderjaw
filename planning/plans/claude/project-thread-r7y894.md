@@ -40,7 +40,7 @@ The crate's README, its docs and the changelog change in the commit that changes
 - [x] `build(core): take every maths function from one library`: step 2
 - [x] `feat(core): add the number type and the vector names`: step 3
 - [x] `feat(core): add the angle helpers`: step 4
-- [ ] `test(core): hold the maths functions to stored bits`: step 5
+- [x] `test(core): hold the maths functions to stored bits`: step 5
 
 ## Checks
 
@@ -51,7 +51,7 @@ The crate's README, its docs and the changelog change in the commit that changes
 
 ## Next step
 
-Step 5: `tests/same_bits.rs`.
+All five commit points are done. Finish the branch with the `finish-branch` skill: records, description, review, pull request.
 
 ## In progress
 
@@ -59,6 +59,7 @@ Nothing.
 
 ## Decisions
 
+- 2026-12-26: the stored bits are one number for each of 33 functions and each type, and not one for each type, so that a failure on a system that is not at hand says which function differs.
 - 2026-12-26: `wrap_angle` and `angle_between` are in `src/angles.rs` with `Angles`, and not in `src/math.rs`, so that all about angles is in one file. `Angles` also gets `contains`.
 - 2026-12-26: nalgebra is passed on in step 2 and not step 3, since cargo warns about a dependency that nothing uses. The `alloc` feature and `clippy.toml` are as planned.
 - 2026-12-26: the developer agreed the plan, and asked for the pull request to be opened once the branch is reviewed.

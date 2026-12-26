@@ -209,11 +209,12 @@ Every random draw in Thunderjaw comes from a generator the caller hands in, so a
 
 ## The same result on every platform
 
-The same source and the pinned toolchain give the same result on x86-64, aarch64 and wasm32. This covers every crate that computes, which is all but `link` (decided 22 and 26 December 2026). Rust leaves the precision of `sin`, `exp` and their kind open, so four rules keep the promise.
+The same source and the pinned toolchain give the same result on x86-64, aarch64 and wasm32. This covers every crate that computes, which is all but `link` (decided 22 and 26 December 2026). Rust leaves the precision of `sin`, `exp` and their kind open, so five rules keep the promise.
 
 - **One maths library.** nalgebra is built with `libm-force`, so every function called on a `T: Float` comes from the `libm` crate on every target. parry3d has a switch of its own for the same.
 - **No platform maths.** `x.sin()` on a plain `f64` goes to the platform's library. Clippy refuses it and its kind (`clippy.toml` lists them). Square roots and rounding are exact everywhere and stay allowed.
 - **No fast matrix kernels.** nalgebra's `std` feature brings matrix products that choose their instructions by processor. No build of ours turns it on, and `just rules` checks that none does.
+- **Stored results.** A test in `core` holds each maths function to the bits it gave when they were stored, in both types. CI runs it on Linux, macOS and Windows, so on Intel and on ARM.
 - **A run to compare.** Each covered crate has a run whose result CI compares across the platforms, from 0.2.0. A NaN is compared as a NaN and not by its bits, which Rust leaves open.
 
 What it costs, measured with the trial code on 26 December 2026. One run of each on an Intel Xeon at 2.1 GHz with Rust 1.101.0 and nalgebra 0.35.0, compared with each platform's own maths and the kernels on:

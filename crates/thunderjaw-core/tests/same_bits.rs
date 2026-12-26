@@ -1,0 +1,169 @@
+//! The maths functions give the same result on every platform, to the last
+//! bit. CI runs this on Linux, macOS and Windows, on Intel and on ARM.
+//!
+//! Each function runs over a thousand numbers. The bits of its results are
+//! folded into one number, which is compared with the one stored here.
+
+use thunderjaw_core::{Float, Matrix, Rotation, Vector3, wrap_angle};
+
+/// What each function gave when it was stored, in `f32` and in `f64`.
+#[rustfmt::skip]
+const STORED: &[(&str, u64, u64)] = &[
+    ("exp", 0x062e7ad1777383bf, 0xf20e3a09d57dd006),
+    ("exp2", 0xbf42334b7210e3ad, 0x4bc5b30e2f41f404),
+    ("exp_m1", 0x0a8abcd6a1489b56, 0xf6fe9b4146c48b26),
+    ("ln", 0xee6db2244abca138, 0x5b8016f323049bc3),
+    ("ln_1p", 0xf5fa37a20e438799, 0x505b5b28db788052),
+    ("log2", 0x0f0bf265f8f24cd1, 0x4c63f57231a2d92a),
+    ("log10", 0x9d9b12669ab90d35, 0xfc17d5429d5b34f9),
+    ("log", 0xd5ecd28345360f50, 0xf8a851bb9ba22486),
+    ("powf", 0xf9a1bb645b6dbcb3, 0x2727eabc865fd68a),
+    ("powi", 0x1de64d3c01b9238c, 0x93aabf175aa1760f),
+    ("sqrt", 0x1f40c588c9bca232, 0x3e281a5481d71267),
+    ("cbrt", 0xd3ba0f111743e31d, 0x92164bddeafb7946),
+    ("hypot", 0x3e2e4c0d9f984737, 0xc207207ba30d2dc4),
+    ("sin", 0x58f124647a15355b, 0xc7306e1104ebcc4b),
+    ("cos", 0xf4ea652bc56c4f6b, 0x412fe8f1afb1eb5c),
+    ("tan", 0x1f2b59ec0d383491, 0x11e1a9f8109d8e77),
+    ("asin", 0x6501f56929a30ac6, 0x120b3e84a13b4c00),
+    ("acos", 0x67fff684f2648c8b, 0xd795938c83b1b237),
+    ("atan", 0x490f925309be424c, 0x931dbbdb17b56bca),
+    ("atan2", 0x5380f699cf9a44ea, 0xd4263d0c6f12e6bd),
+    ("sinh", 0x340b75e5cdd87c97, 0xdcfb847ed18942e1),
+    ("cosh", 0xc07cd50208df6d4c, 0xbc0b8156bc4b57fe),
+    ("tanh", 0xa1607a1655b75776, 0x4bc277f939b9bec0),
+    ("asinh", 0x1dfe99d517028823, 0x1e898a94947b7baa),
+    ("acosh", 0x925c659bda43bcb2, 0xc6de88fef263f6d6),
+    ("atanh", 0x32de41abe22def96, 0xda702400588c03e3),
+    ("round", 0x523849f549665a43, 0x523849f549665a43),
+    ("mul_add", 0x322bb11ff27945a5, 0xb4fea17282f05b0e),
+    ("wrap_angle", 0x49b1252584a0f442, 0x9ecb4328a7760b07),
+    ("rotate", 0x54269bfab1200a6f, 0xc7ae1ff4d177a9bc),
+    ("scaled_axis", 0x365e18af4b5693f7, 0xabfc72e1116f9c24),
+    ("euler_angles", 0xd7700ffb13361c8e, 0xf4fea9bcaa1f4ce7),
+    ("matrix product", 0x3bdec83d84dce61d, 0x3abb1b9dc2c39ff0),
+];
+
+const HELP: &str = "\
+If every system shows the same new numbers, a change here or in a dependency
+changed what the function gives. Store the new ones, and say in the changelog
+that runs no longer match those of the release before.
+If only this system shows them, it breaks the promise that a run is the same
+everywhere. Look for a function that does not come from the libm crate, and
+do not store the numbers.";
+
+/// Folds the bits of every result into one number. No step loses anything,
+/// so one bit that differs in one result always shows.
+fn fold<T: Float>(name: &str, results: impl IntoIterator<Item = T>) -> u64 {
+    results.into_iter().fold(0, |so_far, result| {
+        // The bits of a NaN may differ, so none may take part.
+        assert!(
+            !result.to_f64().is_nan(),
+            "{name} gave a result that is not a number"
+        );
+        // The multiplication spreads a bit upwards, and the shift back down.
+        let mixed = (so_far ^ result.to_f64().to_bits()).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        mixed ^ (mixed >> 32)
+    })
+}
+
+/// A thousand numbers from the first to just before the last.
+fn between<T: Float>(first: f64, last: f64) -> impl Iterator<Item = T> {
+    (0..1000).map(move |i| T::lit(first + (last - first) * f64::from(i) / 1000.0))
+}
+
+fn results<T: Float>() -> Vec<(&'static str, u64)> {
+    let l = T::lit;
+    let over = |name, (first, last), function: fn(T) -> T| {
+        (name, fold(name, between(first, last).map(function)))
+    };
+    // A rotation for each number, about an axis that changes as well.
+    let rotation = |x: T| Rotation::from_scaled_axis(Vector3::new(x, l(0.7) - x, l(0.3) * x));
+    let numbers = || between::<T>(-1.7, 1.7);
+    // A matrix of the size a filter for a pose in space would have.
+    let matrix = |x: T| {
+        Matrix::<T, 6, 6>::from_fn(|row, column| {
+            let apart = l(row as f64 - column as f64);
+            (x - apart * apart * l(0.1)).exp()
+        })
+    };
+
+    let mut all = vec![
+        over("exp", (-20.0, 20.0), T::exp),
+        over("exp2", (-20.0, 20.0), T::exp2),
+        over("exp_m1", (-2.0, 2.0), T::exp_m1),
+        over("ln", (0.001, 50.0), T::ln),
+        over("ln_1p", (-0.9, 9.0), T::ln_1p),
+        over("log2", (0.001, 50.0), T::log2),
+        over("log10", (0.001, 50.0), T::log10),
+        over("log", (0.001, 50.0), |x| x.log(T::lit(3.0))),
+        over("powf", (0.001, 50.0), |x| x.powf(T::lit(1.3))),
+        over("powi", (-5.0, 5.0), |x| x.powi(3)),
+        over("sqrt", (0.0, 50.0), T::sqrt),
+        over("cbrt", (-50.0, 50.0), T::cbrt),
+        over("hypot", (-50.0, 50.0), |x| x.hypot(T::lit(0.7))),
+        over("sin", (-50.0, 50.0), T::sin),
+        over("cos", (-50.0, 50.0), T::cos),
+        over("tan", (-50.0, 50.0), T::tan),
+        over("asin", (-1.0, 1.0), T::asin),
+        over("acos", (-1.0, 1.0), T::acos),
+        over("atan", (-50.0, 50.0), T::atan),
+        over("atan2", (-50.0, 50.0), |x| x.atan2(T::lit(-0.7))),
+        over("sinh", (-5.0, 5.0), T::sinh),
+        over("cosh", (-5.0, 5.0), T::cosh),
+        over("tanh", (-5.0, 5.0), T::tanh),
+        over("asinh", (-50.0, 50.0), T::asinh),
+        over("acosh", (1.0, 50.0), T::acosh),
+        over("atanh", (-0.99, 0.99), T::atanh),
+        over("round", (-50.0, 50.0), T::round),
+        over("mul_add", (-50.0, 50.0), |x| x.mul_add(x, T::lit(0.1))),
+        over("wrap_angle", (-50.0, 50.0), wrap_angle),
+    ];
+    let mut add = |name, results: Vec<T>| all.push((name, fold(name, results)));
+    let rotated = |x| rotation(x) * rotation(l(0.4) * x) * Vector3::new(l(1.0), x, l(-2.0));
+    add(
+        "rotate",
+        numbers().flat_map(|x| <[T; 3]>::from(rotated(x))).collect(),
+    );
+    let axis = |x| rotation(x).scaled_axis();
+    add(
+        "scaled_axis",
+        numbers().flat_map(|x| <[T; 3]>::from(axis(x))).collect(),
+    );
+    let angles = |x| rotation(x).euler_angles();
+    add(
+        "euler_angles",
+        numbers().flat_map(|x| <[T; 3]>::from(angles(x))).collect(),
+    );
+    let product = |x| matrix(x) * matrix(-x);
+    add(
+        "matrix product",
+        numbers()
+            .flat_map(|x| product(x).as_slice().to_vec())
+            .collect(),
+    );
+    all
+}
+
+#[test]
+fn the_maths_functions_give_the_stored_bits() {
+    let found: Vec<_> = results::<f32>()
+        .into_iter()
+        .zip(results::<f64>())
+        .map(|((name, single), (_, double))| (name, single, double))
+        .collect();
+    if found == STORED {
+        return;
+    }
+    let mut table = String::new();
+    for row in &found {
+        let mark = if STORED.contains(row) {
+            ""
+        } else {
+            " // differs"
+        };
+        let (name, single, double) = row;
+        table += &format!("    ({name:?}, {single:#018x}, {double:#018x}),{mark}\n");
+    }
+    panic!("the results differ from the stored ones. {HELP}\n{table}");
+}
