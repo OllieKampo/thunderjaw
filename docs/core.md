@@ -203,7 +203,7 @@ Every random draw in Thunderjaw comes from a generator the caller hands in, so a
 - **How it works.** `Rng` wraps one named generator algorithm from the `rand` family. A scalar Gaussian is drawn directly. A multivariate Gaussian is drawn as the mean plus the Cholesky factor of the covariance times a vector of unit normals.
 - **Streams.** A child generator is derived from a parent seed and an index, so each sensor and each training environment owns a stream that does not depend on the order in which the others are stepped.
 - **Decided (19 December 2026).** The generator is ChaCha8, fixed by name and never taken from `rand`'s default, because `rand` does not promise that its default generator stays the same between versions. ChaCha8's output is defined by a published algorithm, so a seed means the same run on every version and platform.
-- **Limits.** The same seed gives the same result on the same build, and on every platform as the next section says. How Thunderjaw's own draws are made from ChaCha8 is a proposal, settled when 0.2.0 starts.
+- **Limits.** The same seed gives the same result on the same build, and on every platform as the next section says. How Thunderjaw's own draws are made from ChaCha8 is a proposal, settled in 0.1.0 before the generator is built.
 - **Follows.** Box and Muller (1958) or the ziggurat method of Marsaglia and Tsang (2000) for the normal draw, whichever the chosen `rand` distribution uses.
 
 ## The same result on every platform
