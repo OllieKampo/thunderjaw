@@ -37,7 +37,7 @@ Many environments advanced together across CPU cores.
 - **How it works.** Each environment owns its state and its own generator, seeded from the batch seed and its index. A `rayon` pool steps them in parallel, each writing into its own row of one shared array.
 - **Why it repeats exactly.** No environment reads another's state or generator, so the result is the same on one thread or sixty-four.
 - **Decided (24 December 2026).** An environment that ends resets itself within the same step, which is what batched training code expects. The last observation of the attempt that ended comes beside it.
-- **Limits.** Environments run on CPU cores, as GPU physics is a non-goal. MuJoCo Playground, which the quadruped trains in first, steps its physics on a GPU. Thunderjaw may therefore train more slowly at large batch sizes, and the 0.8.0 gate records the speed without setting a target.
+- **Limits.** Environments run on CPU cores, as GPU physics is a non-goal. A simulator that steps its physics on a GPU, as MuJoCo Playground does, is faster at large batch sizes. Thunderjaw may therefore train more slowly there, and the 0.8.0 gate records the speed without setting a target.
 
 ## Randomisation (`Randomizer`)
 

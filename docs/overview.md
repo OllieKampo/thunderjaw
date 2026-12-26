@@ -180,7 +180,7 @@ Decided (24 December 2026): the two share two parts that have no robotics in the
 
 The simulator's first walking robot is a real quadruped. Thunderjaw gives it filter and control code that builds `no_std`, SLAM and path planning for its later stage, and a second simulator to train and test its walking policy in. It gives Thunderjaw its MuJoCo model and fitted actuator model, and a real robot to check the simulator against. What of it is public is in [Repository](repository.md#what-is-public).
 
-The quadruped never waits on Thunderjaw. Its first walking policy trains in MuJoCo Playground. Thunderjaw joins as a second simulator once it passes the checks in [Training and testing a gait](gait.md).
+The quadruped never waits on Thunderjaw. Its first walking policy trains in MuJoCo. Thunderjaw joins as a second simulator once it passes the checks in [Training and testing a gait](gait.md).
 
 ## Build order
 

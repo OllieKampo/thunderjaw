@@ -1,6 +1,6 @@
 # Training and testing a gait
 
-Thunderjaw can train the quadruped's walking policy and test it under the robot's own control code. The quadruped's plan does not wait for this: its first policy trains in MuJoCo Playground, and MuJoCo is the reference Thunderjaw is measured against.
+Thunderjaw can train the quadruped's walking policy and test it under the robot's own control code. The quadruped's plan does not wait for this: its first policy trains in MuJoCo, which is also the reference Thunderjaw is measured against.
 
 ### What the simulator needs
 
@@ -12,7 +12,7 @@ Thunderjaw can train the quadruped's walking policy and test it under the robot'
 | The same actuators | Torque-speed limit, gearbox friction and command delay, fitted to the same bench logs |
 | Randomisation | Mass, friction, motor strength and delay vary per environment, with pushes and terrain added |
 | Parallel environments | Many copies of a world stepped across CPU cores, with observations and actions as batched arrays |
-| Python | A package the quadruped's RSL-RL training code can use in place of MuJoCo Playground |
+| Python | A package the quadruped's RSL-RL training code can use as its simulator |
 
 The first five belong to `thunderjaw-dynamics` and `thunderjaw-sim`. The last two are `thunderjaw-gym`, which Python reaches through the bindings under `python/`.
 
