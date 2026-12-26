@@ -1,0 +1,19 @@
+[package]
+name = "thunderjaw-core"
+description = "The shared types every Thunderjaw crate builds on."
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+# Nothing goes to crates.io before 0.4.0, the first published release.
+publish = false
+
+[features]
+default = ["std"]
+std = ["alloc"]
+alloc = []
+
+[lints]
+workspace = true
