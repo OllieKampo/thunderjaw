@@ -38,7 +38,7 @@ The crate's README, its docs and the changelog change in the commit that changes
 
 - [x] `build: set the oldest Rust version and test it in CI`: step 1
 - [x] `build(core): take every maths function from one library`: step 2
-- [ ] `feat(core): add the number type and the vector names`: step 3
+- [x] `feat(core): add the number type and the vector names`: step 3
 - [ ] `feat(core): add the angle helpers`: step 4
 - [ ] `test(core): hold the maths functions to stored bits`: step 5
 
@@ -51,7 +51,7 @@ The crate's README, its docs and the changelog change in the commit that changes
 
 ## Next step
 
-Step 3: `src/math.rs` with `Float`, the names over nalgebra and `GRAVITY`.
+Step 4: `wrap_angle` and `angle_between` in `src/math.rs`, and `src/angles.rs`.
 
 ## In progress
 
