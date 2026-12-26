@@ -132,7 +132,7 @@ A sixteenth crate under `python/` holds the Python bindings. It is not published
 | `thunderjaw-gym` | Training environments | Cart-pole and pendulum tasks (0.7.0); many copies of a world stepped in parallel across CPU cores, resets, randomised mass, friction, motor strength and delay, batched observations and actions, a small runner for a trained policy, bound into the Python package by the crate under python/ (0.8.0) | More robots and tasks, Thunderjaw's own PPO |
 | `thunderjaw-link` | External control | Command and telemetry interface for simulated robots, covered on the [link page](link.md); it depends on core alone, with the simulator server behind a feature; its protocol is Thunderjaw's own schema, with MAVLink as an optional bridge (0.11.0) | Fleet-level commands |
 | `thunderjaw-lab` | Benchmarking and tuning | Experiment runner over seeded trials, seed sweeps, grid and random search (0.3.0); CMA-ES and Gaussian-process Bayesian optimisation (0.4.0); successive halving (0.7.0); Pareto multi-objective search (0.9.0) | A process protocol so programs in any language can be scored |
-| `thunderjaw` | Umbrella | Feature-gated re-exports of every crate (from 0.4.0) |  |
+| `thunderjaw` | Umbrella | Re-exports of core (0.1.0); feature-gated re-exports of every crate (0.4.0) |  |
 
 The first plan named filters, tracking, point clouds, mapping, SLAM, path planning and 3D robot simulation. The foundation crate, the control crate, the split of simulation into three crates, the interface crate and the umbrella were added by this design.
 
@@ -184,16 +184,16 @@ The quadruped never waits on Thunderjaw. Its first walking policy trains in MuJo
 
 ## Build order
 
-The simulator comes first, because every other crate needs it for data, tests and an app view. The first published release is 0.4.0, when a robot can estimate its state, plan a path and follow it. The table below sums up each release; the milestones hold the full lists and are the source for timing (decided 20 December 2026). The gait work in 0.5.0 to 0.8.0 needs only 0.1.0 and 0.2.0, so work on it may start once 0.2.0 is done and run alongside 0.3.0 and 0.4.0, but releases still ship in number order (decided 20 December 2026).
+The simulator comes first, because every other crate needs it for data, tests and an app view. The first full public release is 0.4.0, when a robot can estimate its state, plan a path and follow it. Before it, only `core` and the umbrella crate are published, from 0.1.0 (decided 26 December 2026). The table below sums up each release; the milestones hold the full lists and are the source for timing (decided 20 December 2026). The gait work in 0.5.0 to 0.8.0 needs only 0.1.0 and 0.2.0, so work on it may start once 0.2.0 is done and run alongside 0.3.0 and 0.4.0, but releases still ship in number order (decided 20 December 2026).
 
 The releases that carry this order to version 1.0.0 are set out in the [milestones](../planning/README.md).
 
 | Release | Builds | Done when |
 | --- | --- | --- |
-| 0.1.0 Foundations | Workspace, `core` with the frame tree and the shared velocity command, written conventions, CI, the app shell | The shell opens and draws an empty world; `core` passes its transform and frame tests |
+| 0.1.0 Foundations | Workspace, `core` with the frame tree and the shared velocity command, written conventions, CI, the app shell, `core` and the umbrella crate on crates.io | The shell opens and draws an empty world; `core` passes its transform and frame tests |
 | 0.2.0 Simulator spine | `sim` with kinematic robots, a world, the clock, odometry, IMU, GPS and 2D lidar sensors, scenario scripts, the headless runner, recording and replay | A differential-drive robot drives a scripted route headless and in the shell, and the two logs match |
 | 0.3.0 Estimation | `filters`, `tracking`, `lab`, the Estimation workspace | A filter localises the 0.2.0 robot from noisy sensors within a stated error, and several targets are tracked through crossings |
-| 0.4.0 Planning and control, first public release | `planning`, `control`, `nav`, the world generator, the Planning workspace, the umbrella crate, the Planner race in the browser | The robot plans a path through a drawn world and follows it, H1 Planner race passes its scenario, and the browser Planner race loads and runs |
+| 0.4.0 Planning and control, first public release | `planning`, `control`, `nav`, the world generator, the Planning workspace, the umbrella crate's features, the Planner race in the browser | The robot plans a path through a drawn world and follows it, H1 Planner race passes its scenario, and the browser Planner race loads and runs |
 | 0.5.0 Articulated dynamics | `dynamics`, the quadrotor, 3D grid search and the Planning workspace's 3D view, dynamic robots in `sim` | Free fall, a pendulum and a joint swing on the quadruped's model stay within a tight tolerance of MuJoCo (contact-free gates, decided 22 December 2026) |
 | 0.6.0 Contact and actuators | Contact with ground, walls and boxes, terrain, actuators, joint limits, leg inverse kinematics | The quadruped's MuJoCo model loads and stands, and the drop and standing tests pass physical bands such as rest height and settling time (contact gates, decided 22 December 2026) |
 | 0.7.0 Gait testing | The quadruped's robot loop linked to the simulator, the walking view of the Simulator workspace, the gym crate started unpublished with the cart-pole and pendulum tasks, leg odometry | A policy trained in MuJoCo trots at 0.5 m/s in Thunderjaw under the quadruped's own Rust loop |
