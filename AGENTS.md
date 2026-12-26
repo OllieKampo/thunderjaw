@@ -1,0 +1,93 @@
+# Working in this repository
+
+Thunderjaw is a robotics stack written from scratch in Rust: estimation,
+point clouds, mapping, SLAM, planning, control and a simulator that feeds
+them, on one set of types. A desktop app runs each algorithm as an
+interactive simulation, and a Python package offers the same features.
+
+The design is in [`docs/`](docs/README.md), one page for each crate, and
+the reasons behind it are in `planning/decisions/`. Read a crate's page
+before changing the crate. A folder with rules of its own has its own
+`AGENTS.md`, such as [`crates/AGENTS.md`](crates/AGENTS.md).
+
+## Commands
+
+| Command | Does |
+| --- | --- |
+| `just check` | Everything CI checks. A change is done when this passes |
+| `just test core` | One crate's tests |
+| `just fmt` | Formats the Rust |
+| `just targets` | Builds for a Cortex-M4F without the standard library, and for the browser |
+| `just rules` | Checks the word limits, the records, the crates and the links |
+| `just status` | The branch, its plan and the open milestones |
+
+## Where things live
+
+- `crates/thunderjaw-<name>/`: the published crates, one folder each.
+  `thunderjaw-core` holds every type that crosses a crate boundary.
+- `docs/`: the design.
+- `planning/`: a milestone for each release, roadmaps, branch plans and
+  decisions. [`planning/README.md`](planning/README.md) explains each
+  record.
+- `changelogs/`: one file for each release.
+- `tools/`: the scripts behind the `just` recipes.
+- `.claude/`: the skills, the agents and the hooks of this workflow.
+
+The app, the demos, the scenarios and the Python package get their
+folders, and a line here, when they are built.
+
+## Rules no tool checks
+
+- Every robotics algorithm is written here. Other crates supply only
+  fundamentals, such as linear algebra, serialisation and file formats.
+- The same seed gives the same result. Nothing reads a clock, a global
+  random generator or the order threads happen to finish in.
+- Every behaviour change has a test, and tests are deterministic.
+- A claim that something is faster or more accurate comes with its
+  numbers, what it was compared with, the seed and the machine.
+- Check a fact that can change, such as a dependency's latest version or
+  what it supports, at its source. Do not recall it.
+- Comments say why, not what.
+- Nothing private is ever committed. The repository is public, and
+  deleting a file later does not remove it from the history.
+- Say plainly when you disagree with a request or see a risk in it,
+  before doing the work.
+
+## Workflow
+
+- A release is a milestone. The `start-milestone` skill opens one: it
+  settles what the design left open for that release, with the developer,
+  one question at a time.
+- Work on a milestone goal starts with the `plan-branch` skill. Write no
+  code until the developer agrees the plan. A goal too big for one branch
+  gets a roadmap first, with the `plan-roadmap` skill.
+- A small fix needs no plan. Branch from an up-to-date `main` and go.
+- Name branches `<type>/<short-name>`, such as `feat/frame-tree`.
+- A commit is one logical change that passes `just check`. On a branch
+  with a plan, each commit ticks its box and brings **Next step** and
+  **In progress** up to date in the same commit, so a new session can
+  resume from the repository alone.
+- Commit subjects and pull request titles are Conventional Commits:
+  `<type>(<crate>): <summary>`, with type `feat`, `fix`, `perf`,
+  `refactor`, `docs`, `test`, `build`, `ci` or `chore`, the crate's short
+  name such as `core`, a lowercase summary and no full stop.
+- A change that users would notice gets an entry in the open release's
+  file in `changelogs/`, in the same commit, starting with the crate's
+  name. Any other change gets one line under **Internal changes**.
+- Never commit to `main`. Pull requests are squash-merged.
+- Finish a branch with the `finish-branch` skill. Open the pull request
+  only when the developer asks.
+- The `release` skill ships a release once every goal of its milestone is
+  settled. Releases ship in number order.
+- A decision that constrains later work is a dated entry in
+  `planning/decisions/<area>.md`. Do not argue a recorded decision again:
+  replace it with a new entry that says why.
+- When a choice is the developer's, give the options, your pick and the
+  reason, and wait for the answer before writing it down. Record whether
+  they made the decision or accepted your proposal.
+- Bugs and follow-ups are GitHub issues, not files in the repository. A
+  bug found while doing something else becomes an issue, and the branch
+  at hand carries on.
+
+Follow a skill whether or not your tool loads skills: each is a short
+Markdown file in `.claude/skills/<name>/SKILL.md`.
