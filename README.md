@@ -6,5 +6,30 @@ one set of types. A desktop app runs each algorithm as an interactive
 simulation, and a Python package offers the same features without
 writing Rust.
 
-> **Status: early.** Nothing is released yet. The repository is being set
-> up, and the design, the roadmap and the first crate follow.
+> **Status: early.** Nothing is released yet. The workspace, the checks
+> and the development workflow are in place, and
+> [`thunderjaw-core`](crates/thunderjaw-core/) is an empty crate. The
+> design and the roadmap are being moved into [`docs/`](docs/README.md)
+> and [`planning/`](planning/README.md).
+
+## Developing
+
+You need [Rust](https://rustup.rs), [uv](https://docs.astral.sh/uv/) and
+[just](https://just.systems). rustup reads the Rust version from
+`rust-toolchain.toml`.
+
+```sh
+just check    # everything CI checks
+just status   # the branch, its plan and the open milestones
+```
+
+[`AGENTS.md`](AGENTS.md) has the rules for working here, for people and
+for AI agents alike. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to
+propose a change, and [`SECURITY.md`](SECURITY.md) how to report a
+security problem.
+
+## Licence
+
+Licensed under either of [Apache License 2.0](LICENSE-APACHE) or
+[MIT](LICENSE-MIT), at your option. Unless you say otherwise, any
+contribution you submit is licensed the same way, with no further terms.

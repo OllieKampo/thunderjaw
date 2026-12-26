@@ -20,3 +20,6 @@ __pycache__/
 .DS_Store
 .claude/settings.local.json
 .claude/worktrees/
+
+# Local list for the private-names check (see tools/rules.py)
+.private-names
