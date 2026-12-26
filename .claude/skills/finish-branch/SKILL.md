@@ -83,8 +83,9 @@ description: Finish a branch before its pull request opens. Update it, run the c
 
    ```sh
    git push
-   gh pr create --title "<title>" --body-file target/pr.md
+   tail -n +3 target/pr.md | gh api 'repos/{owner}/{repo}/pulls' \
+     -f title='<title>' -f head='<branch>' -f base=main -F body=@-
    ```
 
-   Leave the title line out of the body. Once it is open, write its
-   number into the roadmap phase's row, if the branch had one.
+   A cloud session refuses `gh pr create`. Then write the number into the
+   roadmap phase's row, if the branch had one.

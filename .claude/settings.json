@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "just status",
+            "command": "uv run --no-project python \"${CLAUDE_PROJECT_DIR}/tools/status.py\"",
             "timeout": 30
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "just stop-hook",
+            "command": "uv run --no-project python \"${CLAUDE_PROJECT_DIR}/tools/status.py\" --stop-hook",
             "timeout": 30
           }
         ]
