@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-r7y894`
 
-**Status:** Draft
+**Status:** Agreed 2026-12-26
 
 **Part of:** phase 1 of the [core crate's roadmap](../../roadmaps/core.md), for G7 and G9 of [0.1.0](../../milestones/0.1.md)
 
@@ -51,7 +51,7 @@ The crate's README, its docs and the changelog change in the commit that changes
 
 ## Next step
 
-The plan waits for the developer's agreement. No code before it.
+Step 1: `rust-version` in the root `Cargo.toml`, `tools/oldest.py`, `just oldest` and its CI job.
 
 ## In progress
 
@@ -59,6 +59,7 @@ Nothing.
 
 ## Decisions
 
+- 2026-12-26: the developer agreed the plan, and asked for the pull request to be opened once the branch is reviewed.
 - 2026-12-26: core passes on nalgebra whole, so that a user has the version our functions take (accepted by the developer, in `decisions/core.md`).
 - 2026-12-26: the oldest Rust version is 1.89, raised only when something needed asks for more (accepted by the developer).
 - 2026-12-26: the branch keeps the name the session was given, as `AGENTS.md` says.
