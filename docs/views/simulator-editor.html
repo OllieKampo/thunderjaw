@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thunderjaw: Simulator: scenario editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Instrument+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.tj{--display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font:400 13px/1.45 var(--body);color:var(--ink);background:var(--paper);box-sizing:border-box;width:100%}
+.tj.dark{--paper:#0f161c;--panel:#151e26;--raise:#1b2631;--ink:#e4eaf0;--muted:#8d9cab;--line:#2a3742;--accent:#22d3ee;--accent2:#e4608f;--scan:#8f9be6;--onaccent:#0f161c;color-scheme:dark}
+.tj.light{--paper:#eef1f4;--panel:#e2e7ec;--raise:#f7f9fb;--ink:#14202b;--muted:#536373;--line:#c3ccd5;--accent:#0598bc;--accent2:#b3245c;--scan:#5560a8;--onaccent:#14202b;color-scheme:light}
+.tj *,.tj *::before,.tj *::after{box-sizing:border-box}
+.tj button,.tj input{font:inherit;color:inherit}
+.tj :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{display:grid;height:900px;grid-template-rows:48px minmax(0,1fr) 26px;grid-template-columns:minmax(0,1fr)}
+.tb{display:flex;align-items:center;gap:14px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line);min-width:0}
+.brand{font:700 21px/1 var(--display);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap}
+.brand span{color:var(--muted);font-weight:600}
+.tabs{display:flex;align-items:stretch;height:100%;gap:2px}
+.tab{display:flex;align-items:center;padding:0 10px;font:500 11.5px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent}
+.tab:hover{color:var(--ink)}
+.tab[aria-current]{color:var(--ink);border-bottom-color:var(--accent)}
+.tabsep{flex:none;width:1px;margin:11px 6px;background:var(--line)}
+.tb .tabs .tab{padding:0 8px}
+.grow{flex:1 1 auto}
+.dd{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--paper);padding:6px 10px;font:500 11.5px/1.2 var(--mono);cursor:pointer;white-space:nowrap}
+.dd svg{width:12px;height:12px}
+.dd.ws{font:600 13px/1.2 var(--display);text-transform:uppercase;letter-spacing:.03em}
+.tp{display:flex;align-items:center;gap:4px}
+.ib{width:30px;height:30px;border:1px solid var(--line);background:var(--paper);display:inline-grid;place-items:center;cursor:pointer;padding:0;flex:none}
+.ib svg{width:15px;height:15px}
+.ib.on{background:var(--accent2);border-color:var(--accent2);color:var(--paper)}
+.clock{font:500 12px/1.1 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock small{display:block;font-size:10px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--accent2);background:none;padding:6px 11px;font:500 11.5px/1.2 var(--mono);cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--accent2);color:var(--paper)}
+.btn.pri{background:var(--accent2);color:var(--paper)}
+.btn svg{width:13px;height:13px}
+.badge{font:600 10px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:4px 6px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.badge.live{border-color:var(--accent);color:var(--ink)}
+.badge.live::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px}
+.bd{display:grid;min-height:0;grid-template-columns:240px minmax(0,1fr) 300px}
+.side{background:var(--panel);overflow:auto;min-height:0}
+.side.l{border-right:1px solid var(--line)}
+.side.r{border-left:1px solid var(--line)}
+.ct{display:grid;min-height:0;grid-template-rows:minmax(0,1fr) 210px}
+.ct.nodock{grid-template-rows:minmax(0,1fr)}
+.pn{padding:12px 14px;border-bottom:1px solid var(--line)}
+.ph{margin:0 0 8px;font:600 15px/1.1 var(--display);text-transform:uppercase;letter-spacing:.04em;color:var(--accent2)}
+.ph small{font:400 10.5px/1 var(--mono);color:var(--muted);text-transform:none;letter-spacing:0;margin-left:6px}
+.note{margin:6px 0 0;font-size:11.5px;line-height:1.4;color:var(--muted)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:3px 0;font-size:12.5px}
+.row>span:first-child{color:var(--muted)}
+.row svg{width:14px;height:14px;vertical-align:-2px;margin-left:6px}
+.row>span:last-child{font:500 12px/1.3 var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 8px;padding:4px 0;font-size:12.5px;align-items:baseline}
+.sl label{color:var(--muted)}
+.sl output{font:500 12px/1.3 var(--mono);font-variant-numeric:tabular-nums}
+.sl input{grid-column:1/-1;width:100%;margin:3px 0 0;accent-color:var(--accent2)}
+.seg{display:flex;flex-wrap:wrap;padding-left:1px}
+.seg button{border:1px solid var(--accent2);background:none;padding:5px 9px;margin:0 0 -1px -1px;font:500 11px/1.2 var(--mono);cursor:pointer;white-space:nowrap}
+.seg button.on{background:var(--accent2);color:var(--paper)}
+.seg button:disabled{border-color:var(--line);color:var(--muted);cursor:not-allowed}
+.fl{display:block;margin:8px 0 4px;font:500 10.5px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.ck{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 0;cursor:pointer}
+.ck input{accent-color:var(--accent2);margin:0;width:14px;height:14px;flex:none}
+.ck .k{margin-left:auto}
+.ck em{font-style:normal;font:400 10.5px/1 var(--mono);color:var(--muted)}
+.k{display:inline-block;width:16px;height:0;border-top:3px solid var(--muted);flex:none}
+.k.dash{border-top-style:dashed;border-top-width:2px}
+.k.dot{width:8px;height:8px;border:0;border-radius:50%;background:var(--muted)}
+.k.sq{width:10px;height:10px;border:0;background:var(--muted)}
+.c-acc{border-color:var(--accent)!important}.k.dot.c-acc,.k.sq.c-acc{background:var(--accent)}
+.c-acc2{border-color:var(--accent2)!important}.k.dot.c-acc2,.k.sq.c-acc2{background:var(--accent2)}
+.c-scan{border-color:var(--scan)!important}.k.dot.c-scan,.k.sq.c-scan{background:var(--scan)}
+.c-ink{border-color:var(--ink)!important}.k.dot.c-ink,.k.sq.c-ink{background:var(--ink)}
+.c-muted{border-color:var(--muted)!important}
+.tree{list-style:none;margin:0;padding:0;font-size:12.5px}
+.tree li{padding:3px 6px;display:flex;align-items:center;gap:7px}
+.tree li.sel{background:var(--raise);outline:1px solid var(--accent);outline-offset:-1px}
+.tree li .m{font:400 10.5px/1 var(--mono);color:var(--muted);margin-left:auto}
+.tree .i1{padding-left:20px}.tree .i2{padding-left:34px}
+.vp{position:relative;background:var(--paper);overflow:hidden;min-height:0}
+.vp>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ov{position:absolute;display:flex;gap:6px;align-items:center}
+.chip{background:var(--panel);border:1px solid var(--line);padding:4px 8px;font:500 11px/1.3 var(--mono);white-space:nowrap}
+.chip b{font-weight:600}
+.vh{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);font:500 11px/1.3 var(--mono)}
+.vh h3{margin:0;font:600 15px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;color:var(--accent2)}
+.vh .m{margin-left:auto;color:var(--muted)}
+.split{display:grid;gap:1px;background:var(--line);min-height:0;position:relative}
+.dock{border-top:1px solid var(--line);background:var(--panel);display:grid;grid-template-rows:32px minmax(0,1fr);min-height:0}
+.dtabs{display:flex;align-items:stretch;gap:2px;padding:0 8px;border-bottom:1px solid var(--line)}
+.dtabs .tab{font-size:11px}
+.dbody{display:grid;gap:16px;padding:10px 14px;min-height:0;overflow:hidden}
+.pl{margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0}
+.pl figcaption{display:flex;justify-content:space-between;gap:8px;font:500 11px/1.3 var(--mono);color:var(--ink);margin-bottom:4px}
+.pl figcaption span{color:var(--muted);font-weight:400}
+.pl .box{position:relative;border-left:1px solid var(--line);border-bottom:1px solid var(--line);min-height:0}
+.pl .box svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
+.pl .ax{display:flex;justify-content:space-between;font:400 10px/1.2 var(--mono);color:var(--muted);padding-top:3px}
+.pl .y{position:absolute;left:4px;font:400 10px/1 var(--mono);color:var(--muted)}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font:400 11px/1.3 var(--mono);color:var(--muted);align-items:center}
+.lg span{display:inline-flex;align-items:center;gap:6px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:0}
+.st{background:var(--panel);padding:7px 9px;min-width:0}
+.st dt{font:500 10px/1.25 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.st dd{margin:3px 0 0;font:500 17px/1.1 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.st dd small{font-size:11px;color:var(--muted);font-weight:400;margin-left:3px}
+.pc{list-style:none;margin:0;padding:0;font-size:12.5px}
+.pc li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:start;padding:4px 0;border-bottom:1px solid var(--line)}
+.pc li:last-child{border-bottom:0}
+.pill{font:600 9.5px/1 var(--mono);letter-spacing:.05em;padding:3px 5px;border:1px solid var(--line);color:var(--muted);text-transform:uppercase;white-space:nowrap;margin-top:1px}
+.pill.ok{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+.pill.bad{background:var(--accent2);border-color:var(--accent2);color:var(--paper)}
+.pill.run{border-color:var(--accent);color:var(--ink)}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:12px}
+.t th,.t td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.t thead th{font:500 10px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500}
+.t td.n,.t th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.t tbody th{font-weight:500}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.t.tight{font-size:11.5px}.t.tight th,.t.tight td{padding:5px 4px;white-space:nowrap}
+.t tr.sel td,.t tr.sel th{background:var(--raise)}
+.sb{display:flex;align-items:center;gap:18px;padding:0 12px;border-top:1px solid var(--line);background:var(--panel);font:400 10.5px/1 var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden}
+.sb b{color:var(--ink);font-weight:500}
+.dotlive{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:0}
+.callout{position:absolute;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--onaccent);font:700 12px/24px var(--mono);text-align:center;z-index:3}
+.f-paper{fill:var(--paper)}.f-panel{fill:var(--panel)}.f-raise{fill:var(--raise)}.f-ink{fill:var(--ink)}.f-muted{fill:var(--muted)}.f-line{fill:var(--line)}.f-acc{fill:var(--accent)}.f-acc2{fill:var(--accent2)}.f-scan{fill:var(--scan)}.f-none{fill:none}
+.s-ink{stroke:var(--ink)}.s-muted{stroke:var(--muted)}.s-line{stroke:var(--line)}.s-acc{stroke:var(--accent)}.s-acc2{stroke:var(--accent2)}.s-scan{stroke:var(--scan)}.s-paper{stroke:var(--paper)}.s-panel{stroke:var(--panel)}
+.tj svg text{font-family:var(--mono);font-size:11px}
+.halo{paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round}.tx-ink{fill:var(--ink)}.tx-muted{fill:var(--muted)}.tx-paper{fill:var(--paper)}.tx-on{fill:var(--onaccent)}
+@media (max-width:980px){
+.app{height:auto;grid-template-rows:auto}
+.tb{flex-wrap:wrap;padding:8px 12px;gap:10px}
+.tabs{height:36px;flex-wrap:wrap}
+.bd,.bd.race{grid-template-columns:minmax(0,1fr)!important}
+.ct{order:-1;grid-template-rows:auto!important}
+.vp,.split{min-height:440px}
+.split{grid-template-columns:minmax(0,1fr)!important}
+.dock{grid-template-rows:auto}
+.dbody{grid-template-columns:minmax(0,1fr)!important;overflow:visible}
+.pl .box{min-height:120px}
+.side{overflow:visible}
+.side.l,.side.r{border:0;border-top:1px solid var(--line)}
+.sb{flex-wrap:wrap;height:auto;padding:8px 12px;gap:8px 18px}
+.callout{display:none}
+.cards4{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media (prefers-reduced-motion:reduce){.tj *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="tj app dark" style="">
+<header class="tb">
+<span class="brand">Thunderjaw</span>
+<button class="dd ws" type="button" aria-haspopup="listbox" aria-label="Workspace">Simulator<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+<nav class="tabs" aria-label="Views"><a class="tab" href="simulator-world.html">World</a><a class="tab" href="simulator-walking.html">Walking</a><a class="tab" href="simulator-editor.html" aria-current="page">Editor</a><a class="tab" href="simulator-connections.html">Connections</a><span class="tabsep" aria-hidden="true"></span><a class="tab" href="shell-scenarios.html">Scenarios</a><a class="tab" href="shell-replay.html">Replay</a><a class="tab" href="lab-pareto.html">Lab</a></nav>
+<span class="grow"></span>
+
+<button class="dd" type="button" aria-haspopup="listbox">crowd_hall.toml · seed 3310<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+<div class="tp"><button class="ib on" type="button" aria-label="Run scenario"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v9l7.5-4.5z"></path></svg></button><button class="ib" type="button" aria-label="Step one tick"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3.5v9l6-4.5zM12.5 3.5v9"></path></svg></button><button class="dd" type="button" aria-haspopup="listbox" aria-label="Simulation speed">1×<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button></div>
+<span class="clock"><small>Sim time</small>00:00.000</span>
+<span class="badge">Editing</span>
+<button class="ib" type="button" aria-label="Record run"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="4"></circle></svg></button>
+<button class="ib" type="button" aria-label="Switch to light theme" data-theme-toggle><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5"></circle><path d="M8 3a5 5 0 0 0 0 10z" fill="currentColor"></path></svg></button>
+</header><div class="bd"><aside class="side l" aria-label="Palette"><section class="pn"><h2 class="ph">Shapes</h2><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px"><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10"></rect></svg>Box</button><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13.5l11-11"></path><path d="M2.5 10.5l8-8M5.5 13.5l8-8"></path></svg>Wall</button><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10"></rect></svg>Cylinder</button><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10"></rect></svg>Height field</button></div></section><section class="pn"><h2 class="ph">Robots</h2><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px"><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.5l8 5.5-3.5.8 2 3.7-1.6.9-2-3.7L4 12z"></path></svg>Diff drive</button><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.5l8 5.5-3.5.8 2 3.7-1.6.9-2-3.7L4 12z"></path></svg>Ackermann</button><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.5l8 5.5-3.5.8 2 3.7-1.6.9-2-3.7L4 12z"></path></svg>Omni</button><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.5l8 5.5-3.5.8 2 3.7-1.6.9-2-3.7L4 12z"></path></svg>Quadrotor</button><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.5l8 5.5-3.5.8 2 3.7-1.6.9-2-3.7L4 12z"></path></svg>Model file</button></div></section><section class="pn"><h2 class="ph">Sensors</h2><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px"><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"></path><circle cx="8" cy="8" r="2"></circle></svg>Lidar 2D</button><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"></path><circle cx="8" cy="8" r="2"></circle></svg>Lidar 3D</button><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"></path><circle cx="8" cy="8" r="2"></circle></svg>Depth</button><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"></path><circle cx="8" cy="8" r="2"></circle></svg>IMU</button><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"></path><circle cx="8" cy="8" r="2"></circle></svg>GPS</button><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"></path><circle cx="8" cy="8" r="2"></circle></svg>Odometry</button><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"></path><circle cx="8" cy="8" r="2"></circle></svg>Beacon</button><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"></path><circle cx="8" cy="8" r="2"></circle></svg>Detection</button></div></section><section class="pn"><h2 class="ph">Movers</h2><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px"><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="6.5" r="3"></circle><path d="M8 9.5V14"></path></svg>Shape</button><button class="btn" type="button" style="justify-content: flex-start; padding: 6px 8px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="6.5" r="3"></circle><path d="M8 9.5V14"></path></svg>Person</button></div></section><section class="pn"><h2 class="ph">World generator</h2><button class="btn" type="button" style="width: 100%"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11"></rect><circle cx="5.5" cy="5.5" r=".6" fill="currentColor"></circle><circle cx="10.5" cy="10.5" r=".6" fill="currentColor"></circle><circle cx="8" cy="8" r=".6" fill="currentColor"></circle></svg>Fill from a seed</button></section></aside><div class="ct"><div class="vp"><svg viewBox="0 0 900 616" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Scenario editor: a hall with pillars, a selected box with handles, three person movers with waypoint paths, the rover spawn and its goal"><rect x="0" y="0" width="900" height="616" class="f-paper"></rect><path d="M0.0 608.0V8.0M15.0 608.0V8.0M30.0 608.0V8.0M45.0 608.0V8.0M60.0 608.0V8.0M75.0 608.0V8.0M90.0 608.0V8.0M105.0 608.0V8.0M120.0 608.0V8.0M135.0 608.0V8.0M150.0 608.0V8.0M165.0 608.0V8.0M180.0 608.0V8.0M195.0 608.0V8.0M210.0 608.0V8.0M225.0 608.0V8.0M240.0 608.0V8.0M255.0 608.0V8.0M270.0 608.0V8.0M285.0 608.0V8.0M300.0 608.0V8.0M315.0 608.0V8.0M330.0 608.0V8.0M345.0 608.0V8.0M360.0 608.0V8.0M375.0 608.0V8.0M390.0 608.0V8.0M405.0 608.0V8.0M420.0 608.0V8.0M435.0 608.0V8.0M450.0 608.0V8.0M465.0 608.0V8.0M480.0 608.0V8.0M495.0 608.0V8.0M510.0 608.0V8.0M525.0 608.0V8.0M540.0 608.0V8.0M555.0 608.0V8.0M570.0 608.0V8.0M585.0 608.0V8.0M600.0 608.0V8.0M615.0 608.0V8.0M630.0 608.0V8.0M645.0 608.0V8.0M660.0 608.0V8.0M675.0 608.0V8.0M690.0 608.0V8.0M705.0 608.0V8.0M720.0 608.0V8.0M735.0 608.0V8.0M750.0 608.0V8.0M765.0 608.0V8.0M780.0 608.0V8.0M795.0 608.0V8.0M810.0 608.0V8.0M825.0 608.0V8.0M840.0 608.0V8.0M855.0 608.0V8.0M870.0 608.0V8.0M885.0 608.0V8.0M900.0 608.0V8.0M0.0 608.0H900.0M0.0 593.0H900.0M0.0 578.0H900.0M0.0 563.0H900.0M0.0 548.0H900.0M0.0 533.0H900.0M0.0 518.0H900.0M0.0 503.0H900.0M0.0 488.0H900.0M0.0 473.0H900.0M0.0 458.0H900.0M0.0 443.0H900.0M0.0 428.0H900.0M0.0 413.0H900.0M0.0 398.0H900.0M0.0 383.0H900.0M0.0 368.0H900.0M0.0 353.0H900.0M0.0 338.0H900.0M0.0 323.0H900.0M0.0 308.0H900.0M0.0 293.0H900.0M0.0 278.0H900.0M0.0 263.0H900.0M0.0 248.0H900.0M0.0 233.0H900.0M0.0 218.0H900.0M0.0 203.0H900.0M0.0 188.0H900.0M0.0 173.0H900.0M0.0 158.0H900.0M0.0 143.0H900.0M0.0 128.0H900.0M0.0 113.0H900.0M0.0 98.0H900.0M0.0 83.0H900.0M0.0 68.0H900.0M0.0 53.0H900.0M0.0 38.0H900.0M0.0 23.0H900.0M0.0 8.0H900.0" class="f-none s-line" stroke-width="0.5"></path><path d="M0.0 608.0V8.0M150.0 608.0V8.0M300.0 608.0V8.0M450.0 608.0V8.0M600.0 608.0V8.0M750.0 608.0V8.0M900.0 608.0V8.0M0.0 608.0H900.0M0.0 458.0H900.0M0.0 308.0H900.0M0.0 158.0H900.0M0.0 8.0H900.0" class="f-none s-muted" stroke-width="0.8"></path><path d="M-6.0 608.0H906.0V614.0H-6.0ZM-6.0 2.0H906.0V8.0H-6.0ZM-6.0 8.0H0.0V608.0H-6.0ZM900.0 8.0H906.0V608.0H900.0Z" class="f-muted"></path><path d="M258.0 386.0H282.0V410.0H258.0ZM258.0 86.0H282.0V110.0H258.0ZM528.0 386.0H552.0V410.0H528.0ZM528.0 86.0H552.0V110.0H528.0ZM798.0 386.0H822.0V410.0H798.0ZM798.0 86.0H822.0V110.0H798.0ZM90.0 158.0H210.0V188.0H90.0ZM660.0 488.0H780.0V518.0H660.0Z" class="f-panel s-muted" stroke-width="1.2"></path><rect x="656.0" y="484.0" width="128.0" height="38.0" class="f-none s-acc" stroke-width="1.5" stroke-dasharray="4 3"></rect><rect x="652.0" y="480.0" width="8" height="8" class="f-paper s-acc" stroke-width="1.5"></rect><rect x="780.0" y="480.0" width="8" height="8" class="f-paper s-acc" stroke-width="1.5"></rect><rect x="652.0" y="518.0" width="8" height="8" class="f-paper s-acc" stroke-width="1.5"></rect><rect x="780.0" y="518.0" width="8" height="8" class="f-paper s-acc" stroke-width="1.5"></rect><polyline points="120.0,488.0 360.0,428.0 510.0,248.0 240.0,128.0 120.0,488.0" class="f-none s-acc2" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"></polyline><path d="M120.0 482.0l6 6-6 6-6-6z" class="f-paper s-acc2" stroke-width="1.5"></path><text x="129.0" y="480.0" class="tx-ink">1</text><path d="M360.0 422.0l6 6-6 6-6-6z" class="f-paper s-acc2" stroke-width="1.5"></path><text x="369.0" y="420.0" class="tx-ink">2</text><path d="M510.0 242.0l6 6-6 6-6-6z" class="f-paper s-acc2" stroke-width="1.5"></path><text x="519.0" y="240.0" class="tx-ink">3</text><path d="M240.0 122.0l6 6-6 6-6-6z" class="f-paper s-acc2" stroke-width="1.5"></path><text x="249.0" y="120.0" class="tx-ink">4</text><circle cx="120.0" cy="488.0" r="7" class="f-acc2"></circle><polyline points="780.0,128.0 600.0,338.0 720.0,428.0" class="f-none s-muted" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"></polyline><path d="M780.0 122.0l6 6-6 6-6-6z" class="f-paper s-muted" stroke-width="1.5"></path><path d="M600.0 332.0l6 6-6 6-6-6z" class="f-paper s-muted" stroke-width="1.5"></path><path d="M720.0 422.0l6 6-6 6-6-6z" class="f-paper s-muted" stroke-width="1.5"></path><circle cx="780.0" cy="128.0" r="7" class="f-acc2"></circle><polyline points="420.0,548.0 450.0,68.0" class="f-none s-muted" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"></polyline><path d="M420.0 542.0l6 6-6 6-6-6z" class="f-paper s-muted" stroke-width="1.5"></path><path d="M450.0 62.0l6 6-6 6-6-6z" class="f-paper s-muted" stroke-width="1.5"></path><circle cx="420.0" cy="548.0" r="7" class="f-acc2"></circle><text x="132.0" y="506.0" class="tx-ink halo" text-anchor="start">person_01</text><path d="M96.6 308.0L58.8 293.6L66.0 308.0L58.8 322.4Z" class="f-acc s-paper" stroke-width="1.2"></path><text x="67.0" y="334.0" class="tx-ink halo" text-anchor="start">rover spawn</text><circle cx="810.0" cy="308.0" r="10" class="f-none s-acc" stroke-width="2"></circle><circle cx="810.0" cy="308.0" r="3" class="f-acc"></circle><text x="796.0" y="312.0" class="tx-ink halo" text-anchor="end">goal</text></svg>
+<div class="ov" style="left: 10px; top: 10px"><button class="ib" type="button" aria-label="Select"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.5l8 5.5-3.5.8 2 3.7-1.6.9-2-3.7L4 12z"></path></svg></button><button class="ib on" type="button" aria-label="Move"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v12M2 8h12M8 2L6.3 3.8M8 2l1.7 1.8M8 14l-1.7-1.8M8 14l1.7-1.8M2 8l1.8-1.7M2 8l1.8 1.7M14 8l-1.8-1.7M14 8l-1.8 1.7"></path></svg></button><button class="ib" type="button" aria-label="Add shape"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="10" height="10"></rect></svg></button><button class="ib" type="button" aria-label="Draw wall"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13.5l11-11"></path><path d="M2.5 10.5l8-8M5.5 13.5l8-8"></path></svg></button><button class="ib" type="button" aria-label="Add waypoint"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="6.5" r="3"></circle><path d="M8 9.5V14"></path></svg></button><span class="chip">Snap 0.5 m</span></div>
+<div class="ov" style="right: 10px; top: 10px"><div class="seg" role="group" aria-label="Options"><button type="button" class="on" aria-pressed="true">Top</button><button type="button" aria-pressed="false">3D</button></div></div>
+<div class="ov" style="right: 10px; bottom: 10px"><div class="lg"><span><span class="k dash c-acc2"></span>Selected mover path</span><span><span class="k dash c-muted"></span>Other movers</span><span><span class="k c-acc"></span>Selection</span></div></div></div><section class="dock" aria-label="Dock"><nav class="dtabs" aria-label="Dock tabs"><a class="tab" href="#" aria-current="page">Script</a><a class="tab" href="#">TOML</a><a class="tab" href="#">Problems</a></nav><div class="dbody" style="grid-template-columns: minmax(0,1.6fr) minmax(0,1fr)"><div style="display: grid; grid-template-columns: 110px minmax(0, 1fr); column-gap: 10px; min-width: 0"><div style="font: 400 11px/26px var(--mono); color: var(--muted)">Commands</div><div style="position: relative; height: 26px; border-bottom: 1px solid var(--line)"><span style="position: absolute; top: 3px; bottom: 3px; left: 0%; width: 9%; background: var(--raise); border: 1px solid var(--line); font: 400 10.5px/18px var(--mono); padding: 0 6px; overflow: hidden; white-space: nowrap">rover goal 27, 10</span></div><div style="font: 400 11px/26px var(--mono); color: var(--muted)">Movers</div><div style="position: relative; height: 26px; border-bottom: 1px solid var(--line)"><span style="position: absolute; top: 3px; bottom: 3px; left: 3%; width: 57%; background: var(--raise); border: 1px solid var(--accent2); font: 400 10.5px/18px var(--mono); padding: 0 6px; overflow: hidden; white-space: nowrap">person_01 loop</span></div><div style="font: 400 11px/26px var(--mono); color: var(--muted)">Disturbances</div><div style="position: relative; height: 26px; border-bottom: 1px solid var(--line)"></div><div style="font: 400 11px/26px var(--mono); color: var(--muted)">Pass checks</div><div style="position: relative; height: 26px; border-bottom: 1px solid var(--line)"><span style="position: absolute; top: 3px; bottom: 3px; left: 0%; width: 100%; background: var(--raise); border: 1px solid var(--line); font: 400 10.5px/18px var(--mono); padding: 0 6px; overflow: hidden; white-space: nowrap">no collisions at fault · closest approach > [stated distance]</span></div><div></div><div style="display: flex; justify-content: space-between; font: 400 10px/1.6 var(--mono); color: var(--muted)"><span>0 s</span><span>15 s</span><span>30 s</span><span>45 s</span><span>60 s</span></div></div><div><span class="fl">Pass conditions</span><ul class="pc"><li><span class="pill ">Wait</span><span>rover reaches goal within 0.3 m before 60 s</span></li><li><span class="pill ">Wait</span><span>no collisions with the robot at fault</span></li><li><span class="pill ">Wait</span><span>closest approach above [stated distance]</span></li><li><span class="pill ">Wait</span><span>identity swaps below [stated count]</span></li></ul></div></div></section></div><aside class="side r" aria-label="Properties"><section class="pn"><h2 class="ph">Selected: person_01</h2><div class="row"><span>Kind</span><span>Mover · person</span></div><div class="row"><span>Shape</span><span>Body and two legs</span></div><div class="sl"><label for="s10">Walking speed</label><output for="s10">1.2 m/s</output><input id="s10" type="range" min="0" max="100" value="45"></div><div class="row"><span>Waypoints</span><span>4, looping</span></div><div class="sl"><label for="s11">Start after</label><output for="s11">3.0 s</output><input id="s11" type="range" min="0" max="100" value="20"></div><div class="sl"><label for="s11r">Gives way</label><output for="s11r">0, scripted</output><input id="s11r" type="range" min="0" max="100" value="0"></div><label class="ck"><input type="checkbox" checked> Seen by lidar, depth and collisions </label><p class="note">People are person-shaped for the lidar too, from 0.9.0. Gives way runs from 0, scripted, to 1 (decided 22 December).</p></section><section class="pn"><h2 class="ph">Scenario</h2><div class="row"><span>File</span><span>crowd_hall.toml</span></div><div class="row"><span>Seed</span><span>3310</span></div><div class="row"><span>Robots</span><span>1</span></div><div class="row"><span>Movers</span><span>14</span></div><div style="display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap"><button class="btn pri" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h8.5L13.5 4.5v9h-11v-11z"></path><path d="M5 2.5v3.5h5V2.5M5 13.5v-4h6v4"></path></svg>Save</button><button class="btn" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10"></rect><path d="M4.5 6.5L6.5 8l-2 1.5M8 10h3"></path></svg>Run headless</button></div></section></aside></div><footer class="sb"><span><span class="dotlive"></span>Editing · not running</span><span>14 movers · 1 robot · 6 shapes</span><span>Script: timed commands and pass conditions</span><span>Writes scenario files from 0.11.0</span><span>From release 0.11.0</span></footer>
+</div>
+<script>
+// The theme button switches every board on the page between the dark and the light palette.
+for (const button of document.querySelectorAll("[data-theme-toggle]")) {
+  button.addEventListener("click", () => {
+    const light = !document.querySelector(".tj").classList.contains("light");
+    for (const board of document.querySelectorAll(".tj")) {
+      board.classList.toggle("light", light);
+      board.classList.toggle("dark", !light);
+    }
+    for (const other of document.querySelectorAll("[data-theme-toggle]")) {
+      other.setAttribute("aria-label", light ? "Switch to dark theme" : "Switch to light theme");
+    }
+  });
+}
+</script>
+</body>
+</html>

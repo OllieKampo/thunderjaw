@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thunderjaw: Planning: follow the path</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Instrument+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.tj{--display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font:400 13px/1.45 var(--body);color:var(--ink);background:var(--paper);box-sizing:border-box;width:100%}
+.tj.dark{--paper:#0f161c;--panel:#151e26;--raise:#1b2631;--ink:#e4eaf0;--muted:#8d9cab;--line:#2a3742;--accent:#22d3ee;--accent2:#e4608f;--scan:#8f9be6;--onaccent:#0f161c;color-scheme:dark}
+.tj.light{--paper:#eef1f4;--panel:#e2e7ec;--raise:#f7f9fb;--ink:#14202b;--muted:#536373;--line:#c3ccd5;--accent:#0598bc;--accent2:#b3245c;--scan:#5560a8;--onaccent:#14202b;color-scheme:light}
+.tj *,.tj *::before,.tj *::after{box-sizing:border-box}
+.tj button,.tj input{font:inherit;color:inherit}
+.tj :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{display:grid;height:900px;grid-template-rows:48px minmax(0,1fr) 26px;grid-template-columns:minmax(0,1fr)}
+.tb{display:flex;align-items:center;gap:14px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line);min-width:0}
+.brand{font:700 21px/1 var(--display);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap}
+.brand span{color:var(--muted);font-weight:600}
+.tabs{display:flex;align-items:stretch;height:100%;gap:2px}
+.tab{display:flex;align-items:center;padding:0 10px;font:500 11.5px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent}
+.tab:hover{color:var(--ink)}
+.tab[aria-current]{color:var(--ink);border-bottom-color:var(--accent)}
+.tabsep{flex:none;width:1px;margin:11px 6px;background:var(--line)}
+.tb .tabs .tab{padding:0 8px}
+.grow{flex:1 1 auto}
+.dd{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--paper);padding:6px 10px;font:500 11.5px/1.2 var(--mono);cursor:pointer;white-space:nowrap}
+.dd svg{width:12px;height:12px}
+.dd.ws{font:600 13px/1.2 var(--display);text-transform:uppercase;letter-spacing:.03em}
+.tp{display:flex;align-items:center;gap:4px}
+.ib{width:30px;height:30px;border:1px solid var(--line);background:var(--paper);display:inline-grid;place-items:center;cursor:pointer;padding:0;flex:none}
+.ib svg{width:15px;height:15px}
+.ib.on{background:var(--accent2);border-color:var(--accent2);color:var(--paper)}
+.clock{font:500 12px/1.1 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock small{display:block;font-size:10px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--accent2);background:none;padding:6px 11px;font:500 11.5px/1.2 var(--mono);cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--accent2);color:var(--paper)}
+.btn.pri{background:var(--accent2);color:var(--paper)}
+.btn svg{width:13px;height:13px}
+.badge{font:600 10px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:4px 6px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.badge.live{border-color:var(--accent);color:var(--ink)}
+.badge.live::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px}
+.bd{display:grid;min-height:0;grid-template-columns:240px minmax(0,1fr) 300px}
+.side{background:var(--panel);overflow:auto;min-height:0}
+.side.l{border-right:1px solid var(--line)}
+.side.r{border-left:1px solid var(--line)}
+.ct{display:grid;min-height:0;grid-template-rows:minmax(0,1fr) 210px}
+.ct.nodock{grid-template-rows:minmax(0,1fr)}
+.pn{padding:12px 14px;border-bottom:1px solid var(--line)}
+.ph{margin:0 0 8px;font:600 15px/1.1 var(--display);text-transform:uppercase;letter-spacing:.04em;color:var(--accent2)}
+.ph small{font:400 10.5px/1 var(--mono);color:var(--muted);text-transform:none;letter-spacing:0;margin-left:6px}
+.note{margin:6px 0 0;font-size:11.5px;line-height:1.4;color:var(--muted)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:3px 0;font-size:12.5px}
+.row>span:first-child{color:var(--muted)}
+.row svg{width:14px;height:14px;vertical-align:-2px;margin-left:6px}
+.row>span:last-child{font:500 12px/1.3 var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 8px;padding:4px 0;font-size:12.5px;align-items:baseline}
+.sl label{color:var(--muted)}
+.sl output{font:500 12px/1.3 var(--mono);font-variant-numeric:tabular-nums}
+.sl input{grid-column:1/-1;width:100%;margin:3px 0 0;accent-color:var(--accent2)}
+.seg{display:flex;flex-wrap:wrap;padding-left:1px}
+.seg button{border:1px solid var(--accent2);background:none;padding:5px 9px;margin:0 0 -1px -1px;font:500 11px/1.2 var(--mono);cursor:pointer;white-space:nowrap}
+.seg button.on{background:var(--accent2);color:var(--paper)}
+.seg button:disabled{border-color:var(--line);color:var(--muted);cursor:not-allowed}
+.fl{display:block;margin:8px 0 4px;font:500 10.5px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.ck{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 0;cursor:pointer}
+.ck input{accent-color:var(--accent2);margin:0;width:14px;height:14px;flex:none}
+.ck .k{margin-left:auto}
+.ck em{font-style:normal;font:400 10.5px/1 var(--mono);color:var(--muted)}
+.k{display:inline-block;width:16px;height:0;border-top:3px solid var(--muted);flex:none}
+.k.dash{border-top-style:dashed;border-top-width:2px}
+.k.dot{width:8px;height:8px;border:0;border-radius:50%;background:var(--muted)}
+.k.sq{width:10px;height:10px;border:0;background:var(--muted)}
+.c-acc{border-color:var(--accent)!important}.k.dot.c-acc,.k.sq.c-acc{background:var(--accent)}
+.c-acc2{border-color:var(--accent2)!important}.k.dot.c-acc2,.k.sq.c-acc2{background:var(--accent2)}
+.c-scan{border-color:var(--scan)!important}.k.dot.c-scan,.k.sq.c-scan{background:var(--scan)}
+.c-ink{border-color:var(--ink)!important}.k.dot.c-ink,.k.sq.c-ink{background:var(--ink)}
+.c-muted{border-color:var(--muted)!important}
+.tree{list-style:none;margin:0;padding:0;font-size:12.5px}
+.tree li{padding:3px 6px;display:flex;align-items:center;gap:7px}
+.tree li.sel{background:var(--raise);outline:1px solid var(--accent);outline-offset:-1px}
+.tree li .m{font:400 10.5px/1 var(--mono);color:var(--muted);margin-left:auto}
+.tree .i1{padding-left:20px}.tree .i2{padding-left:34px}
+.vp{position:relative;background:var(--paper);overflow:hidden;min-height:0}
+.vp>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ov{position:absolute;display:flex;gap:6px;align-items:center}
+.chip{background:var(--panel);border:1px solid var(--line);padding:4px 8px;font:500 11px/1.3 var(--mono);white-space:nowrap}
+.chip b{font-weight:600}
+.vh{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);font:500 11px/1.3 var(--mono)}
+.vh h3{margin:0;font:600 15px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;color:var(--accent2)}
+.vh .m{margin-left:auto;color:var(--muted)}
+.split{display:grid;gap:1px;background:var(--line);min-height:0;position:relative}
+.dock{border-top:1px solid var(--line);background:var(--panel);display:grid;grid-template-rows:32px minmax(0,1fr);min-height:0}
+.dtabs{display:flex;align-items:stretch;gap:2px;padding:0 8px;border-bottom:1px solid var(--line)}
+.dtabs .tab{font-size:11px}
+.dbody{display:grid;gap:16px;padding:10px 14px;min-height:0;overflow:hidden}
+.pl{margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0}
+.pl figcaption{display:flex;justify-content:space-between;gap:8px;font:500 11px/1.3 var(--mono);color:var(--ink);margin-bottom:4px}
+.pl figcaption span{color:var(--muted);font-weight:400}
+.pl .box{position:relative;border-left:1px solid var(--line);border-bottom:1px solid var(--line);min-height:0}
+.pl .box svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
+.pl .ax{display:flex;justify-content:space-between;font:400 10px/1.2 var(--mono);color:var(--muted);padding-top:3px}
+.pl .y{position:absolute;left:4px;font:400 10px/1 var(--mono);color:var(--muted)}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font:400 11px/1.3 var(--mono);color:var(--muted);align-items:center}
+.lg span{display:inline-flex;align-items:center;gap:6px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:0}
+.st{background:var(--panel);padding:7px 9px;min-width:0}
+.st dt{font:500 10px/1.25 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.st dd{margin:3px 0 0;font:500 17px/1.1 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.st dd small{font-size:11px;color:var(--muted);font-weight:400;margin-left:3px}
+.pc{list-style:none;margin:0;padding:0;font-size:12.5px}
+.pc li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:start;padding:4px 0;border-bottom:1px solid var(--line)}
+.pc li:last-child{border-bottom:0}
+.pill{font:600 9.5px/1 var(--mono);letter-spacing:.05em;padding:3px 5px;border:1px solid var(--line);color:var(--muted);text-transform:uppercase;white-space:nowrap;margin-top:1px}
+.pill.ok{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+.pill.bad{background:var(--accent2);border-color:var(--accent2);color:var(--paper)}
+.pill.run{border-color:var(--accent);color:var(--ink)}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:12px}
+.t th,.t td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.t thead th{font:500 10px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500}
+.t td.n,.t th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.t tbody th{font-weight:500}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.t.tight{font-size:11.5px}.t.tight th,.t.tight td{padding:5px 4px;white-space:nowrap}
+.t tr.sel td,.t tr.sel th{background:var(--raise)}
+.sb{display:flex;align-items:center;gap:18px;padding:0 12px;border-top:1px solid var(--line);background:var(--panel);font:400 10.5px/1 var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden}
+.sb b{color:var(--ink);font-weight:500}
+.dotlive{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:0}
+.callout{position:absolute;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--onaccent);font:700 12px/24px var(--mono);text-align:center;z-index:3}
+.f-paper{fill:var(--paper)}.f-panel{fill:var(--panel)}.f-raise{fill:var(--raise)}.f-ink{fill:var(--ink)}.f-muted{fill:var(--muted)}.f-line{fill:var(--line)}.f-acc{fill:var(--accent)}.f-acc2{fill:var(--accent2)}.f-scan{fill:var(--scan)}.f-none{fill:none}
+.s-ink{stroke:var(--ink)}.s-muted{stroke:var(--muted)}.s-line{stroke:var(--line)}.s-acc{stroke:var(--accent)}.s-acc2{stroke:var(--accent2)}.s-scan{stroke:var(--scan)}.s-paper{stroke:var(--paper)}.s-panel{stroke:var(--panel)}
+.tj svg text{font-family:var(--mono);font-size:11px}
+.halo{paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round}.tx-ink{fill:var(--ink)}.tx-muted{fill:var(--muted)}.tx-paper{fill:var(--paper)}.tx-on{fill:var(--onaccent)}
+@media (max-width:980px){
+.app{height:auto;grid-template-rows:auto}
+.tb{flex-wrap:wrap;padding:8px 12px;gap:10px}
+.tabs{height:36px;flex-wrap:wrap}
+.bd,.bd.race{grid-template-columns:minmax(0,1fr)!important}
+.ct{order:-1;grid-template-rows:auto!important}
+.vp,.split{min-height:440px}
+.split{grid-template-columns:minmax(0,1fr)!important}
+.dock{grid-template-rows:auto}
+.dbody{grid-template-columns:minmax(0,1fr)!important;overflow:visible}
+.pl .box{min-height:120px}
+.side{overflow:visible}
+.side.l,.side.r{border:0;border-top:1px solid var(--line)}
+.sb{flex-wrap:wrap;height:auto;padding:8px 12px;gap:8px 18px}
+.callout{display:none}
+.cards4{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media (prefers-reduced-motion:reduce){.tj *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="tj app dark" style="">
+<header class="tb">
+<span class="brand">Thunderjaw</span>
+<button class="dd ws" type="button" aria-haspopup="listbox" aria-label="Workspace">Planning<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+<nav class="tabs" aria-label="Views"><a class="tab" href="planning-race.html">Race</a><a class="tab" href="planning-follow.html" aria-current="page">Follow</a><a class="tab" href="planning-plants.html">Plants</a><a class="tab" href="planning-3d.html">3D</a><span class="tabsep" aria-hidden="true"></span><a class="tab" href="shell-scenarios.html">Scenarios</a><a class="tab" href="shell-replay.html">Replay</a><a class="tab" href="lab-tuning.html">Lab</a></nav>
+<span class="grow"></span>
+
+<button class="dd" type="button" aria-haspopup="listbox">warehouse.toml · seed 1042<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+<div class="tp"><button class="ib" type="button" aria-label="Reset scenario"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.3M3.5 2.5v2.6h2.6"></path></svg></button><button class="ib on" type="button" aria-label="Pause"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v9M11 3.5v9"></path></svg></button><button class="ib" type="button" aria-label="Step one tick"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3.5v9l6-4.5zM12.5 3.5v9"></path></svg></button><button class="dd" type="button" aria-haspopup="listbox" aria-label="Simulation speed">1×<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button></div>
+<span class="clock"><small>Sim time</small>00:26.300</span>
+<span class="badge live">Live</span>
+<button class="ib" type="button" aria-label="Record run"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="4"></circle></svg></button>
+<button class="ib" type="button" aria-label="Switch to light theme" data-theme-toggle><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5"></circle><path d="M8 3a5 5 0 0 0 0 10z" fill="currentColor"></path></svg></button>
+</header><div class="bd"><aside class="side l" aria-label="Navigator"><section class="pn"><h2 class="ph">Navigator</h2><div class="row"><span>Goal</span><span>31.5, 21.0</span></div><div class="sl"><label for="s43">Arrival tolerance</label><output for="s43">0.30 m</output><input id="s43" type="range" min="0" max="100" value="30"></div><span class="fl">Planner</span><button class="dd" type="button" aria-haspopup="listbox" style="width: 100%; justify-content: space-between">Theta*<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button><span class="fl">Path tracker</span><div class="seg" role="group" aria-label="Path tracker"><button type="button" class="on" aria-pressed="true">Pure pursuit</button><button type="button" aria-pressed="false">Stanley</button></div><span class="fl">Pose from</span><div class="seg" role="group" aria-label="Pose from"><button type="button" aria-pressed="false">Ground truth</button><button type="button" class="on" aria-pressed="true">PoseFusion EKF</button><button type="button" disabled>SLAM</button></div><p class="note">SLAM becomes a pose source in 0.10.0. A map built from lidar arrives in 0.9.0, which is when the Roadblock demo runs here.</p></section><section class="pn"><h2 class="ph">Replan when</h2><label class="ck"><input type="checkbox" checked> Path blocked </label><label class="ck"><input type="checkbox" checked> Robot off the path <em>> 0.8 m</em></label><label class="ck"><input type="checkbox"> Map changed </label></section></aside><div class="ct"><div class="vp"><svg viewBox="0 0 900 616" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Warehouse: a robot following a smoothed path between shelving aisles, with its pure pursuit lookahead point ahead of it"><path d="M0.0 608.0V8.0M25.0 608.0V8.0M50.0 608.0V8.0M75.0 608.0V8.0M100.0 608.0V8.0M125.0 608.0V8.0M150.0 608.0V8.0M175.0 608.0V8.0M200.0 608.0V8.0M225.0 608.0V8.0M250.0 608.0V8.0M275.0 608.0V8.0M300.0 608.0V8.0M325.0 608.0V8.0M350.0 608.0V8.0M375.0 608.0V8.0M400.0 608.0V8.0M425.0 608.0V8.0M450.0 608.0V8.0M475.0 608.0V8.0M500.0 608.0V8.0M525.0 608.0V8.0M550.0 608.0V8.0M575.0 608.0V8.0M600.0 608.0V8.0M625.0 608.0V8.0M650.0 608.0V8.0M675.0 608.0V8.0M700.0 608.0V8.0M725.0 608.0V8.0M750.0 608.0V8.0M775.0 608.0V8.0M800.0 608.0V8.0M825.0 608.0V8.0M850.0 608.0V8.0M875.0 608.0V8.0M900.0 608.0V8.0M0.0 608.0H900.0M0.0 583.0H900.0M0.0 558.0H900.0M0.0 533.0H900.0M0.0 508.0H900.0M0.0 483.0H900.0M0.0 458.0H900.0M0.0 433.0H900.0M0.0 408.0H900.0M0.0 383.0H900.0M0.0 358.0H900.0M0.0 333.0H900.0M0.0 308.0H900.0M0.0 283.0H900.0M0.0 258.0H900.0M0.0 233.0H900.0M0.0 208.0H900.0M0.0 183.0H900.0M0.0 158.0H900.0M0.0 133.0H900.0M0.0 108.0H900.0M0.0 83.0H900.0M0.0 58.0H900.0M0.0 33.0H900.0M0.0 8.0H900.0" class="f-none s-line" stroke-width="1"></path><path d="M-5.0 608.0H905.0V613.0H-5.0ZM-5.0 3.0H905.0V8.0H-5.0ZM-5.0 8.0H0.0V608.0H-5.0ZM900.0 8.0H905.0V608.0H900.0Z" class="f-muted"></path><path d="M100.0 348.0H130.0V533.0H100.0ZM100.0 83.0H130.0V268.0H100.0ZM205.0 348.0H235.0V533.0H205.0ZM205.0 83.0H235.0V268.0H205.0ZM310.0 348.0H340.0V533.0H310.0ZM310.0 83.0H340.0V268.0H310.0ZM415.0 348.0H445.0V533.0H415.0ZM415.0 83.0H445.0V268.0H415.0ZM520.0 348.0H550.0V533.0H520.0ZM520.0 83.0H550.0V268.0H520.0ZM625.0 348.0H655.0V533.0H625.0ZM625.0 83.0H655.0V268.0H625.0ZM730.0 348.0H760.0V533.0H730.0ZM730.0 83.0H760.0V268.0H730.0ZM820.0 543.0H870.0V578.0H820.0ZM25.0 33.0H65.0V68.0H25.0Z" class="f-panel s-muted" stroke-width="1.2"></path><path d="M88.8 336.8H141.2V544.2H88.8ZM88.8 71.8H141.2V279.2H88.8ZM193.7 336.8H246.2V544.2H193.7ZM193.7 71.8H246.2V279.2H193.7ZM298.8 336.8H351.2V544.2H298.8ZM298.8 71.8H351.2V279.2H298.8ZM403.7 336.8H456.2V544.2H403.7ZM403.7 71.8H456.2V279.2H403.7ZM508.7 336.8H561.2V544.2H508.7ZM508.7 71.8H561.2V279.2H508.7ZM613.7 336.8H666.2V544.2H613.7ZM613.7 71.8H666.2V279.2H613.7ZM718.7 336.8H771.2V544.2H718.7ZM718.7 71.8H771.2V279.2H718.7ZM808.7 531.8H881.2V589.2H808.7ZM13.8 21.8H76.2V79.2H13.8Z" class="f-none s-line" stroke-width="1" stroke-dasharray="3 3"></path><polyline points="43.8,564.2 44.1,564.2 44.9,564.1 46.1,564.0 47.7,563.8 49.6,563.5 52.0,563.2 54.7,562.9 57.8,562.5 61.3,562.1 65.2,561.6 69.5,561.0 74.2,560.4 79.3,559.8 84.8,559.1 90.6,558.4 96.9,557.6 102.9,556.0 108.6,553.6 114.2,550.3 119.4,546.2 124.5,541.3 129.2,535.5 133.8,528.9 138.1,521.5 142.1,513.2 145.9,504.1 149.5,494.2 152.8,483.5 155.9,471.9 158.7,459.5 161.3,446.3 163.7,432.2 166.9,418.9 171.1,406.3 176.3,394.4 182.3,383.3 189.3,372.9 197.2,363.2 206.1,354.3 215.8,346.1 226.5,338.6 238.1,331.9 250.7,325.9 264.2,320.6 278.6,316.1 293.9,312.2 310.2,309.2 327.3,306.8 343.7,303.8 359.1,299.9 373.6,295.4 387.3,290.1 400.1,284.1 412.0,277.4 423.0,269.9 433.2,261.7 442.5,252.8 450.9,243.1 458.4,232.7 465.0,221.6 470.8,209.7 475.7,197.1 479.7,183.8 482.8,169.7 486.8,156.5 491.7,144.2 497.5,132.8 504.1,122.3 511.6,112.6 520.0,103.8 529.3,95.9 539.5,88.9 550.5,82.7 562.4,77.4 575.2,73.0 588.9,69.5 603.4,66.9 618.8,65.1 635.2,64.2 652.3,64.2 668.5,64.3 683.6,64.4 697.8,64.5 710.8,64.7 722.9,65.0 733.9,65.3 743.9,65.6 752.9,66.0 760.9,66.4 767.8,66.9 773.7,67.5 778.6,68.1 782.5,68.7 785.3,69.4 787.1,70.1 787.9,70.9 788.6,71.6 789.3,72.3 789.9,72.9 790.5,73.5 791.1,74.1 791.6,74.6 792.0,75.0 792.4,75.4 792.7,75.7 793.0,76.0 793.3,76.3 793.5,76.5 793.6,76.6 793.7,76.7 793.8,76.8" class="f-none s-acc" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"></polyline><polyline points="43.8,561.8 45.2,561.8 46.9,562.0 48.7,562.2 50.6,562.6 52.6,563.0 54.5,563.3 56.6,563.7 58.8,563.9 61.3,563.9 64.2,563.8 67.6,563.5 71.6,562.9 76.3,562.1 81.8,561.1 88.0,559.9 95.0,558.6 101.9,556.3 108.7,553.2 115.2,549.3 121.4,544.6 127.1,539.2 132.2,533.1 136.7,526.4 140.6,519.0 144.0,511.0 146.9,502.3 149.4,492.9 151.7,482.8 153.9,471.9 156.1,460.1 158.4,447.5 160.7,434.0 164.4,421.1 169.3,408.7 175.3,396.9 182.4,385.7 190.4,375.0 199.2,364.9 208.7,355.4 218.8,346.6 229.4,338.4 240.7,331.0 252.5,324.4 265.1,318.7 278.4,313.8 292.8,309.8 308.1,306.7 324.7,304.5 340.7,301.8 356.2,298.5 371.1,294.5 385.5,289.9 399.2,284.6 412.2,278.5 424.2,271.5 435.2,263.8 445.2,255.2 453.9,245.6" class="f-none s-ink" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"></polyline><path d="M453.9 245.6L482.8 169.7" class="f-none s-acc2" stroke-width="1.4"></path><circle cx="482.8" cy="169.7" r="4.5" class="f-acc2" stroke-width="0"></circle><circle cx="453.9" cy="245.6" r="81.2" class="f-none s-muted" stroke-width="1" stroke-dasharray="4 4"></circle><path d="M462.6 233.4L439.2 248.9L450.2 250.7L455.4 260.6Z" class="f-acc s-paper" stroke-width="1.2"></path><circle cx="787.5" cy="83.0" r="9" class="f-none s-acc" stroke-width="2"></circle><circle cx="787.5" cy="83.0" r="3" class="f-acc"></circle><text x="801.5" y="87.0" class="tx-ink halo" text-anchor="start">goal</text><text x="492.8" y="161.7" class="tx-ink halo" text-anchor="start">lookahead point</text></svg>
+<div class="ov" style="left: 10px; top: 10px" role="list" aria-label="Navigator state"><span class="chip" style="color: var(--muted)">Idle</span><span class="chip" style="color: var(--muted)">Planning</span><span class="chip" style="background: var(--accent); color: var(--onaccent); border-color: var(--accent)"><b>Following</b></span><span class="chip" style="color: var(--muted)">Replanning</span><span class="chip" style="color: var(--muted)">Arrived</span><span class="chip" style="color: var(--muted)">Failed</span></div>
+<div class="ov" style="right: 10px; bottom: 10px"><div class="lg"><span><span class="k c-acc"></span>Planned path</span><span><span class="k dash c-ink"></span>Driven</span><span><span class="k dash c-muted"></span>Inflated obstacles</span><span><span class="k c-acc2"></span>Lookahead</span></div></div></div><section class="dock" aria-label="Dock"><nav class="dtabs" aria-label="Dock tabs"><a class="tab" href="#" aria-current="page">Plots</a><a class="tab" href="#">Log</a></nav><div class="dbody" style="grid-template-columns: minmax(0,1.2fr) minmax(0,1fr) 260px"><figure class="pl"><figcaption>Speed along the path<span>m/s</span></figcaption>
+<div class="box"><svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="400" y1="25.0" y2="25.0" class="s-line" stroke-width="1" vector-effect="non-scaling-stroke"></line><line x1="0" x2="400" y1="50.0" y2="50.0" class="s-line" stroke-width="1" vector-effect="non-scaling-stroke"></line><line x1="0" x2="400" y1="75.0" y2="75.0" class="s-line" stroke-width="1" vector-effect="non-scaling-stroke"></line><line x1="208.0" x2="208.0" y1="0" y2="100" class="s-muted" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"></line><polyline points="0.0,96.7 2.0,92.5 4.0,88.3 6.0,84.2 8.0,80.0 10.0,75.8 12.0,71.7 14.0,67.5 16.0,63.3 18.0,59.2 20.0,55.0 22.0,50.8 24.0,46.7 26.0,42.5 28.0,38.3 30.0,34.2 32.0,30.0 34.0,27.2 36.0,26.0 38.0,24.9 40.0,23.8 42.0,22.7 44.0,21.7 46.0,20.7 48.0,20.0 50.0,20.0 52.0,20.0 54.0,20.0 56.0,20.0 58.0,20.0 60.0,20.0 62.0,20.0 64.0,20.0 66.0,20.0 68.0,20.0 70.0,20.0 72.0,20.0 74.0,20.0 76.0,20.0 78.0,20.0 80.0,20.0 82.0,20.0 84.0,20.0 86.0,20.0 88.0,20.0 90.0,20.0 92.0,20.0 94.0,20.0 96.0,20.0 98.0,20.0 100.0,20.0 102.0,20.0 104.0,20.0 106.0,20.0 108.0,20.0 110.0,20.0 112.0,20.0 114.0,20.0 116.0,20.0 118.0,20.0 120.0,20.0 122.0,20.0 124.0,20.0 126.0,20.0 128.0,20.0 130.0,20.7 132.0,21.7 134.0,22.8 136.0,23.8 138.0,24.9 140.0,26.1 142.0,27.2 144.0,28.4 146.0,29.6 148.0,30.9 150.0,32.1 152.0,33.4 154.0,34.7 156.0,36.1 158.0,37.4 160.0,38.8 162.0,40.2 164.0,41.5 166.0,42.9 168.0,44.4 170.0,45.8 172.0,47.2 174.0,48.6 176.0,49.9 178.0,48.5 180.0,47.1 182.0,45.7 184.0,44.3 186.0,42.8 188.0,41.4 190.0,40.1 192.0,38.7 194.0,37.3 196.0,36.0 198.0,34.6 200.0,33.3 202.0,32.0 204.0,30.8 206.0,29.5 208.0,28.3 210.0,27.1 212.0,26.0 214.0,24.9 216.0,23.8 218.0,22.7 220.0,21.7 222.0,20.7 224.0,20.0 226.0,20.0 228.0,20.0 230.0,20.0 232.0,20.0 234.0,20.0 236.0,20.0 238.0,20.0 240.0,20.0 242.0,20.0 244.0,20.0 246.0,20.0 248.0,20.0 250.0,20.0 252.0,20.0 254.0,20.0 256.0,20.0 258.0,20.0 260.0,20.0 262.0,20.0 264.0,20.0 266.0,20.0 268.0,20.0 270.0,20.0 272.0,20.0 274.0,20.0 276.0,20.0 278.0,20.0 280.0,20.0 282.0,20.0 284.0,20.0 286.0,20.0 288.0,20.0 290.0,20.0 292.0,20.0 294.0,20.0 296.0,20.0 298.0,20.0 300.0,20.0 302.0,20.0 304.0,20.0 306.0,20.8 308.0,21.8 310.0,22.8 312.0,23.9 314.0,25.0 316.0,26.1 318.0,27.3 320.0,28.5 322.0,29.7 324.0,30.9 326.0,32.2 328.0,33.5 330.0,34.8 332.0,36.1 334.0,37.5 336.0,38.8 338.0,40.2 340.0,41.6 342.0,43.0 344.0,44.4 346.0,45.8 348.0,47.2 350.0,48.7 352.0,49.9 354.0,48.5 356.0,47.0 358.0,45.6 360.0,44.2 362.0,42.8 364.0,41.4 366.0,40.0 368.0,38.6 370.0,37.3 372.0,38.3 374.0,42.5 376.0,46.7 378.0,50.8 380.0,55.0 382.0,59.2 384.0,63.3 386.0,67.5 388.0,71.7 390.0,75.8 392.0,80.0 394.0,84.2 396.0,88.3 398.0,92.5 400.0,96.7" class="f-none s-acc" stroke-width="1.6" vector-effect="non-scaling-stroke"></polyline><polyline points="0.0,100.0 2.0,94.7 4.0,89.7 6.0,84.9 8.0,80.7 10.0,76.9 12.0,73.5 14.0,70.4 16.0,67.3 18.0,64.2 20.0,60.7 22.0,56.8 24.0,52.5 26.0,47.7 28.0,42.5 30.0,37.3 32.0,32.0 34.0,28.4 36.0,26.7 38.0,25.6 40.0,25.0 42.0,24.8 44.0,24.8 46.0,25.0 48.0,25.2 50.0,25.8 52.0,26.0 54.0,25.7 56.0,25.0 58.0,24.0 60.0,22.8 62.0,21.8 64.0,21.0 66.0,20.7 68.0,20.8 70.0,21.4 72.0,22.3 74.0,23.4 76.0,24.5 78.0,25.4 80.0,25.9 82.0,26.0 84.0,25.6 86.0,24.8 88.0,23.7 90.0,22.6 92.0,21.6 94.0,20.9 96.0,20.7 98.0,20.9 100.0,21.5 102.0,22.5 104.0,23.6 106.0,24.7 108.0,25.5 110.0,26.0 112.0,25.9 114.0,25.4 116.0,24.6 118.0,23.5 120.0,22.4 122.0,21.4 124.0,20.8 126.0,20.7 128.0,21.0 130.0,22.5 132.0,24.5 134.0,26.6 136.0,28.7 138.0,30.6 140.0,32.0 142.0,33.1 144.0,33.7 146.0,34.0 148.0,34.1 150.0,34.3 152.0,34.7 154.0,35.5 156.0,36.8 158.0,38.5 160.0,40.7 162.0,43.1 164.0,45.6 166.0,48.0 168.0,50.1 170.0,51.8 172.0,53.0 174.0,53.7 176.0,54.1 178.0,51.5 180.0,49.0 182.0,46.8 184.0,45.0 186.0,43.6 188.0,42.7 190.0,42.2 192.0,41.9 194.0,41.6 196.0,41.2 198.0,40.5 200.0,39.3 202.0,37.7 204.0,35.7 206.0,33.4 208.0,31.1" class="f-none s-ink" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-dasharray="5 4"></polyline></svg><span class="y" style="top: 2px">1.5</span><span class="y" style="bottom: 2px">0</span></div>
+<div class="ax"><span>0 m</span><span>25 m</span><span>50 m</span></div><div class="lg"><span><span class="k c-acc"></span>Profile</span><span><span class="k dash c-ink"></span>Actual</span></div></figure><figure class="pl"><figcaption>Cross-track error<span>metres</span></figcaption>
+<div class="box"><svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="400" y1="25.0" y2="25.0" class="s-line" stroke-width="1" vector-effect="non-scaling-stroke"></line><line x1="0" x2="400" y1="50.0" y2="50.0" class="s-line" stroke-width="1" vector-effect="non-scaling-stroke"></line><line x1="0" x2="400" y1="75.0" y2="75.0" class="s-line" stroke-width="1" vector-effect="non-scaling-stroke"></line><line x1="0" x2="400" y1="25.0" y2="25.0" class="s-acc2" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"></line><polyline points="0.0,80.0 2.7,78.2 5.3,76.4 8.0,74.7 10.7,73.1 13.3,71.5 16.0,70.1 18.7,68.8 21.3,67.7 24.0,66.8 26.7,66.0 29.3,65.5 32.0,65.1 34.7,65.0 37.3,65.1 40.0,65.4 42.7,65.9 45.3,66.6 48.0,67.5 50.7,68.6 53.3,69.9 56.0,71.3 58.7,72.8 61.3,74.4 64.0,76.1 66.7,77.9 69.3,79.7 72.0,78.5 74.7,76.7 77.3,75.0 80.0,73.4 82.7,71.8 85.3,70.4 88.0,69.0 90.7,67.9 93.3,66.9 96.0,66.1 98.7,65.6 101.3,65.2 104.0,65.0 106.7,65.1 109.3,65.3 112.0,65.8 114.7,66.5 117.3,67.4 120.0,68.4 122.7,69.6 125.3,71.0 128.0,72.5 130.7,74.1 133.3,75.8 136.0,77.6 138.7,79.4 141.3,78.8 144.0,77.1 146.7,75.3 149.3,73.7 152.0,72.1 154.7,70.6 157.3,69.3 160.0,68.1 162.7,67.1 165.3,66.3 168.0,65.6 170.7,65.2 173.3,65.0 176.0,65.0 178.7,65.3 181.3,65.7 184.0,66.3 186.7,67.2 189.3,38.2 192.0,39.4 194.7,40.7 197.3,42.2 200.0,43.8 202.7,45.5 205.3,47.2 208.0,49.0 210.7,49.2 213.3,47.4 216.0,45.6 218.7,43.9 221.3,42.3 224.0,40.9 226.7,69.5 229.3,68.3 232.0,67.3 234.7,66.4 237.3,65.7 240.0,65.3 242.7,65.0 245.3,65.0 248.0,65.2 250.7,65.6 253.3,66.2 256.0,67.0 258.7,68.0 261.3,69.2 264.0,70.5 266.7,72.0 269.3,73.5 272.0,75.2 274.7,76.9 277.3,78.7 280.0,79.5 282.7,77.7 285.3,75.9 288.0,74.2 290.7,72.6 293.3,71.1 296.0,69.7 298.7,68.5 301.3,67.4 304.0,66.5 306.7,65.8 309.3,65.4 312.0,65.1 314.7,65.0 317.3,65.2 320.0,65.5 322.7,66.1 325.3,66.9 328.0,67.8 330.7,69.0 333.3,70.2 336.0,71.7 338.7,73.2 341.3,74.9 344.0,76.6 346.7,78.4 349.3,79.8 352.0,78.0 354.7,76.3 357.3,74.5 360.0,72.9 362.7,71.4 365.3,70.0 368.0,68.7 370.7,67.6 373.3,66.7 376.0,66.0 378.7,65.4 381.3,65.1 384.0,65.0 386.7,65.1 389.3,65.4 392.0,66.0 394.7,66.7 397.3,67.6 400.0,68.7" class="f-none s-ink" stroke-width="1.6" vector-effect="non-scaling-stroke"></polyline></svg><span class="y" style="top: 2px">0.4</span><span class="y" style="bottom: 2px">0</span></div>
+<div class="ax"><span>0 s</span><span>15 s</span><span>30 s</span></div></figure><div><dl class="stats" style="grid-template-columns: repeat(2, minmax(0, 1fr))"><div class="st"><dt>To goal</dt><dd>38.6<small>m</small></dd></div><div class="st"><dt>Max off path</dt><dd>0.21<small>m</small></dd></div><div class="st"><dt>Min clearance</dt><dd>0.52<small>m</small></dd></div><div class="st"><dt>Collisions</dt><dd>0</dd></div></dl></div></div></section></div><aside class="side r" aria-label="Tracker"><section class="pn"><h2 class="ph">Speed profile</h2><div class="sl"><label for="s44">Max speed</label><output for="s44">1.20 m/s</output><input id="s44" type="range" min="0" max="100" value="60"></div><div class="sl"><label for="s45">Max acceleration</label><output for="s45">0.80 m/s²</output><input id="s45" type="range" min="0" max="100" value="40"></div><div class="sl"><label for="s46">Max lateral accel.</label><output for="s46">0.60 m/s²</output><input id="s46" type="range" min="0" max="100" value="30"></div></section><section class="pn"><h2 class="ph">Pure pursuit</h2><div class="sl"><label for="s47">Lookahead</label><output for="s47">1.4 m</output><input id="s47" type="range" min="0" max="100" value="35"></div><div class="sl"><label for="s48">Lookahead per m/s</label><output for="s48">0.6 s</output><input id="s48" type="range" min="0" max="100" value="30"></div></section><section class="pn"><h2 class="ph">Velocity command</h2><dl class="stats" style="grid-template-columns: repeat(2, minmax(0, 1fr))"><div class="st"><dt>Forward</dt><dd>0.84<small>m/s</small></dd></div><div class="st"><dt>Sideways</dt><dd>0.00<small>m/s</small></dd></div><div class="st"><dt>Turn rate</dt><dd>0.31<small>rad/s</small></dd></div><div class="st"><dt>State</dt><dd>Following</dd></div></dl><p class="note">One VelocityCommand type in core, shared with the dynamic window planner and the gym's gait task.</p></section></aside></div><footer class="sb"><span><span class="dotlive"></span>Following · fixed step 2 ms</span><span>Seed 1042</span><span>Navigator in thunderjaw-nav</span><span>Planner race, second half</span><span>Release 0.4.0</span></footer>
+</div>
+<script>
+// The theme button switches every board on the page between the dark and the light palette.
+for (const button of document.querySelectorAll("[data-theme-toggle]")) {
+  button.addEventListener("click", () => {
+    const light = !document.querySelector(".tj").classList.contains("light");
+    for (const board of document.querySelectorAll(".tj")) {
+      board.classList.toggle("light", light);
+      board.classList.toggle("dark", !light);
+    }
+    for (const other of document.querySelectorAll("[data-theme-toggle]")) {
+      other.setAttribute("aria-label", light ? "Switch to dark theme" : "Switch to light theme");
+    }
+  });
+}
+</script>
+</body>
+</html>
