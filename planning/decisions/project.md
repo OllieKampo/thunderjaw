@@ -1,0 +1,73 @@
+# Decisions: Project
+
+Choices that constrain later work, newest first. This file covers the project as a whole: scope, releases, versions, the repository, the workflow, CI and the demos. To change one, add a new entry that says what it replaces and why. Do not edit or argue an old one.
+
+Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
+
+2026-12-26 · The project keeps the name Thunderjaw. The crate, Python package and npm names were free on 25 December 2026.
+
+2026-12-25 · The headline demos as whole programs: they live in an unpublished demos crate that the app, the command line, CI, the lab and Python all play, a scenario file names its program and that program's settings under [program], a viewer's wall is put into the running simulation and kept in its log, RRT* and PRM take 10,000 samples in the Planner race, the handover between Navigator and gait stays in Errand until a second gait needs it, Errand does without the dynamic window planner and the error-state EKF, it learns its gyroscope's offset itself until 0.10.0 settles whether SLAM should, the yard is a fourth kind of generated place, a demo's thresholds count with sensor faults on as well as off, Fleet's robots are told where they were put down, three of them must be at least 1.5 times as fast as one in the middle of 16 offices, the Explorer looks for openings of 0.8 m in Fleet and 1 m elsewhere, a run that outside programs drive starts when all are there and ends when they have gone, and the Python type stubs are written from the Rust code.
+
+2026-12-24 · When 0.1.0 starts, the whole design moves into the repository's `docs/` and the document it was written in is retired. Moving it a release at a time was the alternative.
+
+2026-12-24 · Thunderjaw is developed in one repository, public from 0.1.0, with the quadruped's policy and robot loop in a small private one. This replaces the private repository with a public mirror, and the plan that 0.1.0 to 0.3.0 stay private. Going public at 0.4.0, which was the proposal, and keeping the mirror were the alternatives.
+
+2026-12-24 · Every workflow file has a size limit that the check enforces: 500 words for a skill or an agent, but 1,200 for the reviewer, 900 for plan-branch and 700 for finish-branch, 10,000 for all standing rules (raised from 8,000 by the developer on 25 December 2026, for the release agents and the longer reviewer), 1,400 for a branch plan.
+
+2026-12-24 · Planning lives in milestone files, feature roadmaps, branch plans and decisions split by area, with one changelog for each release that also holds its gate's measurements. Branch plans are more detailed than aloy's, so a branch that runs longer than expected can be stopped and resumed.
+
+2026-12-24 · A finished branch is reviewed by one general reviewer with a correctness-only brief (chosen on 25 December 2026 in place of aloy's branch reviewer). An architect joins when the branch crosses crates, a performance hawk when the branch changes a step loop, a solver, a planner or a benchmark (added on 25 December 2026), and aloy's first-use tester runs before a publishing release. Three more agents run only at a release (added on 25 December 2026): a product owner that checks what was promised to users, an auditor that checks that scripts installed every crate and package on every promised version, and an enthusiast whose ideas are inspiration only. A clerk that checked a branch's records beside the reviewer was added on 24 December 2026 and dropped on 25 December 2026, because such a checker had made many false claims in another project.
+
+2026-12-24 · The workflow has ten skills, each arriving with the release that first needs it, six of them at 0.1.0. plan-branch is a cut-down form of a longer skill, and finish-branch keeps aloy's steps and adds steps for the description and for review (both chosen on 25 December 2026).
+
+2026-12-24 · Aloy and Thunderjaw share two parts that have no robotics in them: Thunderjaw's point clouds use the nearest-point index planned for aloy's geometry package, in place of kiddo, and aloy's disjoint set for clustering. Whether the general part of the lab moves to aloy is decided at aloy's eighth milestone. Moving the lab now, and keeping the two separate, were the alternatives.
+
+2026-12-22 · Each item of 0.4.0 is marked launch or may follow in 0.4.x, and nothing moves to another release. 0.4.0 ships when its launch items and its gate are done, so one slow item cannot hold the first public release. Leaving it as one release and splitting it in two were the alternatives. This is the one exception to the rule that a release ships when every goal is done. The marks themselves are proposals, which the developer confirmed on 22 December 2026: six may follow (the speed profile, the pendulum and cart-pole plants, video export, the MCAP export, CMA-ES and successive halving, whose place Bayesian optimisation took on 23 December 2026, and the Lab view) and fifteen are launch. On 23 December 2026 the developer made the speed profile a launch item, so five may follow and sixteen are launch.
+
+2026-12-22 · Thunderjaw states what it exchanges with other tools: models in as MJCF and URDF; run logs in its own format, with an export to MCAP behind a feature; a training API that follows RSL-RL's; no ROS 2 before 1.0.0; and libraries that work inside a runtime, not a runtime. A live feed to Rerun or Foxglove was the option left out. That the export ships with 0.4.0 in thunderjaw-sim and the README's wording stay a proposal on 0.4.0's To settle list.
+
+2026-12-22 · Demos and gates are checked in three ways: fixed-seed regression checks on every change, compared with stored values; statistical acceptance checks nightly or before a release, on fresh seeds against a stated rule such as at most 3 failures in 100; and thresholds that come from a requirement or from a baseline sweep plus a stated margin, never from the sweep's own extremes. This retires the two rules the Lab view proposed, the 5th percentile and the worst seed plus one. The rule's numbers, the margins and what a scenario stores beside each threshold stay a proposal, settled at 0.4.0.
+
+2026-12-22 · Every published crate carries the workspace release number, the umbrella included. A crate is first published at the number of its release (0.4.0 for the first eight), and all are bumped together with every release, changed or not, so one number says which crates work together. This replaces the 20 December 2026 decision that only the umbrella carries the release number while the other crates keep their own versions. The Python package still keeps its own version.
+
+2026-12-22 · At 1.0.0 every crate is 1.0.0 with nalgebra types in its public functions, though nalgebra is below 1.0. The written rule is that a breaking nalgebra release means a breaking Thunderjaw release. Staging 1.0.0 crate by crate and Thunderjaw's own maths types were the alternatives. This bends the Rust API guideline on stable public dependencies, and the README says so. Keeping parry3d, glam and the random number crates out of every public signature, and a sealed float trait of Thunderjaw's own, stay a proposal, settled before 0.4.0.
+
+2026-12-22 · The same seed, scenario and commands give the same result in three tiers. The same binary on the same machine always repeats itself. The same source and pinned toolchain give the same result on x86-64, aarch64 and wasm32 for a named set of crates, checked in CI, so the browser demos and headless runs match the app. Across Rust versions, dependency versions or float types nothing is promised. Which crates are named, the one maths library they use, the random draws and the CI check are settled when 0.1.0 and 0.2.0 start.
+
+2026-12-21 · Five small gaps found on 21 December 2026 are filled as proposed: the log format on 0.2.0's To settle list and lab's record format on 0.3.0's; RangeBearing (0.3.0) and FootContacts (0.6.0) types in core; GPS position and wheel odometry filter models in 0.3.0; control's no_std check in 0.4.0; a lidar detection's covariance on 0.9.0's To settle list.
+
+2026-12-21 · Nothing beyond the quadruped's ONNX policy and Rust robot loop is proprietary: the development workflow is public as in aloy, and the crates, apps, Python package and scenarios are all public. Since 24 December 2026 they are in one public repository.
+
+2026-12-21 · The development workflow is aloy's, expanded for Thunderjaw's scope: each release is a milestone that ships when all its goals are done, feature roadmaps are written ahead for large features or when a goal outgrows one branch and always belong to a milestone, each release has one changelog, and milestones can be changed or added.
+
+2026-12-21 · The quadrotor, 3D grid search, the Planning app's 3D view and Drone slalom move from 0.4.0 to 0.5.0, so the first public release is smaller; the 0.4.0 gate adds H1 Planner race passing its scenario and the browser Planner race loading and running.
+
+2026-12-21 · Thunderjaw uses current parry3d, which works in glam types, and mjcf-rs, which fits behind a strict check of our own (24 December 2026); one small module in sim and the MJCF loader in dynamics convert to and from nalgebra, which stays the type everywhere else.
+
+2026-12-21 · CI runs in three tiers: fast gates on each change; MuJoCo, lab-sweep and private-loop gates nightly; policy training and headline video regeneration once per release.
+
+2026-12-21 · The quadruped's MuJoCo model and fitted actuator parameters are public; its ONNX policy and Rust robot loop stay private, their gates run in the private CI from 0.7.0, and public demos that need them ship as videos.
+
+2026-12-21 · Phases are not reordered: the roadmap and the Python track no longer say they can be, since releases ship in number order.
+
+2026-12-20 · Each headline demo's pass thresholds are measured with lab sweeps when the demo is built, then written into its scenario script. They are on the To settle lists of 0.4.0, 0.7.0, 0.9.0, 0.10.0 and 0.11.0.
+
+2026-12-20 · Proposals inside decided items (module layouts, algorithm variants, references, parameters, Python step contents) are settled when work on their release starts. Each milestone lists them under To settle.
+
+2026-12-20 · The umbrella crate thunderjaw carries the workspace release number: first published as 0.4.0 and bumped with every release, so its version matches the tag, the apps and the docs. The other crates keep their own versions from 0.1.0. Changed on 22 December 2026: every crate now carries the release number (the entry of that date on versions).
+
+2026-12-20 · Work on dynamics and gait (0.5.0 to 0.8.0) may start once 0.2.0 is done and run alongside 0.3.0 and 0.4.0, but releases ship in number order.
+
+2026-12-20 · Every page gives timing as a release number (0.1.0 to 1.0.0), and the milestones are the source for timing. The overview's build order is a summary of the releases, and its crate table tags each part with its release.
+
+2026-12-19 · Six headline demos, kept passing in CI and recorded each release: Planner race (0.4.0), Shove test (0.7.0), Crowd (0.9.0), Explorer (0.10.0), Errand as the capstone (0.10.0) and Fleet (0.11.0).
+
+2026-12-19 · Eight small gaps accepted as proposed, each in a stated release: frame tree in core (0.1.0), collision stop for kinematic robots (0.2.0), beacon sensor (0.3.0), obstacle inflation and speed profiles in planning (0.4.0), cart-pole and pendulum gym tasks (0.7.0), scan and depth to cloud conversions (0.9.0), IMU-levelled scans for 2D SLAM (0.10.0).
+
+2026-12-14 · Aloy keeps its own general-purpose graph search.
+
+2026-12-14 · All control and planning work stays in Thunderjaw, and Thunderjaw does not depend on aloy's Rust crates. On 24 December 2026 the developer changed the second half: point clouds use two parts of aloy (the entry of that date on what the two share).
+
+2026-12-14 · Every feature in autonomy and robotics is Thunderjaw's own. Using other crates for fundamentals is fine, as `parry3d` and `mjcf-rs` are used now, and writing Thunderjaw's own version of any of them later is not ruled out.
+
+2026-12-14 · Thunderjaw builds everything in robotics, autonomy and sensing from scratch, in one consistent way. Overlap with other crates and packages, aloy included, is not a reason to cut, defer or leave out an area.

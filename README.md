@@ -9,8 +9,8 @@ writing Rust.
 > **Status: early.** Nothing is released yet. The workspace, the checks
 > and the development workflow are in place, and
 > [`thunderjaw-core`](crates/thunderjaw-core/) is an empty crate. The
-> design and the roadmap are being moved into [`docs/`](docs/README.md)
-> and [`planning/`](planning/README.md).
+> design is in [`docs/`](docs/README.md), and the twelve releases that
+> lead to 1.0.0 are in [`planning/`](planning/README.md).
 
 ## Developing
 

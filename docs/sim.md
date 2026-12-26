@@ -1,0 +1,268 @@
+# thunderjaw-sim
+
+## Modules
+
+`Simulation` owns the world, the robots, the sensors and the clock. One call to `step` applies commands, advances every robot, samples the sensors that are due and records the result.
+
+```text
+world.rs         World: static shapes and terrain over parry3d; implements Occupancy, and Surroundings for dynamics (0.6.0)
+terrain.rs       Terrain: a grid of heights that leads down to the flat floor at its edges (0.6.0)
+contact.rs       what a part of a robot of links touches: World's answer to that trait (0.6.0)
+geom.rs          converts between nalgebra and parry3d's glam types, the one place sim meets glam (decided)
+generate.rs      WorldGen: seeded aisles, rooms, halls and yards with uneven ground; the showcase worlds are fixed seeds
+clock.rs         Clock: fixed step, simulation time; Pacer: pause and playback speed, outside the simulation
+robot/
+├── kinematic.rs    Kinematic over the Drive trait: DiffDrive, Ackermann, Omni; each stops and reports a collision on contact
+├── quadrotor.rs    Quadrotor: one rigid body, thrust and body torques, velocity mode (0.5.0)
+└── dynamic.rs      DynamicRobot, stepped by thunderjaw-dynamics (feature: dynamics); meets walls and boxes through contact (0.6.0)
+plant.rs         Plant, Pendulum, CartPole; Standing puts one in a world as a robot with joints
+target.rs        moving targets for the trackers
+mover.rs         Mover: shapes on scripted paths that rays and collisions see (0.9.0); a reactivity setting from 0, scripted, to 1, gives way (decided 22 December 2026); a person mover has a body and two legs that swing with its pace (decided)
+sensor/
+├── fault.rs        delay, jitter and loss for any sensor, off by default; drift, slip and sweep are settings of their own sensor (decided 22 December 2026; from 0.2.0)
+├── odometry.rs
+├── imu.rs
+├── gps.rs
+├── lidar.rs        2D and 3D lidar by ray casting
+├── depth.rs        depth camera, gives a DepthImage
+├── detector.rs     detections with misses and false alarms
+├── beacon.rs     range and bearing to known landmarks
+└── joints.rs       JointEncoders for any robot with joints (0.4.0), and foot contact for dynamic robots
+scenario.rs      Scenario: world, robots, sensors and seed, read from TOML, with a script of timed commands, disturbances and pass conditions
+check.rs         Check: a measure, a limit and when it counts; Verdict
+simulation.rs    Simulation and its step; takes core's Command for a robot (velocity, thrusts, joints, stop) from the shell's controls, scripts and link; the Pacer takes those for the clock, and waypoints, goals and exploring go to nav
+run.rs           Run: a scenario being played, with its script, checks and log; the app, the runner and Python all step it; put adds a solid while it runs, and the log keeps it
+lockstep.rs      Lockstep: a robot's own control loop against the simulator, one control period at a time; replays a log (0.7.0)
+gait.rs          speed, joint error, falls, foot slip and the other measures of a walk (0.7.0)
+record.rs        Recorder, Replay; logs are Thunderjaw's own format (decided 22 December 2026)
+mcap.rs          feature mcap: writes a run log out as MCAP for outside tools, with Foxglove's message types (decided 22 December 2026; 0.4.0 is a proposal)
+bin/run.rs       the headless runner, thunderjaw-run; it refuses goals, which need a runner that has nav
+```
+
+**Decided (22 December 2026):** `World` carries no number type, because its geometry is always `f64`, and it answers in 2D or 3D and in either type. Every robot implements one `Robot` trait, and a kinematic one implements only `Drive`. The rest of the choices made then are on the sim page, after the fixed-step loop.
+
+**Decided (22 December 2026):** a sensor's settings and its running state are two types, so settings can be copied, compared and written in a scenario file. The rest of the choices made then are on the sim page, under "What every sensor shares".
+
+**Decided (22 December 2026):** scenarios, scripts, logs and the MCAP export take the shape described on this page. The choices are on the sim page, under "Recording and replay".
+
+## World and clock
+
+Release 0.2.0, with terrain added in 0.6.0.
+
+### World and geometry queries (`World`)
+
+The world is a set of static primitive shapes, and from 0.6.0 a height-field terrain, that everything else asks questions of.
+
+- **How it works.** Shapes are handed to `parry3d`, which keeps them in a bounding-volume tree. A ray cast or a point test walks that tree, so its cost grows with the logarithm of the number of shapes.
+- **Queries.** Cast a ray and return the hit distance (lidar and depth camera), test whether a point is free, and test whether a segment is free.
+- **Takes and gives.** `World` implements `Occupancy`, so every planner can run on the true world before any map exists.
+- **Limits.** Shapes stay still until moving obstacles arrive in 0.9.0, described below. `Occupancy` tests a point, so planners use a wrapper that grows obstacles by the robot's radius (0.4.0). A kinematic robot that drives into a shape stops, and the step reports the collision (0.2.0). Both were decided on 19 December 2026 (gaps G5 and G12). A dynamic robot meets shapes through contact instead: from 0.6.0 the contact solver pushes it back from walls and boxes (decided 21 December 2026). Any touch counts as its collision, except a foot on something that faces up, and it counts once for as long as it lasts (decided 24 December 2026). A kinematic robot does not climb terrain: it stays on the flat floor, and a hill is an obstacle to it.
+
+### Moving obstacles (`Mover`)
+
+Release 0.9.0. **Decided (19 December 2026):** brought forward from after 1.0.0, so that lidar tracking and scenes with people or traffic work before 1.0.0 (gap G3 on the algorithms page). The details below are proposals.
+
+- **How it works.** A shape in the world follows a scripted path: timed waypoints, played once or looped, or a constant velocity. Each step moves every mover before the sensors run, so lidar rays, depth cameras and collision checks all see it where it is at that instant. Decided (19 December 2026): a mover that stands for a person is person-shaped, a body and two legs that swing in step with its pace, so a lidar sees the leg pair and body a real person gives; the app draws it as a walking figure (question D3 on the demos page). The stride cycle and body sizes are proposals still to write.
+- **Takes and gives.** Read from the scenario file. Gives its true track each step, for scoring trackers.
+- **Parameters.** Shape, path, speed, and whether it loops.
+- **Limits.** Decided (22 December 2026): each mover has a reactivity setting from 0, where it follows its script and does not react to robots, to 1, where it gives way to a robot by a simple rule. Decided (22 December 2026): it gives way by slowing down on its own path, from 2 m away, and stops at 0.8 m; it never steps aside. A value in between slows it by that share. It reacts to where the robots stood at the end of the last step, so a run still repeats. A planner learns of them only through the robot's sensors and its map, never from the world directly.
+
+### World generator (`WorldGen`)
+
+Release 0.4.0. **Decided (19 December 2026):** a seeded world generator in `sim`, so that tuning runs cover many worlds and each showcase world is a fixed seed (need D2 on the demos page). The details below are proposals.
+
+- **How it works.** A world type, its parameters and a seed go in, and a `World` comes out: aisles of shelving for a warehouse, rooms joined by doors for an office, or an open hall with scattered obstacles, and from 0.6.0 a yard: uneven ground with bumps of 4 cm, crates, and a house with two rooms at its far end (the yard decided 25 December 2026). The parameters set things such as aisle width or room count, and the seed fixes every other choice, so a seed names one world exactly.
+- **Takes and gives.** Gives a `World`. A scenario can name a world by type, parameters and seed instead of listing its shapes.
+- **Parameters.** World type, size, the type's own parameters, seed.
+- **Limits.** A generated world must have a free path between its start and goal areas. In a yard it is at least 80 cm wide, because on a robot's own map a way can look up to 10 cm narrower than it is. A seed that gives none is reported, not silently redrawn, so that a seed always names the same world. Generated worlds hold no movers; the scenario adds those.
+
+### Fixed-step clock and step order (`Clock`, `Simulation`)
+
+One call to `step` moves the whole simulation forward by one fixed interval, in a fixed order.
+
+- **How it works.** Each step applies the commands that have arrived, advances every robot, samples each sensor that is due, and records the result. Robots and sensors are visited in the order the scenario lists them.
+- **Sensor rates.** A sensor fires every whole number of steps. A 10 Hz lidar on a 1 ms step fires every 100th step.
+- **Why it repeats exactly.** Time is an integer, the order is fixed, and each sensor draws from its own generator stream. The same seed, scenario and commands therefore give the same log, headless or in the app.
+- **Parameters.** The step length is set by the scenario. Dynamic robots need 2 ms or finer, because the quadruped's loop runs at 500 Hz.
+- **Limits.** All robots in a simulation share one step length. A sensor rate that does not divide the step rate moves to the nearest one that does, and is refused if that is more than 5% away (decided 22 December 2026).
+
+**Decided (22 December 2026):** the world always works in `f64` inside, whichever type a robot uses. A 2D question counts only what stands between 5 cm and 1 m above the floor, and a scenario can change that band. A collision is reported once, on the step it begins, with the shape, the point, the surface normal and the speed, and counts as new only after the robot has been 1 cm away. A new kinematic robot is one function from an order to a motion (`Drive`). Rotor thrusts are an action in core's `Command`. The simulator refuses goals and waypoints and points to the `Navigator`, which plans. Pausing and playback speed live in a `Pacer` outside the simulation. Runs are compared by a fingerprint of the whole state after each step.
+
+## Robots and plants
+
+A kinematic robot moves by its motion model with no forces. A plant is a small system with real dynamics, built in so the controllers have something to balance.
+
+| Model | Type | State | Command | Release |
+| --- | --- | --- | --- | --- |
+| Differential drive | `DiffDrive` | x, y, heading | Forward speed and turn rate | 0.2.0 |
+| Ackermann | `Ackermann` | x, y, heading, steering angle | Forward speed and turn rate, which the car turns into a steering angle | 0.2.0 |
+| Omni | `Omni` | x, y, heading | Body-frame velocity in x and y, and turn rate | 0.2.0 |
+| Quadrotor | `Quadrotor` | Position, velocity, orientation, angular rate | Rotor thrusts, or velocity and yaw rate | 0.5.0 |
+| Pendulum | `Pendulum` | Angle and angular rate | Torque at the pivot | 0.4.0 |
+| Cart-pole | `CartPole` | Cart position and speed, pole angle and rate | Force on the cart | 0.4.0 |
+| Moving target | `Target` | Position and velocity | None; follows a motion model or a script | 0.3.0 |
+
+### Differential drive (`DiffDrive`)
+
+Two driven wheels on one axle, the model of most indoor robots.
+
+$$\dot{x} = v\cos\theta,\qquad \dot{y} = v\sin\theta,\qquad \dot{\theta} = \omega$$
+
+- **How it works.** Over one step the speed and turn rate are constant, so the robot moves along a circular arc. The arc has a closed form, which is used in place of a numerical integrator.
+- **Parameters.** Wheel base, wheel radius, and limits on speed and acceleration. As proposed, every kinematic model clamps its command to those limits, so a controller cannot ask for an instant change.
+- **Limits.** Wheels never slip. Wheel slip appears only as noise in the odometry sensor.
+- **Follows.** Siegwart, Nourbakhsh and Scaramuzza, *Introduction to Autonomous Mobile Robots* (2011).
+
+### Ackermann (`Ackermann`)
+
+A car: the front wheels steer and the robot cannot turn on the spot.
+
+- **How it works.** The kinematic bicycle model. The turn rate is the speed times the tangent of the steering angle, divided by the wheelbase. The steering angle moves toward its command at a limited rate.
+- **Parameters.** Wheelbase, maximum steering angle, steering rate, speed and acceleration limits.
+- **Limits.** Valid at low speed, where tyres do not slip sideways. It gives the planners and the Stanley tracker a robot with a minimum turning radius.
+
+### Omni (`Omni`)
+
+A robot that can move in any direction while turning, as with mecanum or omni wheels.
+
+- **How it works.** The commanded body-frame velocity is rotated into the world frame and integrated.
+- **Limits.** No wheel model. It is the simplest robot for testing filters and planners.
+
+### Quadrotor (`Quadrotor`)
+
+A flying robot for planning and tracking in three dimensions.
+
+- **Decided (19 December 2026).** The quadrotor is one rigid body driven by thrust and body torques, with a velocity-command mode on top.
+- **How it works.** The state is position, velocity, orientation as a quaternion and angular rate. Four rotor thrusts give a total thrust along the body's up axis and three body torques, and the Newton-Euler equations of one rigid body are integrated at the simulation step. The equations are closed form, so the model lives in `thunderjaw-sim`, needs no `thunderjaw-dynamics`. It lands in 0.5.0, moved from 0.4.0 to keep the first public release small (decided 21 December 2026).
+- **Two command levels.** As proposed: rotor thrusts, for control demos; or velocity and yaw rate, which an inner attitude loop turns into thrusts, so that planners and path trackers can use it like the ground robots. The inner loop sits in the model, as joint gains sit in the actuator model. The velocity arrives in the shared velocity command, which carries an upward speed so the quadrotor can climb (decided 22 December 2026).
+- **What it enables.** LQR hovering a flying plant about a linearised operating point, attitude control, and 3D flight on paths from A\*, Theta\* or RRT, over a 3D grid of the true world from 0.5.0 and over the voxel map from 0.9.0. The IMU sees real tilt.
+- **Limits.** Drag is a linear term at most. No rotor spin-up, ground effect or wind.
+- **Follows.** Mahony, Kumar and Corke, "Multirotor aerial vehicles" (2012); Mellinger and Kumar, "Minimum snap trajectory generation and control for quadrotors" (2011).
+
+### Pendulum and cart-pole (`Pendulum`, `CartPole`)
+
+The two classic control plants: swing a pendulum up, and balance a pole on a moving cart.
+
+- **How it works.** Each is a set of closed-form equations of motion with mass, length, friction and gravity as parameters. They are integrated with fourth-order Runge-Kutta at the simulation step. Decided (23 December 2026): each is a robot with joints, so joint torques push it, joint encoders read it, and a scenario file can say where each joint begins. The dynamics crate keeps semi-implicit Euler.
+- **What they are for.** They give PID and LQR an unstable system to hold, and give LQR a model to linearise. They are also the first check of `thunderjaw-dynamics`, which must reproduce the same pendulum.
+- **Follows.** Tedrake, *Underactuated Robotics* (course notes); Barto, Sutton and Anderson (1983) for the cart-pole.
+
+### Moving targets (`Target`)
+
+Points that move through the world so that the trackers have something to follow.
+
+- **How it works.** A target follows one of the tracking motion models with random accelerations, or a scripted route. The simulator keeps each target's true path, so a tracker's output can be scored against it.
+- **Limits.** A target is a point seen only by the detection sensor, and lidar rays do not hit it. For objects that lidar sees, use the moving obstacles described above, from 0.9.0 (gap G3).
+
+## Sensors
+
+Each sensor reads the true state of the world and returns a measurement with realistic errors, drawn from its own seeded stream. The noise models below are proposals.
+
+| Sensor | Output | Measures | Proposed noise model | Release |
+| --- | --- | --- | --- | --- |
+| Wheel odometry | `Odometry` | Pose and twist integrated from wheel motion | Error that grows with the square root of distance and rotation, so the pose drifts without bound | 0.2.0 |
+| IMU | `ImuSample` | Angular velocity, and acceleration including gravity, in the body frame | White noise plus a slowly wandering bias on each axis | 0.2.0; on dynamic robots 0.6.0 |
+| GPS | `PositionFix` | Position with a covariance, at a low rate | White noise, with optional dropouts | 0.2.0 |
+| 2D lidar | `LaserScan` | Range along evenly spaced beams in a plane | Gaussian range noise, no return beyond maximum range | 0.2.0 |
+| Detection sensor | `Detection` | Position of each target in view | Each target missed with a set probability, plus false alarms | 0.3.0 |
+| Beacon sensor | Range and bearing per landmark | Range and bearing to each known landmark in view, with its identity | Gaussian noise on range and on bearing; nothing beyond maximum range | 0.3.0 |
+| Joint encoders | `JointState` | Joint positions and velocities | Position rounded to the encoder's resolution | 0.4.0 |
+| Foot contact | Contact flags | Whether each foot is touching | A force threshold on the contact solver's result | 0.6.0 |
+| 3D lidar | `PointCloud` | Range along beams in several stacked rings | Gaussian range noise | 0.9.0 |
+| Depth camera | `DepthImage` | Depth at each pixel of a pinhole camera | Noise that grows with the square of depth, with a minimum and maximum range | 0.9.0 |
+
+### What every sensor shares
+
+- **One trait.** `Sensor::sense` is called when a reading is due. It takes what the sensor remembers, the scene (the world, the robot's true state, the targets, the landmarks and the time) and two generators, one for noise and one for faults. It returns a measurement, or nothing, and the simulation stamps it.
+- **Mounting.** Each sensor has a fixed transform from the robot's body, so a lidar can sit off-centre or tilted.
+- **Noise can be switched off.** Every noise term has a zero setting, which gives a perfect sensor for debugging an algorithm before testing it under noise.
+
+**Decided (22 December 2026):** a sensor's settings are plain data, and what it remembers sits in a separate state type. A sensor rate that would have to move by more than 5% to fit the step is refused. Delay, jitter and loss can be set beside any sensor, drift, slip and sweep belong to their own sensor, and one switch turns them all on or off. Readings from one sensor never overtake each other. In a scan or a depth image, infinity means nothing was hit, minus infinity something too near to measure, and NaN a lost reading. An odometry pose starts at zero in its own frame, and a camera looks along its x axis like every other sensor.
+
+### Wheel odometry
+
+- **How it works.** The true motion since the last reading is taken as a move forward, a move sideways and a turn. Noise is added to each part, with a variance in proportion to the distance driven and the angle turned, so the error does not depend on how often the sensor reads (decided 22 December 2026). The noisy parts are added to the sensor's own running pose.
+- **Parameters.** Four noise weights, and optional fixed errors in wheel radius and wheel base that bend the estimate steadily to one side.
+- **Why it matters.** This is the drifting estimate that the filters, the scan matcher and SLAM all exist to correct.
+- **Follows.** The odometry motion model in Thrun, Burgard and Fox, *Probabilistic Robotics* (2005), chapter 5, with the noise placed on forward, sideways and turn.
+
+### IMU
+
+- **How it works.** The average turn rate and acceleration since the last reading are taken from the robot's true motion (decided 22 December 2026), gravity is added, and both are given in the sensor frame. Each axis then gets white noise and a bias that performs a random walk.
+- **Parameters.** Noise density and bias instability for the gyroscope and for the accelerometer, and the rate.
+- **Limits.** No scale-factor error, axis misalignment or temperature effects. A kinematic robot's acceleration comes from differencing its velocity, so it is only as smooth as the commands.
+- **Follows.** Woodman, "An introduction to inertial navigation" (2007).
+
+### GPS
+
+- **How it works.** The true position plus Gaussian noise, reported with its covariance at 1 to 10 Hz. A scenario can mark regions or time windows with no fix.
+- **Limits.** Real GPS error drifts slowly and is not white. A slowly drifting bias with rare jumps is part of the optional fault layer described below (decided 22 December 2026; the model is a proposal).
+
+### Lidar, 2D and 3D
+
+- **How it works.** One ray is cast into the world for each beam, and the hit distance is returned with range noise. A 2D lidar sweeps one plane. A 3D lidar stacks several rings at set elevation angles and returns a point cloud.
+- **Parameters.** Number of beams, field of view, rings and their angles, minimum and maximum range, range noise, rate.
+- **Limits.** A scan is taken at one instant, so there is no distortion from the robot moving during a sweep, unless the optional fault layer described below gives each beam its own time. Surfaces have no reflectivity, so intensity carries no information.
+
+### Depth camera
+
+- **How it works.** One ray per pixel of a pinhole camera gives a depth image, a DepthImage in core, which the depth-to-cloud function in thunderjaw-cloud turns into a point cloud in the camera frame (0.9.0).
+- **Parameters.** Resolution, field of view, range limits and the noise growth with depth.
+- **Limits.** One ray per pixel is costly at high resolution, so the default resolution is kept low. No colour image is produced.
+- **Follows.** Khoshelham and Elberink (2012) for the growth of depth noise with range.
+
+### Detection sensor
+
+- **How it works.** For each target inside the field of view, with nothing solid in between, the sensor reports its position with Gaussian noise, or misses it with probability one minus the detection probability. It then adds a random number of false alarms, drawn from a Poisson distribution and placed uniformly in the field of view, and puts the list in random order (walls and order decided 22 December 2026).
+- **Parameters.** Detection probability, false-alarm rate, position noise, range and field of view.
+- **Why it matters.** Misses and false alarms are what make data association hard, and they are the standard assumptions the tracking algorithms are derived under.
+- **Follows.** Bar-Shalom, Li and Kirubarajan, *Estimation with Applications to Tracking and Navigation* (2001).
+
+### Beacon sensor
+
+Release 0.3.0. **Decided (19 December 2026):** a beacon sensor in `sim` gives range and bearing to known landmarks, with noise (gap G11 on the algorithms page). The details below are proposals.
+
+- **How it works.** The scenario places landmarks at fixed positions, each with an identity. When the sensor is due, it casts one ray to each landmark within its range and field of view, and reports the range and bearing of each one it can see, with Gaussian noise on both and the landmark's identity.
+- **Takes and gives.** Feeds the range-bearing measurement model in `thunderjaw-filters`, so an EKF, UKF or particle filter can localise against the landmarks before any map exists.
+- **Parameters.** Landmark positions, range noise, bearing noise, maximum range, field of view, rate.
+- **Limits.** Each reading carries its landmark's identity, so the sensor never tests data association. A mode without identities is a possible addition.
+- **Follows.** The landmark measurement model in Thrun, Burgard and Fox, *Probabilistic Robotics* (2005), chapter 6.
+
+### Joint encoders and foot contact
+
+- **How it works.** Joint positions are read from any robot with joints, which are the pendulum and the cart-pole from 0.4.0 and dynamic robots from 0.6.0, and rounded to the encoder's resolution, and velocities are reported with noise. A foot is reported in contact when the contact solver's normal force on it passes a threshold.
+- **Limits.** Foot contact exists only on dynamic robots, which need the `dynamics` feature.
+
+### Limits shared by all sensors
+
+By default a measurement is delivered in the step it is taken, with no transport delay. Latency matters for control on real robots, and for joints it is modelled in the actuator, not the sensor.
+
+**Decided (22 December 2026):** sensors gain an optional layer of faults, off by default, so that a scenario can make them misbehave as real ones do: readings that arrive late, drift, slip or drop out. Every headline demo is reported with faults off and on. With faults off, each sensor behaves exactly as described above. The details are proposals, settled from 0.2.0 on: a `faults` block of delay, jitter and loss for each sensor in the scenario file; then, as settings of their own sensor, a time for each lidar beam across its sweep, a slowly drifting GPS bias with rare jumps, and wheel slip in the odometry; and delayed readings held in a queue ordered by arrival time, then sensor, then a count, so that a run still repeats exactly. The plumbing lands in 0.2.0 and the fault models are added release by release.
+
+## Scenarios, recording and replay
+
+Release 0.2.0. These are not algorithms, but they decide what a demo can be made of.
+
+### Scenarios (`Scenario`)
+
+- **What it holds.** The world's shapes and terrain, each robot with its model and start pose, each robot's sensors with their mounting and noise, the step length and the seed.
+- **How it works.** A scenario is a plain value that reads from and writes to a TOML file. A scenario built in code, in Rust or in Python, is the same value, so anything arranged in code can be saved and opened in an app.
+- **Limits.** From 0.2.0 a scenario also holds a script of timed commands and pass conditions, so a gate is a scenario that checks itself. Disturbances join as their physics arrives, such as pushes in 0.6.0, which a script gives beside its orders (decided 24 December 2026). This was decided on 19 December 2026 (gap G7). The script's syntax is described below, under the choices made.
+
+### Headless runner
+
+- **How it works.** A command-line binary loads a scenario, steps it as fast as the machine allows and writes a log. Every release gate is a headless run that checks a number.
+
+### Recording and replay (`Recorder`, `Replay`)
+
+- **How it works.** The recorder writes each step's commands, true states and sensor outputs. Replay has two uses. Playing a log back draws a past run without simulating. Feeding a log's commands into a fresh simulation with the same seed must reproduce the log exactly, which is the determinism test behind the 0.2.0 gate.
+- **What it enables.** A recorded stream of sensor data can be fed to any algorithm crate offline, since the crates take the same types whatever the source. From 0.7.0, logs recorded on the real quadruped replay through the same path.
+- **Limits.** Logs are written in Thunderjaw's own format (decided 22 December 2026, over MCAP). No outside tool opens a log directly, so Thunderjaw writes its own index, version rule and converters. Decided (22 December 2026): a log can be exported to MCAP, behind a feature, for tools such as Foxglove and PlotJuggler; its message types are described below. What a log holds, how it is laid out and which older logs open are described below.
+
+**Decided (22 December 2026):** a scenario file gives a place as `x`, `y`, `z`, `yaw`, `pitch` and `roll`, in metres and radians, and names a kind as `sensor = { lidar2 = { beams = 181 } }`. A word Thunderjaw does not know is an error that gives the line. A saved file holds every setting, so a default that changes later cannot change an old scenario. A script acts at set times only. A goal in a script is carried out by the program that steps the run. The runner in `sim` refuses goals, so demos with planners get a second runner that has `nav`.
+
+**Decided (24 December 2026):** a scenario names a robot of links by its MJCF or URDF file, with what may be left out of that file and the posture to start in. Loading the scenario takes in what stands in the file, so a log runs again without it. The truth in a log holds the joints of every robot that has some.
+
+**Logs, decided:** a log keeps the version, the target, the number type, the scenario with its seed, and every order, collision and sensor reading, with a fingerprint of each step. True poses are kept every 20 ms, for drawing. Its records are written in postcard, a compact format with a written specification, under a format number. Before 1.0.0 only logs with the same format number open, and from 1.0.0 all of them do. The MCAP export uses Foxglove's message types, from their crate, and JSON for the rest.
+
+**Decided (25 December 2026):** a scenario file can hold a `[program]` section, which names the program that drives it and that program's settings. `sim` keeps the section as it stands and does not look into it, so it still knows nothing of planners. The programs live in the unpublished `demos` crate, whose command-line binary is the second runner named above. A viewer or a program can put a solid into a run while it runs. The log keeps it, so the run can be played again with it.

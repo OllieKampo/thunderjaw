@@ -1,0 +1,55 @@
+# The app
+
+One Tauri desktop app ships as a free download, with four workspaces, one per stage of the loop, on one shared shell. Each workspace is a view onto the simulator: the Rust side runs the world and the algorithm, and the front end draws the result and sends input back.
+
+| Workspace | What it shows | Crates behind it | Views, with the release each arrives in |
+| --- | --- | --- | --- |
+| Estimation | Targets moving under a chosen motion model, noisy measurements, filter estimates with covariance ellipses, and multi-target tracks with their associations. Swap the filter or the noise and watch the error change. | `filters`, `tracking`, `sim` | Localisation and Tracking (0.3.0) |
+| Planning | A world to draw obstacles in, planners compared side by side on nodes opened, path length and time, and a robot that follows the chosen path under a tracking controller. | `planning`, `control`, `nav`, `filters`, `sim` | Race, Follow and Plants (0.4.0), the browser Planner race page (0.4.0), and 3D (0.5.0) |
+| Mapping | A robot with a simulated lidar driving a world: the raw cloud, registration one iteration at a time, the occupancy map filling in, the pose graph and its loop closures, and estimate against ground truth. | `cloud`, `mapping`, `slam`, `nav`, `planning`, `sim` | Cloud, Registration and Map (0.9.0), SLAM (0.10.0) |
+| Simulator | A 3D world with one or more robots and their sensors, a scenario editor, recording and replay, a legged robot walking under a trained policy with pushes and terrain to test it, and the connection that lets an outside system command the robots. | All, with `link` | World (0.6.0), Walking (0.7.0), Editor and Connections (0.11.0) |
+
+Workspace names are working titles. The app is not a published crate.
+
+**Decided (21 December 2026).** Thunderjaw ships one app with four workspaces, Estimation, Planning, Mapping and Simulator, in place of four apps. One download shows every area and grows each release, and there is one installer, one signing setup and one update channel for each platform. Demos that cross areas, such as Errand, live in one place. Where this design says an area's app, it now means that workspace. How the workspace switcher looks is a proposal, settled with the shell's layout when 0.1.0 starts.
+
+**Decided (20 December 2026):** Lab is a view in the shared shell, so every workspace has a Lab tab from 0.4.0, when thunderjaw-lab is published. Each workspace tunes its own algorithms there, and the view opens lab's record files, so runs from Python, the command line and CI show there too. The headline demos run in these views, as listed on the [demos page](demos.md).
+
+**Decided (20 December 2026):** the Views column names each workspace's views. Every workspace also has the shared shell's Scenarios, Replay and Lab views. Each view's layout is a proposal, settled when work on its release starts.
+
+**Decided (22 December 2026):** Scenarios, Replay and Lab are fixed tabs in every workspace's top bar. They sit at the right of the workspace's own views, set apart from them by a divider. The alternative, a scenario sheet opened from the scenario name and a replay mode of whichever view is open, was not taken. The divider's look, and what Replay keeps of the workspace it was opened from, are proposals, settled with the shell's layout at 0.1.0 and the Scenarios and Replay layouts at 0.2.0.
+
+### How an app is built
+
+- **Simulation runs in Rust at a fixed step.** The front end never advances the world, so an app session and a headless run of the same scenario give the same result.
+- **State crosses to the front end as binary frames.** Point clouds and maps are too large for JSON, so each frame is a packed buffer sent over a Tauri channel.
+- **The front end draws with WebGL in the webview.** It holds no simulation logic.
+- **Shared parts live in two places.** An unpublished Rust crate holds the Tauri commands and frame encoding. A front-end package holds the 3D view, the plots and the parameter panels. The 3D view draws with three.js, since rendering is not the subject (decided 21 December 2026).
+- **Every app view is also a test.** The scenario behind a view runs headless in CI with a fixed seed and checks a number, such as final position error.
+
+**Decided (21 December 2026).** CI runs in three tiers. Fast gates and checks run on each change. The gates that need MuJoCo, the lab sweeps and the gates that use the quadruped's private loop run nightly, the last in the private CI. Policy training and the regeneration of headline demo videos run once per release. Which gate sits in which tier is a proposal, settled release by release.
+
+**Decided (22 December 2026).** Demos and gates are checked in three ways, each named for what it is. Fixed-seed regression checks run on every change and compare with stored values, so a difference means the code changed. Statistical acceptance checks run nightly or before a release on fresh seeds against a stated rule, such as at most 3 failures in 100. A threshold comes from a requirement, or from a baseline sweep plus a stated margin, never from the sweep's own extremes. The rule's numbers, the margins, and what a scenario stores beside each threshold (its measure, seed list, rule, baseline figures and code version) are proposals, settled when the first demo threshold is set at 0.4.0.
+
+**Decided (22 December 2026).** The dynamics gates come in two classes. Gates free of contact (free fall, a pendulum, a swinging leg) are compared with MuJoCo at a tight tolerance. Gates with contact (drop, stand, trot) are physical measures with bands, such as rest height and settling time, because no two engines give the same trajectory in contact. The reference runs use MuJoCo from its official Python package, 4.2.0 today, in the nightly tier, so no Rust crate links MuJoCo. Decided (24 December 2026): the tolerance is 1e-9 m and rad over 1,000 steps, the energy gate asks for MuJoCo's energy at the same step and an error that halves with the step, and every reference run pins MuJoCo 4.2.0 and its options. Decided (24 December 2026): with the soft solver, contact runs are compared as well, to 1e-7 over 400 steps, and with the hard one only over a short window from a shared state. A proposal, settled when 0.6.0 starts: the bands.
+
+### Colours
+
+**Decided (17 December 2026).** The app has three accent colours, a signature cyan, a dark rose pink and an indigo, in a light and a dark theme.
+
+| Colour | Light theme | Dark theme | Role |
+| --- | --- | --- | --- |
+| Signature cyan | \#0598bc | \#22d3ee | What is selected or live: the planned route, the selected item, focus rings, link underlines |
+| Dark rose pink | \#b3245c | \#e4608f | Headings and controls: section headings, buttons, filter chips, sliders, emphasised words |
+| Indigo | \#5560a8 | \#8f9be6 | What an algorithm has explored: the cells a search opened, wheel tracks, marks on the ground |
+| Text on cyan | \#14202b | \#0f161c | Text and edges drawn on top of a cyan fill |
+
+Every workspace takes the palette. The workspaces share one shell and one front-end package, so the colours are set once in the shared package. The neutral colours below go with them.
+
+| Neutral | Light theme | Dark theme |
+| --- | --- | --- |
+| Background | \#eef1f4 | \#0f161c |
+| Panel | \#e2e7ec | \#151e26 |
+| Text | \#14202b | \#e4eaf0 |
+| Muted text | \#536373 | \#8d9cab |
+| Rules and grid lines | \#c3ccd5 | \#2a3742 |

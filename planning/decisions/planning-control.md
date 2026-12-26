@@ -1,0 +1,27 @@
+# Decisions: Planning and control
+
+Choices that constrain later work, newest first. This file covers `thunderjaw-planning`, `thunderjaw-control` and `thunderjaw-nav`. To change one, add a new entry that says what it replaces and why. Do not edit or argue an old one.
+
+Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
+
+2026-12-23 · Navigation: a Navigator holds settings only and a trip beside it keeps what changes, a trip is Searching, Driving, Blocked, Turning, Arrived or Failed, it gives up after 10 s in one place, it looks for another way when it is blocked or off its path and otherwise once a second at most, a search may run on any thread while the robot drives on, one PoseFusion follows either wheels or an IMU, it is told when GPS wanders, it puts late readings in their place and refuses fixes that are far off, and it lands in 0.4.0 or may follow in 0.4.x, the dynamic window planner tries a turn and a straight line and takes the quickest from which the robot can stop, also when a tracked person stops, it steers only when something will be near the path, raw points beside a track belong to it, and nav does not need the tracking crate.
+
+2026-12-23 · Control and two plants to balance: a robot's speed comes from its path, so the speed profile becomes a launch item of 0.4.0 and the trackers have no target speed, the two trackers share one trait while the PID and the LQR are plain types, what a controller remembers stands beside its settings, the Riccati equation is solved by doubling, an LQR takes any function that steps the state, its prices can be given as how far off each number may be, a system that nothing can hold is refused, Stanley keeps a car's rear axle on the path, pure pursuit also flies the quadrotor, a delay can be set for a robot that reacts late, a robot turns on the spot when its path is behind it, the pendulum and the cart-pole are robots with joints, so joint torques and joint encoders arrive with them in 0.4.0, and both are stepped with Runge-Kutta while the dynamics crate keeps semi-implicit Euler.
+
+2026-12-23 · Sampling planning and path shaping: smoothing looks for the path that a robot drives quickest and not the shortest, planning has a small point index of its own while point clouds keep kiddo (aloy's index took its place on 24 December 2026), the Occupancy trait gains a question for robots with a width, inflation works nothing out ahead and can wish for more room than the radius, RRT* grows from the goal and goes on improving its path while the robot drives, a roadmap that has been built is a planner itself, a random planner that finds nothing reports a spent budget and never that there is no path, and a sharp turn is driven on a circle that leaves the corner by 2 cm at most.
+
+2026-12-23 · Grid planning: a search gives a plan, or a reason why there is none with the way toward the goal beside it, the budget counts nodes and a time limit is one kind of stop, a planner holds settings only and a route beside it keeps the search for replanning, planners take any world and fit in one list, a request always has bounds, a move is free only if its whole line is free, a path begins and ends exactly on the start and the goal, planners use a map's clearance to ask less, the map decides whether unknown cells may be crossed, a plain map of cells serves drawn worlds and NumPy arrays, which lie as rows of y and columns of x, and D* Lite works in 3D as well as in the plane.
+
+2026-12-22 · Every planner takes a budget and a stop signal and returns a typed outcome: a path, the best so far, budget spent, cancelled, start blocked, goal blocked or no path. The Navigator can then cap or stop any planner in one way and report why a goal failed. The types, the budget and the part for replanning were decided on 23 December 2026. How a roadmap is queried and how a path is improved in place were decided the same day.
+
+2026-12-21 · From 0.9.0 the dynamic window planner takes tracked obstacles with their velocities, predicted at constant velocity over its horizon, and the Navigator passes them on. They come as core's TrackedObject, so nav does not need the tracking crate, and the robot must also be able to stop if they stop (both changed 23 December 2026).
+
+2026-12-19 · Explorers on several robots share frontiers from 0.11.0: they claim frontiers on one board in nav, which link carries between processes, so they split the site. Widened on 25 December 2026: they also share a coarse map (the entry of that date on exploring and the link).
+
+2026-12-19 · A dynamic window local planner joins planning in 0.9.0, used by the Navigator between global replans; other local planners stay after 1.0.0.
+
+2026-12-19 · A frontier Explorer joins thunderjaw-nav in 0.10.0 and sends the nearest edge of known space to the Navigator, so the 0.10.0 gate is fully autonomous.
+
+2026-12-19 · Navigation gets its own crate, thunderjaw-nav, from 0.4.0: a Navigator above filters, planning and control that joins a pose estimate, a planner and a path tracker, with SLAM plugged in at 0.10.0.
+
+2026-12-19 · A* and Theta* work over 2D and 3D grids, so they plan on the voxel map and for the quadrotor. D* Lite stays 2D, which the developer changed on 23 December 2026: it works in 3D too.
