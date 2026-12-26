@@ -37,7 +37,7 @@ The crate's README, its docs and the changelog change in the commit that changes
 ## Commit points
 
 - [x] `build: set the oldest Rust version and test it in CI`: step 1
-- [ ] `build(core): take every maths function from one library`: step 2
+- [x] `build(core): take every maths function from one library`: step 2
 - [ ] `feat(core): add the number type and the vector names`: step 3
 - [ ] `feat(core): add the angle helpers`: step 4
 - [ ] `test(core): hold the maths functions to stored bits`: step 5
@@ -51,7 +51,7 @@ The crate's README, its docs and the changelog change in the commit that changes
 
 ## Next step
 
-Step 2: the nalgebra dependency, `clippy.toml`, and the check in `tools/rules.py` that nalgebra's `std` stays off.
+Step 3: `src/math.rs` with `Float`, the names over nalgebra and `GRAVITY`.
 
 ## In progress
 
@@ -59,6 +59,7 @@ Nothing.
 
 ## Decisions
 
+- 2026-12-26: nalgebra is passed on in step 2 and not step 3, since cargo warns about a dependency that nothing uses. The `alloc` feature and `clippy.toml` are as planned.
 - 2026-12-26: the developer agreed the plan, and asked for the pull request to be opened once the branch is reviewed.
 - 2026-12-26: core passes on nalgebra whole, so that a user has the version our functions take (accepted by the developer, in `decisions/core.md`).
 - 2026-12-26: the oldest Rust version is 1.89, raised only when something needed asks for more (accepted by the developer).

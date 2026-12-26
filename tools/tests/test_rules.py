@@ -336,6 +336,38 @@ class Crates(Repository):
         self.assert_problem(problems, "has no keywords")
 
 
+class SameEverywhere(unittest.TestCase):
+    def problems(self, *features: str) -> list[str]:
+        """Check a build with one crate beside nalgebra, which has these."""
+        return rules.check_same_everywhere(
+            {
+                "packages": [
+                    {"id": "core", "name": "thunderjaw-core", "version": "0.1.0"},
+                    {"id": "maths", "name": "nalgebra", "version": "0.35.0"},
+                ],
+                "resolve": {
+                    "nodes": [
+                        {"id": "core", "features": ["std"]},
+                        {"id": "maths", "features": list(features)},
+                    ]
+                },
+            }
+        )
+
+    def test_one_maths_library_and_no_kernels_pass(self) -> None:
+        self.assertEqual(self.problems("alloc", "libm-force"), [])
+
+    def test_the_kernels_are_refused(self) -> None:
+        problems = self.problems("libm-force", "std")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("feature std of nalgebra 0.35.0", problems[0])
+
+    def test_the_platform_s_maths_is_refused(self) -> None:
+        problems = self.problems("alloc")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("without libm-force", problems[0])
+
+
 class Links(Repository):
     def test_a_link_to_a_file_that_exists_passes(self) -> None:
         self.write("docs/core.md", "# Core\n")

@@ -10,6 +10,7 @@ AGENTS.md instead would spend words on something an agent can forget.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -387,6 +388,42 @@ def check_crates(root: Path) -> list[str]:
     return problems
 
 
+def cargo_metadata(root: Path) -> dict:
+    """Return what cargo would build, with every feature of the workspace on."""
+    command = ["cargo", "metadata", "--format-version=1", "--all-features", "--locked"]
+    result = subprocess.run(command, cwd=root, capture_output=True, text=True)
+    if result.returncode != 0:
+        sys.exit(f"cannot read the crates' features: {result.stderr.strip()}")
+    return json.loads(result.stdout)
+
+
+def check_same_everywhere(metadata: dict) -> list[str]:
+    """Hold nalgebra to the features that give the same result everywhere.
+
+    Any crate in the build can turn a feature on for all the others, so
+    this reads what cargo settled on and not what our manifests ask for.
+    """
+    problems = []
+    versions = {package["id"]: package for package in metadata["packages"]}
+    for node in metadata["resolve"]["nodes"]:
+        package = versions[node["id"]]
+        if package["name"] != "nalgebra":
+            continue
+        what = f"nalgebra {package['version']}"
+        if "std" in node["features"]:
+            problems.append(
+                f"a crate turns on the feature std of {what}, whose matrix "
+                "products differ between processors; "
+                "`cargo tree --all-features -e features -i nalgebra` says which"
+            )
+        if "libm-force" not in node["features"]:
+            problems.append(
+                f"{what} is built without libm-force, so its maths functions "
+                "differ between platforms"
+            )
+    return problems
+
+
 def check_links(root: Path) -> list[str]:
     """Check that each relative link in a Markdown file leads to a file."""
     problems = []
@@ -515,7 +552,7 @@ def main() -> None:
     parser.add_argument("--pr-title", help="pull request title to check")
     arguments = parser.parse_args()
 
-    problems = check_repository(ROOT)
+    problems = check_repository(ROOT) + check_same_everywhere(cargo_metadata(ROOT))
     if arguments.ci:
         problems += check_no_plans(ROOT)
     if arguments.pr_title is not None:

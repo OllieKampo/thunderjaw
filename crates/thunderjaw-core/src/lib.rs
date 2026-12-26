@@ -10,3 +10,7 @@
 extern crate alloc;
 #[cfg(feature = "std")]
 extern crate std;
+
+/// The nalgebra that Thunderjaw's functions take their vectors and matrices
+/// from, so that a user's own code has the same version.
+pub use nalgebra;
