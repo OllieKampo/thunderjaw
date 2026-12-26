@@ -7,7 +7,7 @@ Release 0.1.0. The crate holds types and no algorithms, but four of its parts ca
 Types only, with no algorithms. `PointCloud` and the other growable types need `alloc`; everything else works without it.
 
 ```text
-math.rs          vector and matrix aliases over nalgebra, angle wrapping
+math.rs          Float (the number every crate is generic over), vector and matrix aliases over nalgebra, angle wrapping
 angles.rs        Angles: which numbers of a vector are angles; filters and control both use it
 transform.rs     Transform2, Transform3
 frame.rs         FrameTree (transform between any two named frames), FrameId, Stamped<T>
@@ -130,6 +130,22 @@ pub trait Env {
 **Decided (22 December 2026).** `Planner::plan` takes a budget and a stop signal and returns a typed outcome. The Navigator can then cap or stop any planner in one way, and can tell a found path from the best so far, a spent budget, a cancelled search, a blocked start, a blocked goal and no path. The types and their names were decided on 23 December 2026: the budget counts nodes and a time limit is one kind of stop, a search that is kept lives in a `Route` beside the planner, and planners take the world as `&dyn Occupancy`. Neither roadmaps nor improving a path in place needs a trait of its own, as decided the same day: a roadmap that has been built is a planner, and RRT\* goes on improving its path through its route.
 
 The measurement model in `thunderjaw-filters` mirrors `MotionModel`.
+
+## Numbers (`Float`)
+
+Every type and algorithm is generic over one trait, `Float`, and `f64` is the default.
+
+```rust
+pub trait Float: nalgebra::RealField + Copy + Default + private::Sealed {
+    fn lit(value: f64) -> Self;  // a constant written in the source, such as T::lit(0.5)
+    fn to_f64(self) -> f64;
+    const INFINITY: Self;  // what a sensor reports when nothing was hit
+    const BITS: u32;  // binary digits: 24 or 53
+}
+```
+
+- **Decided (26 December 2026).** Only `f32` and `f64` implement it. It can therefore gain a method without breaking anyone, and both types are tested everywhere. Opening it to other types later, such as dual numbers for exact derivatives, would break nobody.
+- **The catch of a default type.** `Transform3::from_translation(2.0, 1.0, 0.5)` is `f64` with nothing said, but a bare `Transform3::identity()` does not compile until something fixes its type, so examples write `Transform3::<f64>::identity()`.
 
 ## Rigid transforms (`Transform2`, `Transform3`)
 
