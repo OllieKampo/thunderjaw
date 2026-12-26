@@ -153,6 +153,7 @@ pub trait Float: nalgebra::RealField + Copy + Default + private::Sealed {
 
 - **Decided (26 December 2026).** Only `f32` and `f64` implement it. It can therefore gain a method without breaking anyone, and both types are tested everywhere. Opening it to other types later, such as dual numbers for exact derivatives, would break nobody.
 - **Where the two types meet (decided 26 December 2026).** An algorithm stays in one type from start to end, and nothing converts on its own. Every shared type has a `cast`, used only at an edge: the simulator's world, which is always `f64`, the gym's `f32` arrays, the [frames sent to the app](app.md#how-an-app-is-built), and files and messages in another program's format.
+- **nalgebra comes along (decided 26 December 2026).** The crate passes on the nalgebra it uses, as `thunderjaw_core::nalgebra`, so a user's own code has the version that our functions take.
 - **The catch of a default type.** `Transform3::from_translation(2.0, 1.0, 0.5)` is `f64` with nothing said, but a bare `Transform3::identity()` does not compile until something fixes its type, so examples write `Transform3::<f64>::identity()`.
 
 ## The velocity command (`VelocityCommand`)

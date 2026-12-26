@@ -10,7 +10,7 @@
 
 ## Scope
 
-- **In:** `Float`, the names over nalgebra, `GRAVITY`, `wrap_angle`, `angle_between` and `Angles`. The nalgebra dependency, the Clippy rule against platform maths, a check that nalgebra's fast kernels stay off, `just oldest` and its CI job.
+- **In:** `Float`, the names over nalgebra and nalgebra itself, `GRAVITY`, `wrap_angle`, `angle_between` and `Angles`. The nalgebra dependency, the Clippy rule against platform maths, a check that nalgebra's fast kernels stay off, `just oldest` and its CI job.
 - **Out:** transforms (phase 2). The `serde` feature, which comes with the first type worth storing (phase 2). The error type, since nothing here can fail (phase 3). Running the tests in WebAssembly (0.2.0).
 
 ## Acceptance criteria
@@ -28,7 +28,7 @@
 
 1. **Oldest Rust version.** `rust-version` in the root `Cargo.toml`, taken by the crate. `tools/rules.py` refuses a crate that does not take it. `tools/oldest.py` reads it and runs the workspace's tests with that toolchain; `just oldest` calls it, and CI gets a job on Linux. It stays out of `just check`, which would otherwise build everything twice. `AGENTS.md` gets a row for it. That file is one word under its limit, so another line gets shorter.
 2. **One maths library.** nalgebra 0.35 as a workspace dependency, without default features and with `libm-force`; core's `alloc` feature turns on nalgebra's. A root `clippy.toml` lists the 26 methods of `f32` and of `f64` whose precision Rust leaves open, from `exp` to `powi`. `tools/rules.py` reads `cargo metadata` with every feature on, and fails if nalgebra has `std`. It is tested on a small made-up answer.
-3. **Numbers.** `src/math.rs`: `Float` as on the [core page](../../../docs/core.md#numbers-float), sealed by a private trait; the names `Point`, `Vector`, `Matrix`, `Rotation` and their sized forms; `GRAVITY`.
+3. **Numbers.** `src/math.rs`: `Float` as on the [core page](../../../docs/core.md#numbers-float), sealed by a private trait; the names `Point`, `Vector`, `Matrix`, `Rotation` and their sized forms; `GRAVITY`. `src/lib.rs` passes on nalgebra whole, as `thunderjaw_core::nalgebra`, and the README shows it.
 4. **Angles.** `wrap_angle` takes the remainder of the angle and a whole turn, which IEEE 754 makes exact, then moves it by one turn if it is outside. The trial code subtracts a rounded number of turns, and that rounding is what goes wrong. `src/angles.rs`: `Angles`, as tried.
 5. **Stored bits.** `tests/same_bits.rs` runs sines, exponentials, powers and rotations over 2,000 numbers, folds the bits of every result into one 64-bit number for each type, and compares it with the stored one. On failure it says what a changed number means.
 
@@ -51,7 +51,7 @@ The crate's README, its docs and the changelog change in the commit that changes
 
 ## Next step
 
-The plan waits for the developer's agreement, and for an answer to the open question on nalgebra. No code before both.
+The plan waits for the developer's agreement. No code before it.
 
 ## In progress
 
@@ -59,6 +59,7 @@ Nothing.
 
 ## Decisions
 
+- 2026-12-26: core passes on nalgebra whole, so that a user has the version our functions take (accepted by the developer, in `decisions/core.md`).
 - 2026-12-26: the oldest Rust version is 1.89, raised only when something needed asks for more (accepted by the developer).
 - 2026-12-26: the branch keeps the name the session was given, as `AGENTS.md` says.
 
@@ -68,5 +69,4 @@ Nothing.
 
 ## Open questions
 
-- Should core also pass on nalgebra itself, as `thunderjaw_core::nalgebra`? Recommended: yes. nalgebra's types are in our public functions, so a user whose own nalgebra is another version gets errors about two types with the same name. Taking ours avoids that.
 - Assumption: the macOS and Windows half of criterion 6 is known only once the pull request is open, because CI runs on pull requests. In a trial, x86-64 (debug and release, Rust 1.89 and 1.101), aarch64 Linux under emulation and WebAssembly gave the same bits.
