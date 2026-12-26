@@ -92,7 +92,8 @@ PRIVATE_NAMES = ".private-names"
 
 
 def words(text: str) -> int:
-    return len(text.split())
+    """Count the words: a table's pipes and rules, bullets and boxes are not words."""
+    return sum(1 for token in text.split() if any(c.isalnum() for c in token))
 
 
 def read(path: Path) -> str:

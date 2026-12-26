@@ -155,6 +155,11 @@ class StandingRules(Repository):
         self.assertEqual(len(problems), 1)
         self.assert_problem(problems, "total 10500 words")
 
+    def test_a_table_s_pipes_and_rules_are_not_words(self) -> None:
+        row = "| G1 | goal | check | To do |\n"
+        self.assertEqual(rules.words("| --- | --- |\n" + row), 5)
+        self.assertEqual(rules.words("- [ ] one · two"), 2)
+
     def test_a_file_a_skill_loads_on_demand_counts(self) -> None:
         self.write(".claude/skills/add-algorithm/references.md", "word " * 501)
         problems = rules.check_standing_rules(self.root)

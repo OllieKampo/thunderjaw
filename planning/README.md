@@ -20,7 +20,7 @@ What is being built, in order. This page is the public roadmap.
 - **Records are editable by hand.** No record needs a custom tool to stay
   consistent, so any editor or agent can follow the workflow.
 - **Limits are checked.** `just rules` counts the words in every file
-  below and fails over the limit. Reaching a limit is a prompt to cut or
+  below, leaving out a table's pipes and rules, and fails over the limit. Reaching a limit is a prompt to cut or
   split. Raising one is a decision, recorded in `decisions/project.md`.
 
 ## The records
