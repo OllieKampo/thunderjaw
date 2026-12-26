@@ -196,5 +196,27 @@ Every random draw in Thunderjaw comes from a generator the caller hands in, so a
 - **How it works.** `Rng` wraps one named generator algorithm from the `rand` family. A scalar Gaussian is drawn directly. A multivariate Gaussian is drawn as the mean plus the Cholesky factor of the covariance times a vector of unit normals.
 - **Streams.** A child generator is derived from a parent seed and an index, so each sensor and each training environment owns a stream that does not depend on the order in which the others are stepped.
 - **Decided (19 December 2026).** The generator is ChaCha8, fixed by name and never taken from `rand`'s default, because `rand` does not promise that its default generator stays the same between versions. ChaCha8's output is defined by a published algorithm, so a seed means the same run on every version and platform.
-- **Limits.** The same seed gives the same result on the same build. Across platforms it also depends on the floating-point library functions giving identical results, which matters for the `wasm32` demos and is checked in CI. Decided (22 December 2026): the same source and pinned toolchain give the same result on x86-64, aarch64 and wasm32 for a named set of crates. Across Rust versions, dependency versions or float types nothing is promised. How it is enforced is a proposal, settled when 0.1.0 and 0.2.0 start: one software maths library on every target, no CPU-specific matrix kernels on that path, Thunderjaw's own draws on top of ChaCha8, and a hash of each step's state compared across platforms.
+- **Limits.** The same seed gives the same result on the same build, and on every platform as the next section says. How Thunderjaw's own draws are made from ChaCha8 is a proposal, settled when 0.2.0 starts.
 - **Follows.** Box and Muller (1958) or the ziggurat method of Marsaglia and Tsang (2000) for the normal draw, whichever the chosen `rand` distribution uses.
+
+## The same result on every platform
+
+The same source and the pinned toolchain give the same result on x86-64, aarch64 and wasm32. This covers every crate that computes, which is all but `link` (decided 22 and 26 December 2026). Rust leaves the precision of `sin`, `exp` and their kind open, so four rules keep the promise.
+
+- **One maths library.** nalgebra is built with `libm-force`, so every function called on a `T: Float` comes from the `libm` crate on every target. parry3d has a switch of its own for the same.
+- **No platform maths.** `x.sin()` on a plain `f64` goes to the platform's library. Clippy refuses it and its kind (`disallowed-methods`). Square roots and rounding are exact everywhere and stay allowed.
+- **No fast matrix kernels.** nalgebra's `std` feature brings matrix products that choose their instructions by processor. No build of ours turns it on.
+- **A run to compare.** Each covered crate has a run whose result CI compares across the platforms, from 0.2.0. A NaN is compared as a NaN and not by its bits, which Rust leaves open.
+
+What it costs, measured with the trial code on 26 December 2026. One run of each on an Intel Xeon at 2.1 GHz with Rust 1.101.0 and nalgebra 0.35.0, compared with each platform's own maths and the kernels on:
+
+| Run | Platform's own | One library | Difference |
+| --- | --- | --- | --- |
+| A robot that maps a hall | 5.45 s | 5.18 s | 5% faster |
+| Particle, error-state and attitude filters | 0.91 s | 0.97 s | 7% slower |
+| Sampling planners and smoothing | 1.21 s | 1.01 s | 17% faster |
+| The lab's searches | 1.36 s | 1.75 s | 29% slower |
+
+The results differ in their last digits, so a search may also have taken a different route. With the kernels on and one maths library, eight runs gave exactly the results they give without them, so nothing there uses the kernels. They would matter for large matrices sized at run time: a product of 100 by 100 takes 243 µs without them and 36 µs with them.
+
+- **Limits.** Cargo turns a feature on for the whole program. If a user's program turns on nalgebra's `std`, products from 6 by 6 up that are sized at run time may differ between machines. Matrices of a fixed size are not affected.

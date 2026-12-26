@@ -4,6 +4,8 @@ Choices that constrain later work, newest first. This file covers the project as
 
 Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
 
+2026-12-26 · The promise that the same source gives the same result on x86-64, aarch64 and wasm32 covers every crate that computes, which is all but `thunderjaw-link`. Covering only what the 0.4.0 demos use, and only core and the simulator, were the alternatives. The maths library is `libm`, through nalgebra's `libm-force`, as decided on 22 December 2026. nalgebra's fast matrix kernels, which its `std` feature brings, stay off in every build of ours, because they choose instructions by processor and change the last bits. Clippy refuses the platform's own maths functions on a plain f32 or f64. What this costs in speed is on the core page. A user's program that turns nalgebra's `std` on loses the promise for large matrices sized at run time. How the runs are compared is settled with 0.2.0. Proposal accepted.
+
 2026-12-26 · Pull requests are merged with a merge commit and are not squashed, so the commits that were reviewed are the ones that land, and each pull request stays one unit in `main`'s history. Rebase and merge was the alternative. This replaces the squash merge that the workflow started with. The first pull request, which set the repository up, was the last to be squashed.
 
 2026-12-26 · The project keeps the name Thunderjaw. The crate, Python package and npm names were free on 25 December 2026.
