@@ -163,7 +163,8 @@ A transform is a rotation and a translation: the pose of a body, or the change f
 A transform can carry the two frames it joins, and every measurement carries its time and frame.
 
 - **How it works.** Composing two transforms checks that the frames chain, so that world-to-body followed by body-to-sensor is accepted and the reverse order returns an error. The check happens at run time, in Framed and the frame tree only, on a small integer id hashed from the frame's name (decided 22 December 2026).
-- **Limits.** Each sensor holds its own mounting transform. A frame tree in `core` that gives the transform between any two named frames joins in 0.1.0, as decided on 19 December 2026 (gap G15).
+- **The frame tree (`FrameTree`).** It gives the transform between any two named frames, and joins in 0.1.0 as decided on 19 December 2026 (gap G15). Each frame hangs from one parent, and every chain ends at `world`. `add` hangs a new frame, `set` moves one, `between` gives the step between two, and the tree can list its frames. `add` refuses an unknown parent, a frame that is already placed and two names with the same id. Decided (26 December 2026): the tree holds only where each frame is now, with no history.
+- **Limits.** Each sensor holds its own mounting transform. The tree cannot place a late reading by itself: a scan that comes 50 ms late, from a robot turning at 1 rad/s, would put a wall 10 m away about 50 cm off. The [pose fusion](nav.md) gives the pose at the time of the reading, and the tree gives the mounting. The tree needs `alloc`.
 
 ## Time (`Time`, `Duration`)
 
