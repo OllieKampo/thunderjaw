@@ -3,9 +3,10 @@
 The shared types every [Thunderjaw](../../README.md) crate builds on.
 Types only, no algorithms.
 
-> **Status: being built.** It has its number type and its names for
-> vectors and matrices. Transforms, time, noise, frames and the shared data
-> types follow before release 0.1.0, the first to publish the crate.
+> **Status: being built.** It has its number type, its names for
+> vectors and matrices, and its angle helpers. Transforms, time, noise,
+> frames and the shared data types follow before release 0.1.0, the first
+> to publish the crate.
 
 ```rust
 use thunderjaw_core::{Float, Point2, Vector2, nalgebra};

@@ -29,7 +29,7 @@
 1. **Oldest Rust version.** `rust-version` in the root `Cargo.toml`, taken by the crate. `tools/rules.py` refuses a crate that does not take it. `tools/oldest.py` reads it and runs the workspace's tests with that toolchain; `just oldest` calls it, and CI gets a job on Linux. It stays out of `just check`, which would otherwise build everything twice. `AGENTS.md` gets a row for it. That file is one word under its limit, so another line gets shorter.
 2. **One maths library.** nalgebra 0.35 as a workspace dependency, without default features and with `libm-force`; core's `alloc` feature turns on nalgebra's. A root `clippy.toml` lists the 26 methods of `f32` and of `f64` whose precision Rust leaves open, from `exp` to `powi`. `tools/rules.py` reads `cargo metadata` with every feature on, and fails if nalgebra has `std`. It is tested on a small made-up answer.
 3. **Numbers.** `src/math.rs`: `Float` as on the [core page](../../../docs/core.md#numbers-float), sealed by a private trait; the names `Point`, `Vector`, `Matrix`, `Rotation` and their sized forms; `GRAVITY`. `src/lib.rs` passes on nalgebra whole, as `thunderjaw_core::nalgebra`, and the README shows it.
-4. **Angles.** `wrap_angle` takes the remainder of the angle and a whole turn, which IEEE 754 makes exact, then moves it by one turn if it is outside. The trial code subtracts a rounded number of turns, and that rounding is what goes wrong. `src/angles.rs`: `Angles`, as tried.
+4. **Angles.** `wrap_angle` takes the remainder of the angle and a whole turn, which is never rounded, then moves it by one turn if it is outside. The trial code subtracts a rounded number of turns, and that rounding is what goes wrong. `src/angles.rs`: `Angles`, as tried.
 5. **Stored bits.** `tests/same_bits.rs` runs sines, exponentials, powers and rotations over 2,000 numbers, folds the bits of every result into one 64-bit number for each type, and compares it with the stored one. On failure it says what a changed number means.
 
 The crate's README, its docs and the changelog change in the commit that changes what they describe.
@@ -39,7 +39,7 @@ The crate's README, its docs and the changelog change in the commit that changes
 - [x] `build: set the oldest Rust version and test it in CI`: step 1
 - [x] `build(core): take every maths function from one library`: step 2
 - [x] `feat(core): add the number type and the vector names`: step 3
-- [ ] `feat(core): add the angle helpers`: step 4
+- [x] `feat(core): add the angle helpers`: step 4
 - [ ] `test(core): hold the maths functions to stored bits`: step 5
 
 ## Checks
@@ -51,7 +51,7 @@ The crate's README, its docs and the changelog change in the commit that changes
 
 ## Next step
 
-Step 4: `wrap_angle` and `angle_between` in `src/math.rs`, and `src/angles.rs`.
+Step 5: `tests/same_bits.rs`.
 
 ## In progress
 
@@ -59,6 +59,7 @@ Nothing.
 
 ## Decisions
 
+- 2026-12-26: `wrap_angle` and `angle_between` are in `src/angles.rs` with `Angles`, and not in `src/math.rs`, so that all about angles is in one file. `Angles` also gets `contains`.
 - 2026-12-26: nalgebra is passed on in step 2 and not step 3, since cargo warns about a dependency that nothing uses. The `alloc` feature and `clippy.toml` are as planned.
 - 2026-12-26: the developer agreed the plan, and asked for the pull request to be opened once the branch is reviewed.
 - 2026-12-26: core passes on nalgebra whole, so that a user has the version our functions take (accepted by the developer, in `decisions/core.md`).

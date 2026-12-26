@@ -7,8 +7,8 @@ Release 0.1.0. The crate holds types and no algorithms, but four of its parts ca
 Types only, with no algorithms. `PointCloud` and the other growable types need `alloc`; everything else works without it.
 
 ```text
-math.rs          Float (the number every crate is generic over), vector and matrix aliases over nalgebra, angle wrapping
-angles.rs        Angles: which numbers of a vector are angles; filters and control both use it
+math.rs          Float (the number every crate is generic over), vector and matrix aliases over nalgebra
+angles.rs        Wrapping an angle, the turn between two, and Angles: which numbers of a vector are angles; filters and control both use it
 transform.rs     Transform2, Transform3
 frame.rs         FrameTree (transform between any two named frames), FrameId, Stamped<T>
 time.rs          Time, Duration (nanosecond counts)
