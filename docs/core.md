@@ -148,6 +148,22 @@ pub trait Float: nalgebra::RealField + Copy + Default + private::Sealed {
 - **Where the two types meet (decided 26 December 2026).** An algorithm stays in one type from start to end, and nothing converts on its own. Every shared type has a `cast`, used only at an edge: the simulator's world, which is always `f64`, the gym's `f32` arrays, the [frames sent to the app](app.md#how-an-app-is-built), and files and messages in another program's format.
 - **The catch of a default type.** `Transform3::from_translation(2.0, 1.0, 0.5)` is `f64` with nothing said, but a bare `Transform3::identity()` does not compile until something fixes its type, so examples write `Transform3::<f64>::identity()`.
 
+## The velocity command (`VelocityCommand`)
+
+What a robot's body is asked to do. The path trackers, the dynamic window planner, the Navigator and the gym's walking task all speak it.
+
+| Field | Unit | Positive |
+| --- | --- | --- |
+| `forward` | m/s | The way the robot faces |
+| `sideways` | m/s | To the left |
+| `up` | m/s | Up; zero for ground robots |
+| `turn` | rad/s | Anticlockwise, seen from above |
+
+- **Axes.** They turn with the robot and stay level, so `forward` is horizontal even when a quadrotor tilts or a walking robot leans.
+- **Limits (decided 26 December 2026).** They belong to the robot, not to the command. Asked for more speed than it has, a robot shrinks all the speeds by the same share, so it keeps the curve and arrives later. A car whose steering cannot make the turn at any speed takes its tightest turn. How quickly the speeds may change is a limit of its own.
+- **What the sender sees.** Nothing says that a command was slowed. It shows in the odometry.
+- **How long it holds.** Until the next command. One that is not finite is refused, and the robot carries on with the one before.
+
 ## Rigid transforms (`Transform2`, `Transform3`)
 
 A transform is a rotation and a translation: the pose of a body, or the change from one frame to another.
