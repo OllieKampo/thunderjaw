@@ -43,17 +43,8 @@ jobs:
       - name: Test the scripts in tools/
         run: uvx --from rust-just just test-tools
 
-  lint:
-    name: Format, lint, docs and targets
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: astral-sh/setup-uv@v7
-      - uses: Swatinem/rust-cache@v2
-      - run: uvx --from rust-just just fmt-check lint docs targets
-
-  test:
-    name: Test (${{ matrix.os }})
+  check:
+    name: Check (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -63,4 +54,6 @@ jobs:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7
       - uses: Swatinem/rust-cache@v2
-      - run: uvx --from rust-just just test
+      # The command a contributor runs, whole, since 0.1.0 promises that it
+      # passes on all three.
+      - run: uvx --from rust-just just check

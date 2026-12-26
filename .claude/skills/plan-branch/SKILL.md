@@ -48,9 +48,9 @@ the goal and the design for the rest; do not repeat them.
 - **Commit points:** one box for each planned commit, with its
   Conventional Commits subject and the steps it completes. Each passes
   `just check` on its own and fits one session.
-- **Checks:** the frames and units to verify, the reference values and
-  where they come from, the tests for the success and failure paths, in
-  `f32` and `f64`, and the benchmarks.
+- **Checks:** the frames and units to verify, by `docs/conventions.md`,
+  the reference values and their sources, the tests for the success and
+  failure paths, in `f32` and `f64`, and the benchmarks.
 - **Next step:** "Refine the plan with the developer."
 - **In progress**, **Tried and dropped:** "Nothing."
 - **Decisions:** what the request and the reading settled, dated, each
@@ -102,8 +102,9 @@ formality. When they agree, set **Status** to `Agreed <date>` and
 - A change to the steps or the commit points is yours to make, with a
   dated decision saying why. A change to the objective, the scope or a
   criterion needs the developer's agreement again.
-- The plan never reaches `main`: the `finish-branch` skill moves its
-  content to the pull request's description and deletes the file.
+- The `finish-branch` skill moves the plan's content to the pull
+  request's description and deletes the file. Its commits stay in
+  `main`'s history, so it holds nothing private.
 
 ## Picking up a draft
 

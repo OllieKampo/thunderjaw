@@ -1,6 +1,6 @@
 # Repository, licensing and publishing
 
-Development happens in one repository, public from 0.1.0 (decided 24 December 2026, over a proposal of going public at 0.4.0). The crates are published from 0.4.0 and the app is a free download.
+Development happens in one repository, public from 0.1.0 (decided 24 December 2026, over a proposal of going public at 0.4.0). `thunderjaw-core` and the umbrella crate are published from 0.1.0 (decided 26 December 2026), the other crates from 0.4.0, and the app is a free download.
 
 One rule follows from publishing: a published crate ships its source, so nothing proprietary can sit inside a published crate or be a dependency of one. The line between public and private runs between repositories, never through a crate.
 
@@ -114,7 +114,7 @@ The binding crate under `python/` is left out of the table because it is not pub
 - **Agents for a release:** four run only before a release. A first-use tester, from 0.4.0, asks whether an agent that has never seen a package can use it correctly at the first try. A product owner, from 0.1.0, asks whether the release delivers what its milestone file promised its users. An auditor, from 0.4.0, asks whether the crates and packages install and run on every Python version, Rust version and system we promise: scripts do the installs, and the auditor checks that they covered every promise. Any of these three can hold a release, and the developer decides each finding. An enthusiast, from 0.1.0, asks what the release makes possible that isn't planned, and what else would improve Thunderjaw. Its ideas are inspiration only: nothing is planned because it suggested it, and it holds nothing up. Decided (24 December 2026 for the first-use tester, 25 December for the other three).
 - **Files:** a milestone file for each release, feature roadmaps, branch plans, decisions split by area, and one changelog for each release with a section for its gate's measurements. A branch plan is detailed enough that a branch that runs long can be stopped and picked up later.
 - **Size limits, in words, which the check enforces:** 800 for the root `AGENTS.md`, 400 for a folder's, 500 for a skill or an agent, except 1,200 for the reviewer, 900 for plan-branch, 700 for finish-branch and 300 each for the product owner, the auditor and the enthusiast, 10,000 for all of these together (raised from 8,000 on 25 December 2026, for the release agents and the longer reviewer), and 1,400 for a branch plan, of which 800 are what the developer agrees and 600 say where the work stands.
-- **Still proposals, settled when 0.1.0 starts:** the wording of each skill and agent, the sections of each template, and that crates and installers wait for 0.4.0.
+- **Settled when 0.1.0 opened (26 December 2026):** the wording of each skill and agent and the sections of each template, and that `thunderjaw-core` and the umbrella crate are published from 0.1.0 while the other crates and the installers wait for 0.4.0.
 
 ## Licensing and publishing
 
@@ -122,11 +122,11 @@ The binding crate under `python/` is left out of the table because it is not pub
 | --- | --- |
 | Crate licence | MIT OR Apache-2.0, the Rust convention |
 | App licence | Free to download; source under MIT OR Apache-2.0, the same as the crates (decided 21 December 2026) |
-| Versioning | Every published crate, the umbrella included, carries the workspace release number under semantic versioning. A crate is first published at the number of its release, 0.4.0 for the first eight, and all are bumped with every release (decided 22 December 2026; before that only the umbrella carried the release number and each crate kept its own version) |
+| Versioning | Every published crate, the umbrella included, carries the workspace release number under semantic versioning. A crate is first published at the number of its release, 0.1.0 for `thunderjaw-core` and the umbrella (decided 26 December 2026) and 0.4.0 for the next seven, and all are bumped with every release (decided 22 December 2026; before that only the umbrella carried the release number and each crate kept its own version) |
 | Crate releases | To crates.io from CI, a crate at a time, once its app view and tests exist |
 | App releases | Installers attached to releases on the public repository, for Windows, macOS and Linux from 0.4.0. Decided (21 December 2026): they ship unsigned, with install notes for the warnings Windows and macOS show, and the Windows and macOS installers are signed before 1.0.0. Decided (22 December 2026): the app has no updater until then and shows a link when a new version is out, and the macOS builds are ad hoc signed from 0.4.0 |
 | Rust | 2024 edition, stable toolchain only |
-| Names | Check that `thunderjaw` and the `thunderjaw-*` names are free on crates.io and the Python package name is free on PyPI, and reserve them before the first release. Checked 21 December 2026: all free. Checked again on 25 December 2026: still all free. |
+| Names | Check that `thunderjaw` and the `thunderjaw-*` names are free on crates.io and the Python package name is free on PyPI, and reserve them before the first release. Checked 21 December 2026: all free. Checked again on 25 December 2026: still all free. crates.io does not allow a crate that only holds a name, so `thunderjaw` and `thunderjaw-core` are held from 0.1.0 and each other name once its crate is published (decided 26 December 2026). |
 | Python package | One distribution named thunderjaw with its own version, released to PyPI from CI by trusted publishing; the binding crate is never published to crates.io |
 | Python versions | 3.12 and later, with free-threaded builds a first-class target, as in aloy |
 

@@ -109,7 +109,7 @@ Two driven wheels on one axle, the model of most indoor robots.
 $$\dot{x} = v\cos\theta,\qquad \dot{y} = v\sin\theta,\qquad \dot{\theta} = \omega$$
 
 - **How it works.** Over one step the speed and turn rate are constant, so the robot moves along a circular arc. The arc has a closed form, which is used in place of a numerical integrator.
-- **Parameters.** Wheel base, wheel radius, and limits on speed and acceleration. As proposed, every kinematic model clamps its command to those limits, so a controller cannot ask for an instant change.
+- **Parameters.** Wheel base, wheel radius, and limits on speed and acceleration. Every kinematic model keeps to its limits, so a controller cannot ask for an instant change. Decided (26 December 2026): a command that is too fast is slowed as a whole and [keeps its curve](core.md#the-velocity-command-velocitycommand).
 - **Limits.** Wheels never slip. Wheel slip appears only as noise in the odometry sensor.
 - **Follows.** Siegwart, Nourbakhsh and Scaramuzza, *Introduction to Autonomous Mobile Robots* (2011).
 

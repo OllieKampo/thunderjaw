@@ -7,7 +7,7 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-# Nothing goes to crates.io before 0.4.0, the first published release.
+# Published from 0.1.0, once it has its types.
 publish = false
 
 [features]

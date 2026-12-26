@@ -18,3 +18,5 @@ pub use thunderjaw_planning as planning;
 ```
 
 The default features are the eight algorithm crates. `sim`, `dynamics`, `gym`, `link` and `lab` are opt-in, and `full` turns everything on.
+
+**Decided (26 December 2026).** The umbrella is published from 0.1.0 and only passes on what `core` has until 0.4.0, when the features arrive with the crates behind them.

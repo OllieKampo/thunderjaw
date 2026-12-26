@@ -21,6 +21,8 @@ before changing the crate. A folder with rules of its own has its own
 | `just rules` | Checks the word limits, the records, the crates and the links |
 | `just status` | The branch, its plan and the open milestones |
 
+Without `just`, as in a cloud session: `uvx --from rust-just just check`.
+
 ## Where things live
 
 - `crates/thunderjaw-<name>/`: the published crates, one folder each.
@@ -31,8 +33,8 @@ before changing the crate. A folder with rules of its own has its own
   record.
 - `changelogs/`: one file for each release.
 - `sketches/`: the frozen trial code behind the API sketches in
-  `docs/sketches/`. Read it, and never change it or depend on it. What a
-  crate takes from it goes through the branch's plan, tests and review.
+  `docs/sketches/`. Never change it or depend on it. What a crate takes
+  from it goes through the branch's plan, tests and review.
 - `tools/`: the scripts behind the `just` recipes.
 - `.claude/`: the skills, the agents and the hooks of this workflow.
 
@@ -65,7 +67,8 @@ folders, and a line here, when they are built.
   code until the developer agrees the plan. A goal too big for one branch
   gets a roadmap first, with the `plan-roadmap` skill.
 - A small fix needs no plan. Branch from an up-to-date `main` and go.
-- Name branches `<type>/<short-name>`, such as `feat/frame-tree`.
+- Name branches `<type>/<short-name>`, such as `feat/frame-tree`. A
+  branch the session was given keeps its name.
 - A commit is one logical change that passes `just check`. On a branch
   with a plan, each commit ticks its box and brings **Next step** and
   **In progress** up to date in the same commit, so a new session can
@@ -79,7 +82,7 @@ folders, and a line here, when they are built.
   name. Any other change gets one line under **Internal changes**.
 - Never commit to `main`. Pull requests are merged with a merge commit
   and never squashed, so each commit of a branch stays in `main`'s
-  history as it was pushed.
+  history.
 - Finish a branch with the `finish-branch` skill. Open the pull request
   only when the developer asks.
 - The `release` skill ships a release once every goal of its milestone is

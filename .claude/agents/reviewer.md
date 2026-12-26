@@ -58,8 +58,8 @@ reviewer.
      the source's own conventions. A formula that differs from its
      source without a stated reason is must fix, and so is a reference
      that does not say what it is cited for.
-   - *Frames.* For each transform, say which frame it takes a point from
-     and to, and follow one point through. Look for a transform applied
+   - *Frames,* by `docs/conventions.md`. For each transform, say which
+     frame it takes a point from and to, and follow one point through. Look for a transform applied
      the wrong way round, rotations composed in the wrong order, and a
      value used in a frame it was not measured in.
    - *Units and angles.* Radians against degrees, seconds against

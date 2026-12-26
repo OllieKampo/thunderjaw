@@ -7,7 +7,7 @@ Release 0.1.0. The crate holds types and no algorithms, but four of its parts ca
 Types only, with no algorithms. `PointCloud` and the other growable types need `alloc`; everything else works without it.
 
 ```text
-math.rs          vector and matrix aliases over nalgebra, angle wrapping
+math.rs          Float (the number every crate is generic over), vector and matrix aliases over nalgebra, angle wrapping
 angles.rs        Angles: which numbers of a vector are angles; filters and control both use it
 transform.rs     Transform2, Transform3
 frame.rs         FrameTree (transform between any two named frames), FrameId, Stamped<T>
@@ -61,13 +61,13 @@ pub trait Occupancy<const D: usize, T: Float = f64> {
     fn is_free(&self, point: &Point<T, D>) -> bool;
     fn is_segment_free(&self, from: &Point<T, D>, to: &Point<T, D>) -> bool;
     // Four more queries, each with a default body, so simple maps need no new code
-    // (decided 22 December 2026; the names are proposals).
+    // (decided 22 December 2026, and their names on 26 December 2026).
     fn state(&self, point: &Point<T, D>) -> CellState;  // Free, Occupied or Unknown
     fn clearance(&self, point: &Point<T, D>) -> Option<T>;  // distance to the nearest obstacle, where the map knows it
     fn first_hit(&self, from: &Point<T, D>, to: &Point<T, D>) -> Option<Point<T, D>>;  // where a segment is first blocked
-    fn cost(&self, point: &Point<T, D>) -> T;  // extra cost of passing here, zero in open space
-    // And one for robots with a width (decided 23 December 2026)
-    // . It walks along the segment by the clearance, unless a map can sweep a circle.
+    fn cost(&self, point: &Point<T, D>) -> T;  // extra cost of passing here for each metre, zero in open space
+    // And one for robots with a width (decided 23 December 2026). It walks along the
+    // segment by the clearance, unless a map can sweep a circle.
     fn is_sweep_free(&self, from: &Point<T, D>, to: &Point<T, D>, radius: T) -> bool;
 }
 
@@ -125,11 +125,51 @@ pub trait Env {
 }
 ```
 
-**Decided (22 December 2026).** `Occupancy` answers four more questions, each with a default body so the simulator's world and simple maps need no new code: whether a point is free, occupied or unknown; the distance to the nearest obstacle, where the map knows it; where a segment is first blocked; and a cost. The Explorer uses the first, and planners that keep away from walls use the distance and the cost. The names and exact signatures are proposals, settled when 0.1.0 starts. A fifth question was decided on 23 December 2026: whether a round robot can go along a segment.
+**Decided (22 December 2026).** `Occupancy` answers four more questions, each with a default body so the simulator's world and simple maps need no new code: whether a point is free, occupied or unknown; the distance to the nearest obstacle, where the map knows it; where a segment is first blocked; and a cost. The Explorer uses the first, and planners that keep away from walls use the distance and the cost. A fifth question was decided on 23 December 2026: whether a round robot can go along a segment.
+
+**Decided (26 December 2026).** The queries stay separate, with the names and signatures above, and their answers mean the following.
+
+- **`is_free` and `state` can differ.** `is_free` says whether a planner may go there, and `state` says what the map knows. A hopeful view of a map lets a robot into unknown space and still calls it unknown.
+- **No clearance means that the map cannot say how far.** It does not mean that the place is free or blocked, so a planner then asks `is_free`. The default gives none.
+- **A cost is extra metres per metre.** A cost of 1 makes a metre count as two. It is never negative.
+- **A map that wraps another passes on every question.** One that it forgets falls back to the default without a word, so a test asks a wrapper and what it wraps the same questions.
 
 **Decided (22 December 2026).** `Planner::plan` takes a budget and a stop signal and returns a typed outcome. The Navigator can then cap or stop any planner in one way, and can tell a found path from the best so far, a spent budget, a cancelled search, a blocked start, a blocked goal and no path. The types and their names were decided on 23 December 2026: the budget counts nodes and a time limit is one kind of stop, a search that is kept lives in a `Route` beside the planner, and planners take the world as `&dyn Occupancy`. Neither roadmaps nor improving a path in place needs a trait of its own, as decided the same day: a roadmap that has been built is a planner, and RRT\* goes on improving its path through its route.
 
 The measurement model in `thunderjaw-filters` mirrors `MotionModel`.
+
+## Numbers (`Float`)
+
+Every type and algorithm is generic over one trait, `Float`, and `f64` is the default.
+
+```rust
+pub trait Float: nalgebra::RealField + Copy + Default + private::Sealed {
+    fn lit(value: f64) -> Self;  // a constant written in the source, such as T::lit(0.5)
+    fn to_f64(self) -> f64;
+    const INFINITY: Self;  // what a sensor reports when nothing was hit
+    const BITS: u32;  // binary digits: 24 or 53
+}
+```
+
+- **Decided (26 December 2026).** Only `f32` and `f64` implement it. It can therefore gain a method without breaking anyone, and both types are tested everywhere. Opening it to other types later, such as dual numbers for exact derivatives, would break nobody.
+- **Where the two types meet (decided 26 December 2026).** An algorithm stays in one type from start to end, and nothing converts on its own. Every shared type has a `cast`, used only at an edge: the simulator's world, which is always `f64`, the gym's `f32` arrays, the [frames sent to the app](app.md#how-an-app-is-built), and files and messages in another program's format.
+- **The catch of a default type.** `Transform3::from_translation(2.0, 1.0, 0.5)` is `f64` with nothing said, but a bare `Transform3::identity()` does not compile until something fixes its type, so examples write `Transform3::<f64>::identity()`.
+
+## The velocity command (`VelocityCommand`)
+
+What a robot's body is asked to do. The path trackers, the dynamic window planner, the Navigator and the gym's walking task all speak it.
+
+| Field | Unit | Positive |
+| --- | --- | --- |
+| `forward` | m/s | The way the robot faces |
+| `sideways` | m/s | To the left |
+| `up` | m/s | Up; zero for ground robots |
+| `turn` | rad/s | Anticlockwise, seen from above |
+
+- **Axes.** They turn with the robot and stay level, so `forward` is horizontal even when a quadrotor tilts or a walking robot leans.
+- **Limits (decided 26 December 2026).** They belong to the robot, not to the command. Asked for more speed than it has, a robot shrinks all the speeds by the same share, so it keeps the curve and arrives later. A car whose steering cannot make the turn at any speed takes its tightest turn. How quickly the speeds may change is a limit of its own.
+- **What the sender sees.** Nothing says that a command was slowed. It shows in the odometry.
+- **How long it holds.** Until the next command. One that is not finite is refused, and the robot carries on with the one before.
 
 ## Rigid transforms (`Transform2`, `Transform3`)
 
@@ -146,7 +186,8 @@ A transform is a rotation and a translation: the pose of a body, or the change f
 A transform can carry the two frames it joins, and every measurement carries its time and frame.
 
 - **How it works.** Composing two transforms checks that the frames chain, so that world-to-body followed by body-to-sensor is accepted and the reverse order returns an error. The check happens at run time, in Framed and the frame tree only, on a small integer id hashed from the frame's name (decided 22 December 2026).
-- **Limits.** Each sensor holds its own mounting transform. A frame tree in `core` that gives the transform between any two named frames joins in 0.1.0, as decided on 19 December 2026 (gap G15).
+- **The frame tree (`FrameTree`).** It gives the transform between any two named frames, and joins in 0.1.0 as decided on 19 December 2026 (gap G15). Each frame hangs from one parent, and every chain ends at `world`. `add` hangs a new frame, `set` moves one, `between` gives the step between two, and the tree can list its frames. `add` refuses an unknown parent, a frame that is already placed and two names with the same id. Decided (26 December 2026): the tree holds only where each frame is now, with no history.
+- **Limits.** Each sensor holds its own mounting transform. The tree cannot place a late reading by itself: a scan that comes 50 ms late, from a robot turning at 1 rad/s, would put a wall 10 m away about 50 cm off. The [pose fusion](nav.md) gives the pose at the time of the reading, and the tree gives the mounting. The tree needs `alloc`.
 
 ## Time (`Time`, `Duration`)
 
@@ -162,5 +203,27 @@ Every random draw in Thunderjaw comes from a generator the caller hands in, so a
 - **How it works.** `Rng` wraps one named generator algorithm from the `rand` family. A scalar Gaussian is drawn directly. A multivariate Gaussian is drawn as the mean plus the Cholesky factor of the covariance times a vector of unit normals.
 - **Streams.** A child generator is derived from a parent seed and an index, so each sensor and each training environment owns a stream that does not depend on the order in which the others are stepped.
 - **Decided (19 December 2026).** The generator is ChaCha8, fixed by name and never taken from `rand`'s default, because `rand` does not promise that its default generator stays the same between versions. ChaCha8's output is defined by a published algorithm, so a seed means the same run on every version and platform.
-- **Limits.** The same seed gives the same result on the same build. Across platforms it also depends on the floating-point library functions giving identical results, which matters for the `wasm32` demos and is checked in CI. Decided (22 December 2026): the same source and pinned toolchain give the same result on x86-64, aarch64 and wasm32 for a named set of crates. Across Rust versions, dependency versions or float types nothing is promised. How it is enforced is a proposal, settled when 0.1.0 and 0.2.0 start: one software maths library on every target, no CPU-specific matrix kernels on that path, Thunderjaw's own draws on top of ChaCha8, and a hash of each step's state compared across platforms.
+- **Limits.** The same seed gives the same result on the same build, and on every platform as the next section says. How Thunderjaw's own draws are made from ChaCha8 is a proposal, settled when 0.2.0 starts.
 - **Follows.** Box and Muller (1958) or the ziggurat method of Marsaglia and Tsang (2000) for the normal draw, whichever the chosen `rand` distribution uses.
+
+## The same result on every platform
+
+The same source and the pinned toolchain give the same result on x86-64, aarch64 and wasm32. This covers every crate that computes, which is all but `link` (decided 22 and 26 December 2026). Rust leaves the precision of `sin`, `exp` and their kind open, so four rules keep the promise.
+
+- **One maths library.** nalgebra is built with `libm-force`, so every function called on a `T: Float` comes from the `libm` crate on every target. parry3d has a switch of its own for the same.
+- **No platform maths.** `x.sin()` on a plain `f64` goes to the platform's library. Clippy refuses it and its kind (`disallowed-methods`). Square roots and rounding are exact everywhere and stay allowed.
+- **No fast matrix kernels.** nalgebra's `std` feature brings matrix products that choose their instructions by processor. No build of ours turns it on.
+- **A run to compare.** Each covered crate has a run whose result CI compares across the platforms, from 0.2.0. A NaN is compared as a NaN and not by its bits, which Rust leaves open.
+
+What it costs, measured with the trial code on 26 December 2026. One run of each on an Intel Xeon at 2.1 GHz with Rust 1.101.0 and nalgebra 0.35.0, compared with each platform's own maths and the kernels on:
+
+| Run | Platform's own | One library | Difference |
+| --- | --- | --- | --- |
+| A robot that maps a hall | 5.45 s | 5.18 s | 5% faster |
+| Particle, error-state and attitude filters | 0.91 s | 0.97 s | 7% slower |
+| Sampling planners and smoothing | 1.21 s | 1.01 s | 17% faster |
+| The lab's searches | 1.36 s | 1.75 s | 29% slower |
+
+The results differ in their last digits, so a search may also have taken a different route. With the kernels on and one maths library, eight runs gave exactly the results they give without them, so nothing there uses the kernels. They would matter for large matrices sized at run time: a product of 100 by 100 takes 243 µs without them and 36 µs with them.
+
+- **Limits.** Cargo turns a feature on for the whole program. If a user's program turns on nalgebra's `std`, products from 6 by 6 up that are sized at run time may differ between machines. Matrices of a fixed size are not affected.

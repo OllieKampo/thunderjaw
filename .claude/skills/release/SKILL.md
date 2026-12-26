@@ -5,8 +5,10 @@ description: Ship a release once its milestone's goals are settled. Check the ga
 
 # Ship a release
 
-Nothing is published before 0.4.0: until then a release is a tag on
-`main`. The publishing steps join this skill with 0.4.0.
+A release is a tag on `main`. From 0.1.0 it also publishes
+`thunderjaw-core` and `thunderjaw` on crates.io, and from 0.4.0 the other
+crates. The publishing steps join this skill before 0.1.0 ships. A
+published version is permanent: publish only when the developer asks.
 
 1. **Check it is ready.** Every goal of the milestone is *Done*,
    *Deferred* or *Dropped*, each of the last two with a reason, and every
