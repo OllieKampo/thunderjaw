@@ -1,0 +1,97 @@
+# H6. Three robots explore an office that none of them knows, and share out the rooms between them.
+format = 1
+seed = 3
+step = 0.01
+duration = 240.0
+
+[world.generate]
+place = { office = { rooms = [4, 3], door_width = 1.0 } }
+size = [30.0, 20.0]
+seed = 3
+robot_radius = 0.35
+
+[[robots]]
+name = "red"
+model = { diff_drive = {} }
+start = { x = 0.85, y = 0.85 }
+body = { shape = { cylinder = { radius = 0.3, height = 0.5 } }, at = { z = 0.3 } }
+sensors = [
+    { name = "wheels", hz = 50.0, sensor = { wheel_odometry = {} } },
+    { name = "lidar", hz = 10.0, at = { z = 0.45 }, sensor = { lidar2 = { sweep = 0.1 } }, faults = { delay = 0.02, jitter = 0.01, loss = 0.03 } },
+]
+
+[[robots]]
+name = "green"
+model = { diff_drive = {} }
+start = { x = 2.4, y = 0.85 }
+body = { shape = { cylinder = { radius = 0.3, height = 0.5 } }, at = { z = 0.3 } }
+sensors = [
+    { name = "wheels", hz = 50.0, sensor = { wheel_odometry = {} } },
+    { name = "lidar", hz = 10.0, at = { z = 0.45 }, sensor = { lidar2 = { sweep = 0.1 } }, faults = { delay = 0.02, jitter = 0.01, loss = 0.03 } },
+]
+
+[[robots]]
+name = "blue"
+model = { diff_drive = {} }
+start = { x = 0.85, y = 2.4 }
+body = { shape = { cylinder = { radius = 0.3, height = 0.5 } }, at = { z = 0.3 } }
+sensors = [
+    { name = "wheels", hz = 50.0, sensor = { wheel_odometry = {} } },
+    { name = "lidar", hz = 10.0, at = { z = 0.45 }, sensor = { lidar2 = { sweep = 0.1 } }, faults = { delay = 0.02, jitter = 0.01, loss = 0.03 } },
+]
+
+[[script]]
+time = 0.5
+robot = "red"
+order = "explore"
+
+[[script]]
+time = 0.5
+robot = "green"
+order = "explore"
+
+[[script]]
+time = 0.5
+robot = "blue"
+order = "explore"
+
+[[pass]]
+name = "seen between them"
+measure = { note = "seen by all" }
+at_least = 0.95
+because = "asked for; what is missing at the end are corners behind furniture"
+
+[[pass]]
+name = "seconds until seen"
+measure = { note = "seconds until seen" }
+at_most = 120.0
+because = "three need 50 s in most offices and 100 s at worst, and one robot alone 102 s on average"
+
+[[pass]]
+name = "red touches nothing"
+measure = { collisions = { robot = "red" } }
+at_most = 0.0
+because = "asked for"
+
+[[pass]]
+name = "green touches nothing"
+measure = { collisions = { robot = "green" } }
+at_most = 0.0
+because = "asked for"
+
+[[pass]]
+name = "blue touches nothing"
+measure = { collisions = { robot = "blue" } }
+at_most = 0.0
+because = "asked for"
+
+[[pass]]
+name = "metres off"
+measure = { note = "metres off" }
+at_most = 0.3
+when = "always"
+because = "at worst 0.16 in 100 fresh offices, and 0.25 with sensor faults"
+
+[program.fleet]
+radius = 0.3
+room = 0.05

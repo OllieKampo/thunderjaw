@@ -1,0 +1,38 @@
+format = 1
+seed = 7
+duration = 8.0
+
+[world]
+solids = [
+    { shape = { box = { size = [4.0, 0.2, 1.0] } }, at = { x = 2.0, y = 1.5, z = 0.5 } },
+]
+
+[[robots]]
+name = "rover"
+model = { diff_drive = {} }
+
+[[robots.sensors]]
+name = "lidar"
+hz = 10.0
+at = { x = 0.1, z = 0.3 }
+sensor = { lidar2 = { beams = 181 } }
+
+[[script]]
+time = 0.0
+robot = "rover"
+order = { velocity = { forward = 0.5 } }
+
+[[script]]
+time = 6.0
+robot = "rover"
+order = "stop"
+
+[[pass]]
+name = "gets there"
+measure = { distance = { robot = "rover", to = [3.0, 0.0, 0.0] } }
+at_most = 0.05
+
+[[pass]]
+name = "touches nothing"
+measure = { collisions = { robot = "rover" } }
+at_most = 0.0

@@ -1,0 +1,21 @@
+[package]
+name = "thunderjaw-control"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["std"]
+std = ["alloc", "thunderjaw-core/std"]
+alloc = ["thunderjaw-core/alloc", "nalgebra/alloc"] # the path trackers, and the Lqr sized at run time
+serde = ["dep:serde", "thunderjaw-core/serde"]
+
+[dependencies]
+thunderjaw-core = { path = "../thunderjaw-core", default-features = false }
+nalgebra = { workspace = true }
+serde = { version = "1", default-features = false, features = ["derive"], optional = true }
+
+[dev-dependencies]
+thunderjaw-filters = { path = "../thunderjaw-filters" }
+thunderjaw-planning = { path = "../thunderjaw-planning" }
+thunderjaw-sim = { path = "../thunderjaw-sim" }

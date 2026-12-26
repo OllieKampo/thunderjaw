@@ -1,0 +1,33 @@
+# Decisions: App
+
+Choices that constrain later work, newest first. This file covers the app: its workspaces, views, colours, platforms and installers. To change one, add a new entry that says what it replaces and why. Do not edit or argue an old one.
+
+Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
+
+2026-12-22 · Until its builds are signed the app has no updater and shows a link when a new version is out. The macOS builds are ad hoc signed from 0.4.0. Self-update from 0.4.0 through Tauri's updater was the alternative. The route for signing the Windows builds is chosen when signing work starts, before 1.0.0. This adds to the entry of 21 December 2026 on platforms, where unsigned means without a developer certificate. Whether the app updates itself once its builds are signed is not decided. Published checksums and screenshots of the first-launch dialogs stay a proposal.
+
+2026-12-22 · Scenarios, Replay and Lab are fixed tabs in every workspace's top bar, at the right of the workspace's own views and set apart from them by a divider. The alternative was a scenario sheet and a replay mode of the open view. The divider's look and what Replay keeps of the workspace it was opened from stay a proposal.
+
+2026-12-21 · The gym gets no view of its own: from 0.8.0 its training runs are written as lab records and plotted in the Lab view, and the Walking view plays the trained policy.
+
+2026-12-21 · The app ships for Windows, macOS and Linux from 0.4.0, unsigned at first, and its Windows and macOS installers are signed (macOS also notarised) before 1.0.0.
+
+2026-12-21 · The app's source is licensed MIT OR Apache-2.0, the same as the crates, so the private quadruped loop can still be built into the downloads later.
+
+2026-12-21 · Thunderjaw ships one app with four workspaces (Estimation, Planning, Mapping, Simulator) in place of four apps: one installer, one signing setup and one update channel per platform. Earlier entries that name an area's app now mean its workspace.
+
+2026-12-21 · The apps' 3D views draw with three.js rather than a renderer written for the project, since rendering is not the subject.
+
+2026-12-21 · The apps never run MuJoCo: where a view shows it beside Thunderjaw, it plays a run the reference harness recorded with the same seed and scripted inputs.
+
+2026-12-20 · The app page names each app's views, with the release each arrives in. Their layouts are settled when work on each view's release starts.
+
+2026-12-20 · Lab is a view in the shared shell, a tab in every app from 0.4.0, when thunderjaw-lab is published. It opens lab's record files, so runs from Python, the command line and CI show there too.
+
+2026-12-20 · Each headline demo runs in a set view: H1 in the Planning app (Planner race, then Follow) and on the browser page, H2 in the Simulator's Walking view, H3 and H5 as scenarios in its World view, H4 in the Mapping app's SLAM view, H6 in the Simulator's Connections view.
+
+2026-12-19 · The Planner race runs in the browser at the 0.4.0 launch, built on the wasm32 builds and hosted as a page.
+
+2026-12-19 · Video export from Replay in the shared app front end from 0.4.0; CI regenerates every headline demo video headlessly, once per release since 21 December 2026.
+
+2026-12-17 · The app's UI uses a signature cyan and a dark rose pink, with accent and neutral colours chosen to go with them. All four apps take the palette, and each colour keeps one role.

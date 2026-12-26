@@ -1,0 +1,15 @@
+# Which speed brings the rover closest to the mark, without touching the wall?
+name = "route speed"
+seeds = 4
+budget = 100
+fresh = 4
+goals = [{ score = "gets there" }]
+limits = [{ score = "touches nothing", at_most = 0.0 }]
+
+[space]
+"scenario.script.0.order.velocity.forward" = { real = [0.2, 1.0] }
+
+[start]
+"scenario.script.0.order.velocity.forward" = 0.4
+
+[search.bayes]

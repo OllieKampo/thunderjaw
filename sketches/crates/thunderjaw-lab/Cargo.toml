@@ -1,0 +1,26 @@
+[package]
+name = "thunderjaw-lab"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+sim = ["dep:thunderjaw-sim"]
+
+[dependencies]
+thunderjaw-core = { path = "../thunderjaw-core" }
+thunderjaw-sim = { path = "../thunderjaw-sim", optional = true }
+nalgebra = { workspace = true, features = ["alloc"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }  # records
+toml = "1.2"                                                    # experiment files
+
+[dev-dependencies]
+thunderjaw-filters = { path = "../thunderjaw-filters", features = ["serde"] }
+thunderjaw-tracking = { path = "../thunderjaw-tracking", features = ["serde"] }
+thunderjaw-sim = { path = "../thunderjaw-sim" }
+
+[[bin]]
+name = "thunderjaw-lab"
+path = "src/bin/lab.rs"
+required-features = ["sim"]

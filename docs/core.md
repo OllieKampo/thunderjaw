@@ -1,0 +1,166 @@
+# thunderjaw-core
+
+Release 0.1.0. The crate holds types and no algorithms, but four of its parts carry mathematics that every other crate inherits. The data types and the `Occupancy` trait are listed on the crate pages.
+
+## Modules
+
+Types only, with no algorithms. `PointCloud` and the other growable types need `alloc`; everything else works without it.
+
+```text
+math.rs          vector and matrix aliases over nalgebra, angle wrapping
+angles.rs        Angles: which numbers of a vector are angles; filters and control both use it
+transform.rs     Transform2, Transform3
+frame.rs         FrameTree (transform between any two named frames), FrameId, Stamped<T>
+time.rs          Time, Duration (nanosecond counts)
+noise.rs         Rng (seeded ChaCha8), Gaussian<N>: mean and covariance, also the filters' state; sampling helpers
+data/
+├── motion.rs    Odometry, VelocityCommand (forward, sideways, up, turn rate; shared by trackers, local planner and gym), Path
+├── sensing.rs   ImuSample, ImuNoise, PositionFix, Detection, TrackedObject and TrackId, LaserScan, DepthImage, PointCloud, RangeBearing (0.3.0)
+├── joints.rs    JointState, JointCommand, FootContacts (0.6.0)
+├── command.rs   Command (0.2.0); here so link needs only core (decided)
+├── telemetry.rs Telemetry, Activity, GroundTruth (0.11.0); here for the same reason
+└── sharing.rs   Post, Claim, Tile: what robots tell each other (0.11.0)
+occupancy.rs     the Occupancy trait and CellState (free, occupied, unknown)
+shape.rs         Shape and Solid: the shapes that sim and dynamics share
+grid.rs          Grid and Bounds: how space is cut into cells, and which cells a segment passes (cells_between, also for map updates); holds no data (0.4.0)
+```
+
+## Shared types and traits
+
+The simulator and the algorithm crates never import each other, so everything they exchange is defined in `thunderjaw-core`. These types are plain data with public fields.
+
+| Type | Holds | Produced by | Consumed by |
+| --- | --- | --- | --- |
+| `Transform2`, `Transform3` | A rigid transform, named and shaped like aloy's | All | All |
+| `Stamped<T>` | A value with its time and frame | All | All |
+| `Odometry` | Pose and twist | `sim`, `slam` | `filters`, `control` |
+| `ImuSample` | Angular velocity and linear acceleration | `sim` | `filters` |
+| `PositionFix` | A position with its covariance | `sim` | `filters` |
+| `Detection` | A measured target position with its covariance | `sim`, `cloud` | `tracking` |
+| `TrackedObject` | A followed target's id, position and velocity, with their covariance | `tracking` | `planning`, `nav` |
+| `LaserScan` | Ranges at even angular steps | `sim` | `mapping`, `slam` |
+| `DepthImage` | Ranges on a camera's pixel grid, with the camera's intrinsics | `sim` | `cloud` |
+| `RangeBearing` | Range and bearing to a known landmark, with their noise (0.3.0) | `sim` | `filters` |
+| `PointCloud` | Points with optional normals and intensity | `sim`, `cloud` | `cloud`, `mapping`, `slam` |
+| `JointState` | Joint positions, velocities and efforts | `sim` | `control`, `gym` |
+| `JointCommand` | Joint targets or torques | `control`, `gym` | `sim` |
+| `FootContacts` | Which feet touch the ground, with each contact force (0.6.0) | `sim` | `dynamics`, `gym` |
+| `VelocityCommand` | Forward speed, sideways speed, upward speed (zero for ground robots) and turn rate | `control`, `planning`, `nav`, `link` | `sim`, `gym` |
+| `Command` | A velocity, thrust, joint, waypoint, goal or explore command for one robot, or a clock command (0.2.0; joints 0.6.0; explore 0.11.0) | The app's controls, scenario scripts, `link` | `sim`, a real robot's driver |
+| `Telemetry`, `GroundTruth` | Pose, status and sensor data from one robot; true state apart (0.11.0) | `sim`, a real robot's driver | `link`, the app |
+| `Path` | An ordered list of poses, with an optional speed at each | `planning` | `control` |
+
+**Decided (22 December 2026).** Transforms are named as in aloy, so `world_to_body` is the step from the world to the body. Shared poses and positions are always 3D, and planar algorithms flatten them. `Occupancy` takes its dimension and number type as parameters. A `Path` can carry a speed at each pose. There is one `Gaussian<N>`, in `core`, and the filters use it. Frames are checked only in `Framed` and `FrameTree`, by an id hashed from the frame's name. `Command` can carry joint targets from 0.6.0. Python sees `f64` everywhere except the gym's `f32` arrays. nalgebra's own switch fixes one software maths library on every platform.
+
+Six traits carry the connections between crates. Signatures are simplified.
+
+```rust
+// thunderjaw-core: free space, as the simulator knows it or as a map believes it.
+// Implemented by the simulator's world and by every map type.
+pub trait Occupancy<const D: usize, T: Float = f64> {
+    fn is_free(&self, point: &Point<T, D>) -> bool;
+    fn is_segment_free(&self, from: &Point<T, D>, to: &Point<T, D>) -> bool;
+    // Four more queries, each with a default body, so simple maps need no new code
+    // (decided 22 December 2026; the names are proposals).
+    fn state(&self, point: &Point<T, D>) -> CellState;  // Free, Occupied or Unknown
+    fn clearance(&self, point: &Point<T, D>) -> Option<T>;  // distance to the nearest obstacle, where the map knows it
+    fn first_hit(&self, from: &Point<T, D>, to: &Point<T, D>) -> Option<Point<T, D>>;  // where a segment is first blocked
+    fn cost(&self, point: &Point<T, D>) -> T;  // extra cost of passing here, zero in open space
+    // And one for robots with a width (decided 23 December 2026)
+    // . It walks along the segment by the clearance, unless a map can sweep a circle.
+    fn is_sweep_free(&self, from: &Point<T, D>, to: &Point<T, D>, radius: T) -> bool;
+}
+
+// thunderjaw-filters: one model drives every filter.
+// Decided 22 December 2026.
+pub trait MotionModel<const N: usize, T: Float = f64> {
+    const LINEAR: bool = false;  // KalmanFilter takes only linear models
+    type Control;
+    fn predict(&self, state: &Vector<T, N>, control: &Self::Control, dt: Duration) -> Vector<T, N>;
+    fn angles(&self) -> Angles;  // which numbers are angles; none unless a model says so
+    fn jacobian(&self, state: &Vector<T, N>, control: &Self::Control, dt: Duration)
+        -> Matrix<T, N, N>;  // found by small steps unless a model writes it out
+    fn process_noise(&self, state: &Vector<T, N>, control: &Self::Control, dt: Duration) -> Matrix<T, N, N>;
+}
+
+// thunderjaw-planning: every planner takes a budget and a stop signal, and reports how it ended
+// with its path and its search statistics (decided 22 December 2026, and this shape
+// on 23 December 2026).
+pub trait Planner<const D: usize, T: Float = f64> {
+    fn plan(&self, request: &Request<D, T>, world: &dyn Occupancy<D, T>, budget: &Budget) -> Outcome<D, T>;
+    fn route(&self) -> Box<dyn Route<D, T> + Send>;  // what it keeps between two searches
+}
+pub trait Route<const D: usize, T: Float = f64> {
+    fn replan(&mut self, request: &Request<D, T>, changed: &[Bounds<D, T>], world: &dyn Occupancy<D, T>, budget: &Budget)
+        -> Outcome<D, T>;
+}
+// Request: start, goal, bounds and tolerance.
+// Budget: how many nodes may be opened, and a stop function that is asked now and then.
+// Outcome: a Plan, or a NoPlan that says why and holds the way toward the goal; both carry SearchStats.
+
+// thunderjaw-control: keeps a robot on its path. The tracker holds settings only, and what changes
+// on the way is in Following (decided 23 December 2026,
+// in place of one Controller trait for every controller).
+pub trait Tracker<T: Float = f64>: Send + Sync {
+    fn step(&self, way: &mut Following<T>, pose: &Transform3<T>, dt: Duration) -> Result<VelocityCommand<T>>;
+}
+
+// thunderjaw-sim: the type holds a sensor's settings and nothing else. What it remembers is its State
+// (decided 22 December 2026). Noise and faults come from the generators it is handed.
+pub trait Sensor<T: Float = f64>: Send {
+    type Output: Measurement<T>;
+    type State: Default + Send;
+    fn frame(&self) -> SensorFrame;
+    fn start(&self, scene: &Scene<T>, noise: &mut Rng) -> Result<Self::State>;
+    fn sense(&self, state: &mut Self::State, scene: &Scene<T>, noise: &mut Rng, faults: Option<&mut Rng>)
+        -> Result<Option<Self::Output>>;
+}
+
+// thunderjaw-gym
+pub trait Env {
+    fn sizes(&self) -> Sizes;
+    fn limit(&self) -> u32; // steps in an attempt; the batch counts them
+    fn reset(&mut self, seed: u64, observation: &mut [f32]) -> Result<()>;
+    fn step(&mut self, action: &[f32], observation: &mut [f32]) -> Result<StepResult>; // reward, failed
+}
+```
+
+**Decided (22 December 2026).** `Occupancy` answers four more questions, each with a default body so the simulator's world and simple maps need no new code: whether a point is free, occupied or unknown; the distance to the nearest obstacle, where the map knows it; where a segment is first blocked; and a cost. The Explorer uses the first, and planners that keep away from walls use the distance and the cost. The names and exact signatures are proposals, settled when 0.1.0 starts. A fifth question was decided on 23 December 2026: whether a round robot can go along a segment.
+
+**Decided (22 December 2026).** `Planner::plan` takes a budget and a stop signal and returns a typed outcome. The Navigator can then cap or stop any planner in one way, and can tell a found path from the best so far, a spent budget, a cancelled search, a blocked start, a blocked goal and no path. The types and their names were decided on 23 December 2026: the budget counts nodes and a time limit is one kind of stop, a search that is kept lives in a `Route` beside the planner, and planners take the world as `&dyn Occupancy`. Neither roadmaps nor improving a path in place needs a trait of its own, as decided the same day: a roadmap that has been built is a planner, and RRT\* goes on improving its path through its route.
+
+The measurement model in `thunderjaw-filters` mirrors `MotionModel`.
+
+## Rigid transforms (`Transform2`, `Transform3`)
+
+A transform is a rotation and a translation: the pose of a body, or the change from one frame to another.
+
+- **How it works.** `Transform2` holds an angle and a 2D vector. `Transform3` holds a unit quaternion and a 3D vector. Both offer compose, invert, apply to a point, and interpolate (slerp for the rotation, linear for the translation).
+- **Small steps on a pose.** Each has an exponential map and a logarithm map, which turn a pose into a small vector and back. ICP, scan matching, the pose graph and any filter with a pose in its state all need this to add a correction to a pose.
+- **Angles.** Helpers wrap an angle into (-π, π\] and take the shortest difference between two angles.
+- **Limits.** A quaternion and its negative are the same rotation, so comparisons go through the rotation, not the raw numbers. Euler angles are offered for input and display only.
+- **Follows.** Solà, Deray and Atchuthan, "A micro Lie theory for state estimation in robotics" (2018); Barfoot, *State Estimation for Robotics* (2017).
+
+## Frames and stamped values (`FrameId`, `Stamped<T>`)
+
+A transform can carry the two frames it joins, and every measurement carries its time and frame.
+
+- **How it works.** Composing two transforms checks that the frames chain, so that world-to-body followed by body-to-sensor is accepted and the reverse order returns an error. The check happens at run time, in Framed and the frame tree only, on a small integer id hashed from the frame's name (decided 22 December 2026).
+- **Limits.** Each sensor holds its own mounting transform. A frame tree in `core` that gives the transform between any two named frames joins in 0.1.0, as decided on 19 December 2026 (gap G15).
+
+## Time (`Time`, `Duration`)
+
+Simulation time is a signed 64-bit count of nanoseconds, which covers about 292 years.
+
+- **Why integers.** A fixed step added a million times lands on exactly the same instant on every machine, which floating-point seconds do not guarantee. Sensor rates divide the clock without drift.
+- **Limits.** No crate reads the wall clock. Real-time pacing belongs to the app.
+
+## Seeded noise (`Rng`, `Gaussian`)
+
+Every random draw in Thunderjaw comes from a generator the caller hands in, so a seed fixes the whole run.
+
+- **How it works.** `Rng` wraps one named generator algorithm from the `rand` family. A scalar Gaussian is drawn directly. A multivariate Gaussian is drawn as the mean plus the Cholesky factor of the covariance times a vector of unit normals.
+- **Streams.** A child generator is derived from a parent seed and an index, so each sensor and each training environment owns a stream that does not depend on the order in which the others are stepped.
+- **Decided (19 December 2026).** The generator is ChaCha8, fixed by name and never taken from `rand`'s default, because `rand` does not promise that its default generator stays the same between versions. ChaCha8's output is defined by a published algorithm, so a seed means the same run on every version and platform.
+- **Limits.** The same seed gives the same result on the same build. Across platforms it also depends on the floating-point library functions giving identical results, which matters for the `wasm32` demos and is checked in CI. Decided (22 December 2026): the same source and pinned toolchain give the same result on x86-64, aarch64 and wasm32 for a named set of crates. Across Rust versions, dependency versions or float types nothing is promised. How it is enforced is a proposal, settled when 0.1.0 and 0.2.0 start: one software maths library on every target, no CPU-specific matrix kernels on that path, Thunderjaw's own draws on top of ChaCha8, and a hash of each step's state compared across platforms.
+- **Follows.** Box and Muller (1958) or the ziggurat method of Marsaglia and Tsang (2000) for the normal draw, whichever the chosen `rand` distribution uses.

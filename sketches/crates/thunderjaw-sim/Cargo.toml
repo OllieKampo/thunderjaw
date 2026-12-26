@@ -1,0 +1,30 @@
+[package]
+name = "thunderjaw-sim"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+thunderjaw-core = { path = "../thunderjaw-core", features = ["serde"] }
+nalgebra = { workspace = true }
+# One maths library here too, as in core.
+parry3d-f64 = { version = "0.31", features = ["enhanced-determinism"] }
+serde = { version = "1", features = ["derive"] }
+toml = "1.2"                                                # scenario files
+postcard = { version = "1.2", features = ["alloc"] }          # what is inside a log
+foxglove = { version = "0.34", default-features = false, optional = true } # its message types, and MCAP
+serde_json = { version = "1", optional = true }
+thunderjaw-dynamics = { path = "../thunderjaw-dynamics", optional = true }
+
+[features]
+dynamics = ["dep:thunderjaw-dynamics", "thunderjaw-dynamics/serde"]
+mcap = ["dep:foxglove", "dep:serde_json"]
+
+[dev-dependencies]
+thunderjaw-sim-check = { path = "../../tools/sim-check" }
+mcap = { version = "0.26", default-features = false }
+foxglove = { version = "0.34", default-features = false }
+
+[[bin]]
+name = "thunderjaw-run"
+path = "src/bin/run.rs"

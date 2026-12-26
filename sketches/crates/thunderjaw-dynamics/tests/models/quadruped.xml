@@ -1,0 +1,87 @@
+<!-- A small robot with four legs, as heavy as a real one of this size. It is not a model of any. -->
+<mujoco model="quadruped">
+  <compiler angle="radian"/>
+  <default>
+    <geom contype="1" conaffinity="0"/>
+    <joint damping="0.05" armature="0.002"/>
+    <default class="hip"><joint axis="1 0 0" range="-0.8 0.8"/></default>
+    <default class="knee"><joint axis="0 1 0" range="-2.6 2.6"/></default>
+  </default>
+  <worldbody>
+    <body name="trunk" pos="0 0 0.21">
+      <freejoint/>
+      <geom type="box" size="0.14 0.045 0.03" mass="1.1"/>
+      <geom name="battery" type="box" pos="0 0 -0.02" size="0.05 0.03 0.012" mass="0.2"/>
+      <site name="imu" pos="0.02 0 0.03"/>
+      <body name="FL hip" pos="0.13 0.045 0" childclass="hip">
+        <joint name="FL hip"/>
+        <geom type="cylinder" fromto="0 0.01 0 0 0.045 0" size="0.022" mass="0.14"/>
+        <body name="FL thigh" pos="0 0.05 0" childclass="knee">
+          <joint name="FL thigh"/>
+          <geom type="capsule" fromto="0 0 0 0 0 -0.13" size="0.014" mass="0.16"/>
+          <body name="FL shin" pos="0 0 -0.13">
+            <joint name="FL knee"/>
+            <geom type="capsule" fromto="0 0 0 0 0 -0.13" size="0.008" mass="0.045"/>
+            <geom name="FL foot" type="sphere" pos="0 0 -0.13" size="0.015" mass="0.03" contype="1" conaffinity="1"/>
+          </body>
+        </body>
+      </body>
+      <body name="FR hip" pos="0.13 -0.045 0" childclass="hip">
+        <joint name="FR hip"/>
+        <geom type="cylinder" fromto="0 -0.01 0 0 -0.045 0" size="0.022" mass="0.14"/>
+        <body name="FR thigh" pos="0 -0.05 0" childclass="knee">
+          <joint name="FR thigh"/>
+          <geom type="capsule" fromto="0 0 0 0 0 -0.13" size="0.014" mass="0.16"/>
+          <body name="FR shin" pos="0 0 -0.13">
+            <joint name="FR knee"/>
+            <geom type="capsule" fromto="0 0 0 0 0 -0.13" size="0.008" mass="0.045"/>
+            <geom name="FR foot" type="sphere" pos="0 0 -0.13" size="0.015" mass="0.03" contype="1" conaffinity="1"/>
+          </body>
+        </body>
+      </body>
+      <body name="RL hip" pos="-0.13 0.045 0" childclass="hip">
+        <joint name="RL hip"/>
+        <geom type="cylinder" fromto="0 0.01 0 0 0.045 0" size="0.022" mass="0.14"/>
+        <body name="RL thigh" pos="0 0.05 0" childclass="knee">
+          <joint name="RL thigh"/>
+          <geom type="capsule" fromto="0 0 0 0 0 -0.13" size="0.014" mass="0.16"/>
+          <body name="RL shin" pos="0 0 -0.13">
+            <joint name="RL knee"/>
+            <geom type="capsule" fromto="0 0 0 0 0 -0.13" size="0.008" mass="0.045"/>
+            <geom name="RL foot" type="sphere" pos="0 0 -0.13" size="0.015" mass="0.03" contype="1" conaffinity="1"/>
+          </body>
+        </body>
+      </body>
+      <body name="RR hip" pos="-0.13 -0.045 0" childclass="hip">
+        <joint name="RR hip"/>
+        <geom type="cylinder" fromto="0 -0.01 0 0 -0.045 0" size="0.022" mass="0.14"/>
+        <body name="RR thigh" pos="0 -0.05 0" childclass="knee">
+          <joint name="RR thigh"/>
+          <geom type="capsule" fromto="0 0 0 0 0 -0.13" size="0.014" mass="0.16"/>
+          <body name="RR shin" pos="0 0 -0.13">
+            <joint name="RR knee"/>
+            <geom type="capsule" fromto="0 0 0 0 0 -0.13" size="0.008" mass="0.045"/>
+            <geom name="RR foot" type="sphere" pos="0 0 -0.13" size="0.015" mass="0.03" contype="1" conaffinity="1"/>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor joint="FL hip" ctrlrange="-3 3"/>
+    <motor joint="FL thigh" ctrlrange="-3 3"/>
+    <motor joint="FL knee" ctrlrange="-3 3"/>
+    <motor joint="FR hip" ctrlrange="-3 3"/>
+    <motor joint="FR thigh" ctrlrange="-3 3"/>
+    <motor joint="FR knee" ctrlrange="-3 3"/>
+    <motor joint="RL hip" ctrlrange="-3 3"/>
+    <motor joint="RL thigh" ctrlrange="-3 3"/>
+    <motor joint="RL knee" ctrlrange="-3 3"/>
+    <motor joint="RR hip" ctrlrange="-3 3"/>
+    <motor joint="RR thigh" ctrlrange="-3 3"/>
+    <motor joint="RR knee" ctrlrange="-3 3"/>
+  </actuator>
+  <keyframe>
+    <key name="stand" qpos="0 0 0.21 1 0 0 0 0 0.8 -1.6 0 0.8 -1.6 0 0.8 -1.6 0 0.8 -1.6"/>
+  </keyframe>
+</mujoco>

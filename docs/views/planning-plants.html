@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thunderjaw: Planning: control plants</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;family=Instrument+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.tj{--display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font:400 13px/1.45 var(--body);color:var(--ink);background:var(--paper);box-sizing:border-box;width:100%}
+.tj.dark{--paper:#0f161c;--panel:#151e26;--raise:#1b2631;--ink:#e4eaf0;--muted:#8d9cab;--line:#2a3742;--accent:#22d3ee;--accent2:#e4608f;--scan:#8f9be6;--onaccent:#0f161c;color-scheme:dark}
+.tj.light{--paper:#eef1f4;--panel:#e2e7ec;--raise:#f7f9fb;--ink:#14202b;--muted:#536373;--line:#c3ccd5;--accent:#0598bc;--accent2:#b3245c;--scan:#5560a8;--onaccent:#14202b;color-scheme:light}
+.tj *,.tj *::before,.tj *::after{box-sizing:border-box}
+.tj button,.tj input{font:inherit;color:inherit}
+.tj :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{display:grid;height:900px;grid-template-rows:48px minmax(0,1fr) 26px;grid-template-columns:minmax(0,1fr)}
+.tb{display:flex;align-items:center;gap:14px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line);min-width:0}
+.brand{font:700 21px/1 var(--display);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap}
+.brand span{color:var(--muted);font-weight:600}
+.tabs{display:flex;align-items:stretch;height:100%;gap:2px}
+.tab{display:flex;align-items:center;padding:0 10px;font:500 11.5px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent}
+.tab:hover{color:var(--ink)}
+.tab[aria-current]{color:var(--ink);border-bottom-color:var(--accent)}
+.tabsep{flex:none;width:1px;margin:11px 6px;background:var(--line)}
+.tb .tabs .tab{padding:0 8px}
+.grow{flex:1 1 auto}
+.dd{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--paper);padding:6px 10px;font:500 11.5px/1.2 var(--mono);cursor:pointer;white-space:nowrap}
+.dd svg{width:12px;height:12px}
+.dd.ws{font:600 13px/1.2 var(--display);text-transform:uppercase;letter-spacing:.03em}
+.tp{display:flex;align-items:center;gap:4px}
+.ib{width:30px;height:30px;border:1px solid var(--line);background:var(--paper);display:inline-grid;place-items:center;cursor:pointer;padding:0;flex:none}
+.ib svg{width:15px;height:15px}
+.ib.on{background:var(--accent2);border-color:var(--accent2);color:var(--paper)}
+.clock{font:500 12px/1.1 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock small{display:block;font-size:10px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--accent2);background:none;padding:6px 11px;font:500 11.5px/1.2 var(--mono);cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--accent2);color:var(--paper)}
+.btn.pri{background:var(--accent2);color:var(--paper)}
+.btn svg{width:13px;height:13px}
+.badge{font:600 10px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:4px 6px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.badge.live{border-color:var(--accent);color:var(--ink)}
+.badge.live::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px}
+.bd{display:grid;min-height:0;grid-template-columns:240px minmax(0,1fr) 300px}
+.side{background:var(--panel);overflow:auto;min-height:0}
+.side.l{border-right:1px solid var(--line)}
+.side.r{border-left:1px solid var(--line)}
+.ct{display:grid;min-height:0;grid-template-rows:minmax(0,1fr) 210px}
+.ct.nodock{grid-template-rows:minmax(0,1fr)}
+.pn{padding:12px 14px;border-bottom:1px solid var(--line)}
+.ph{margin:0 0 8px;font:600 15px/1.1 var(--display);text-transform:uppercase;letter-spacing:.04em;color:var(--accent2)}
+.ph small{font:400 10.5px/1 var(--mono);color:var(--muted);text-transform:none;letter-spacing:0;margin-left:6px}
+.note{margin:6px 0 0;font-size:11.5px;line-height:1.4;color:var(--muted)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:3px 0;font-size:12.5px}
+.row>span:first-child{color:var(--muted)}
+.row svg{width:14px;height:14px;vertical-align:-2px;margin-left:6px}
+.row>span:last-child{font:500 12px/1.3 var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 8px;padding:4px 0;font-size:12.5px;align-items:baseline}
+.sl label{color:var(--muted)}
+.sl output{font:500 12px/1.3 var(--mono);font-variant-numeric:tabular-nums}
+.sl input{grid-column:1/-1;width:100%;margin:3px 0 0;accent-color:var(--accent2)}
+.seg{display:flex;flex-wrap:wrap;padding-left:1px}
+.seg button{border:1px solid var(--accent2);background:none;padding:5px 9px;margin:0 0 -1px -1px;font:500 11px/1.2 var(--mono);cursor:pointer;white-space:nowrap}
+.seg button.on{background:var(--accent2);color:var(--paper)}
+.seg button:disabled{border-color:var(--line);color:var(--muted);cursor:not-allowed}
+.fl{display:block;margin:8px 0 4px;font:500 10.5px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.ck{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 0;cursor:pointer}
+.ck input{accent-color:var(--accent2);margin:0;width:14px;height:14px;flex:none}
+.ck .k{margin-left:auto}
+.ck em{font-style:normal;font:400 10.5px/1 var(--mono);color:var(--muted)}
+.k{display:inline-block;width:16px;height:0;border-top:3px solid var(--muted);flex:none}
+.k.dash{border-top-style:dashed;border-top-width:2px}
+.k.dot{width:8px;height:8px;border:0;border-radius:50%;background:var(--muted)}
+.k.sq{width:10px;height:10px;border:0;background:var(--muted)}
+.c-acc{border-color:var(--accent)!important}.k.dot.c-acc,.k.sq.c-acc{background:var(--accent)}
+.c-acc2{border-color:var(--accent2)!important}.k.dot.c-acc2,.k.sq.c-acc2{background:var(--accent2)}
+.c-scan{border-color:var(--scan)!important}.k.dot.c-scan,.k.sq.c-scan{background:var(--scan)}
+.c-ink{border-color:var(--ink)!important}.k.dot.c-ink,.k.sq.c-ink{background:var(--ink)}
+.c-muted{border-color:var(--muted)!important}
+.tree{list-style:none;margin:0;padding:0;font-size:12.5px}
+.tree li{padding:3px 6px;display:flex;align-items:center;gap:7px}
+.tree li.sel{background:var(--raise);outline:1px solid var(--accent);outline-offset:-1px}
+.tree li .m{font:400 10.5px/1 var(--mono);color:var(--muted);margin-left:auto}
+.tree .i1{padding-left:20px}.tree .i2{padding-left:34px}
+.vp{position:relative;background:var(--paper);overflow:hidden;min-height:0}
+.vp>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ov{position:absolute;display:flex;gap:6px;align-items:center}
+.chip{background:var(--panel);border:1px solid var(--line);padding:4px 8px;font:500 11px/1.3 var(--mono);white-space:nowrap}
+.chip b{font-weight:600}
+.vh{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);font:500 11px/1.3 var(--mono)}
+.vh h3{margin:0;font:600 15px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;color:var(--accent2)}
+.vh .m{margin-left:auto;color:var(--muted)}
+.split{display:grid;gap:1px;background:var(--line);min-height:0;position:relative}
+.dock{border-top:1px solid var(--line);background:var(--panel);display:grid;grid-template-rows:32px minmax(0,1fr);min-height:0}
+.dtabs{display:flex;align-items:stretch;gap:2px;padding:0 8px;border-bottom:1px solid var(--line)}
+.dtabs .tab{font-size:11px}
+.dbody{display:grid;gap:16px;padding:10px 14px;min-height:0;overflow:hidden}
+.pl{margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0}
+.pl figcaption{display:flex;justify-content:space-between;gap:8px;font:500 11px/1.3 var(--mono);color:var(--ink);margin-bottom:4px}
+.pl figcaption span{color:var(--muted);font-weight:400}
+.pl .box{position:relative;border-left:1px solid var(--line);border-bottom:1px solid var(--line);min-height:0}
+.pl .box svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
+.pl .ax{display:flex;justify-content:space-between;font:400 10px/1.2 var(--mono);color:var(--muted);padding-top:3px}
+.pl .y{position:absolute;left:4px;font:400 10px/1 var(--mono);color:var(--muted)}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font:400 11px/1.3 var(--mono);color:var(--muted);align-items:center}
+.lg span{display:inline-flex;align-items:center;gap:6px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:0}
+.st{background:var(--panel);padding:7px 9px;min-width:0}
+.st dt{font:500 10px/1.25 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.st dd{margin:3px 0 0;font:500 17px/1.1 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.st dd small{font-size:11px;color:var(--muted);font-weight:400;margin-left:3px}
+.pc{list-style:none;margin:0;padding:0;font-size:12.5px}
+.pc li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:start;padding:4px 0;border-bottom:1px solid var(--line)}
+.pc li:last-child{border-bottom:0}
+.pill{font:600 9.5px/1 var(--mono);letter-spacing:.05em;padding:3px 5px;border:1px solid var(--line);color:var(--muted);text-transform:uppercase;white-space:nowrap;margin-top:1px}
+.pill.ok{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+.pill.bad{background:var(--accent2);border-color:var(--accent2);color:var(--paper)}
+.pill.run{border-color:var(--accent);color:var(--ink)}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:12px}
+.t th,.t td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.t thead th{font:500 10px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500}
+.t td.n,.t th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.t tbody th{font-weight:500}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.t.tight{font-size:11.5px}.t.tight th,.t.tight td{padding:5px 4px;white-space:nowrap}
+.t tr.sel td,.t tr.sel th{background:var(--raise)}
+.sb{display:flex;align-items:center;gap:18px;padding:0 12px;border-top:1px solid var(--line);background:var(--panel);font:400 10.5px/1 var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden}
+.sb b{color:var(--ink);font-weight:500}
+.dotlive{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:0}
+.callout{position:absolute;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--onaccent);font:700 12px/24px var(--mono);text-align:center;z-index:3}
+.f-paper{fill:var(--paper)}.f-panel{fill:var(--panel)}.f-raise{fill:var(--raise)}.f-ink{fill:var(--ink)}.f-muted{fill:var(--muted)}.f-line{fill:var(--line)}.f-acc{fill:var(--accent)}.f-acc2{fill:var(--accent2)}.f-scan{fill:var(--scan)}.f-none{fill:none}
+.s-ink{stroke:var(--ink)}.s-muted{stroke:var(--muted)}.s-line{stroke:var(--line)}.s-acc{stroke:var(--accent)}.s-acc2{stroke:var(--accent2)}.s-scan{stroke:var(--scan)}.s-paper{stroke:var(--paper)}.s-panel{stroke:var(--panel)}
+.tj svg text{font-family:var(--mono);font-size:11px}
+.halo{paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round}.tx-ink{fill:var(--ink)}.tx-muted{fill:var(--muted)}.tx-paper{fill:var(--paper)}.tx-on{fill:var(--onaccent)}
+@media (max-width:980px){
+.app{height:auto;grid-template-rows:auto}
+.tb{flex-wrap:wrap;padding:8px 12px;gap:10px}
+.tabs{height:36px;flex-wrap:wrap}
+.bd,.bd.race{grid-template-columns:minmax(0,1fr)!important}
+.ct{order:-1;grid-template-rows:auto!important}
+.vp,.split{min-height:440px}
+.split{grid-template-columns:minmax(0,1fr)!important}
+.dock{grid-template-rows:auto}
+.dbody{grid-template-columns:minmax(0,1fr)!important;overflow:visible}
+.pl .box{min-height:120px}
+.side{overflow:visible}
+.side.l,.side.r{border:0;border-top:1px solid var(--line)}
+.sb{flex-wrap:wrap;height:auto;padding:8px 12px;gap:8px 18px}
+.callout{display:none}
+.cards4{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media (prefers-reduced-motion:reduce){.tj *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="tj app dark" style="">
+<header class="tb">
+<span class="brand">Thunderjaw</span>
+<button class="dd ws" type="button" aria-haspopup="listbox" aria-label="Workspace">Planning<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+<nav class="tabs" aria-label="Views"><a class="tab" href="planning-race.html">Race</a><a class="tab" href="planning-follow.html">Follow</a><a class="tab" href="planning-plants.html" aria-current="page">Plants</a><a class="tab" href="planning-3d.html">3D</a><span class="tabsep" aria-hidden="true"></span><a class="tab" href="shell-scenarios.html">Scenarios</a><a class="tab" href="shell-replay.html">Replay</a><a class="tab" href="lab-tuning.html">Lab</a></nav>
+<span class="grow"></span>
+
+<button class="dd" type="button" aria-haspopup="listbox">balance.toml · seed 3<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+<div class="tp"><button class="ib" type="button" aria-label="Reset scenario"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.3M3.5 2.5v2.6h2.6"></path></svg></button><button class="ib on" type="button" aria-label="Pause"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v9M11 3.5v9"></path></svg></button><button class="ib" type="button" aria-label="Step one tick"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3.5v9l6-4.5zM12.5 3.5v9"></path></svg></button><button class="dd" type="button" aria-haspopup="listbox" aria-label="Simulation speed">1×<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button></div>
+<span class="clock"><small>Sim time</small>00:04.100</span>
+<span class="badge live">Live</span>
+<button class="ib" type="button" aria-label="Record run"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="4"></circle></svg></button>
+<button class="ib" type="button" aria-label="Switch to light theme" data-theme-toggle><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5"></circle><path d="M8 3a5 5 0 0 0 0 10z" fill="currentColor"></path></svg></button>
+</header><div class="bd"><aside class="side l" aria-label="Plant"><section class="pn"><h2 class="ph">Plant</h2><div class="seg" role="group" aria-label="Options"><button type="button" class="on" aria-pressed="true">Cart-pole</button><button type="button" aria-pressed="false">Pendulum</button></div><div class="row"><span>Cart mass</span><span>1.0 kg</span></div><div class="row"><span>Pole mass</span><span>0.10 kg</span></div><div class="row"><span>Pole length</span><span>0.50 m</span></div><div class="sl"><label for="s49">Track friction</label><output for="s49">0.10</output><input id="s49" type="range" min="0" max="100" value="20"></div></section><section class="pn"><h2 class="ph">Sensors</h2><div class="sl"><label for="s50">Angle noise σ</label><output for="s50">0.5°</output><input id="s50" type="range" min="0" max="100" value="25"></div><div class="sl"><label for="s51">Position noise σ</label><output for="s51">0.01 m</output><input id="s51" type="range" min="0" max="100" value="15"></div><div class="sl"><label for="s52">Sensor delay</label><output for="s52">4 ms</output><input id="s52" type="range" min="0" max="100" value="10"></div><label class="ck"><input type="checkbox" checked> Estimate with a Kalman filter </label></section></aside><div class="ct"><div class="split" style="grid-template-columns: repeat(2, minmax(0, 1fr))">
+<div class="vp"><div class="vh"><h3>LQR</h3><span class="m">holding · |θ| max 6.1°</span></div><svg viewBox="0 0 449 586" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Cart-pole under LQR: the pole stays upright after the shove" style="top: 30px; height: calc(100% - 30px)"><rect x="0" y="0" width="449" height="586" class="f-paper"></rect><line x1="0" y1="390" x2="0" y2="398" class="s-line" stroke-width="1"></line><line x1="40" y1="390" x2="40" y2="398" class="s-line" stroke-width="1"></line><line x1="80" y1="390" x2="80" y2="398" class="s-line" stroke-width="1"></line><line x1="120" y1="390" x2="120" y2="398" class="s-line" stroke-width="1"></line><line x1="160" y1="390" x2="160" y2="398" class="s-line" stroke-width="1"></line><line x1="200" y1="390" x2="200" y2="398" class="s-line" stroke-width="1"></line><line x1="240" y1="390" x2="240" y2="398" class="s-line" stroke-width="1"></line><line x1="280" y1="390" x2="280" y2="398" class="s-line" stroke-width="1"></line><line x1="320" y1="390" x2="320" y2="398" class="s-line" stroke-width="1"></line><line x1="360" y1="390" x2="360" y2="398" class="s-line" stroke-width="1"></line><line x1="400" y1="390" x2="400" y2="398" class="s-line" stroke-width="1"></line><line x1="440" y1="390" x2="440" y2="398" class="s-line" stroke-width="1"></line><line x1="20" y1="390" x2="429" y2="390" class="s-muted" stroke-width="2"></line><rect x="204.5" y="354" width="76" height="34" class="f-raise s-ink" stroke-width="1.5"></rect><circle cx="220.5" cy="390" r="6" class="f-paper s-ink" stroke-width="1.5"></circle><circle cx="264.5" cy="390" r="6" class="f-paper s-ink" stroke-width="1.5"></circle><line x1="242.5" y1="354" x2="253.1" y2="164.3" class="s-acc" stroke-width="6" stroke-linecap="round"></line><circle cx="253.1" cy="164.3" r="11" class="f-acc"></circle><line x1="224.5" y1="354" x2="224.5" y2="140" class="s-line" stroke-width="1" stroke-dasharray="4 4"></line><path d="M122.5 370h70m-10 -7l10 7-10 7" class="f-none s-acc2" stroke-width="2.2"></path><text x="122.5" y="328" class="tx-ink">shove</text><text x="122.5" y="344" class="tx-muted">4 N·s at 2.0 s</text><text x="224.5" y="440" text-anchor="middle" class="tx-muted">pole +3.2° · cart +0.18 m</text></svg></div>
+<div class="vp"><div class="vh"><h3>PID</h3><span class="m">fell after the shove</span></div><svg viewBox="0 0 449 586" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Cart-pole under PID: the pole has fallen after the same shove" style="top: 30px; height: calc(100% - 30px)"><rect x="0" y="0" width="449" height="586" class="f-paper"></rect><line x1="0" y1="390" x2="0" y2="398" class="s-line" stroke-width="1"></line><line x1="40" y1="390" x2="40" y2="398" class="s-line" stroke-width="1"></line><line x1="80" y1="390" x2="80" y2="398" class="s-line" stroke-width="1"></line><line x1="120" y1="390" x2="120" y2="398" class="s-line" stroke-width="1"></line><line x1="160" y1="390" x2="160" y2="398" class="s-line" stroke-width="1"></line><line x1="200" y1="390" x2="200" y2="398" class="s-line" stroke-width="1"></line><line x1="240" y1="390" x2="240" y2="398" class="s-line" stroke-width="1"></line><line x1="280" y1="390" x2="280" y2="398" class="s-line" stroke-width="1"></line><line x1="320" y1="390" x2="320" y2="398" class="s-line" stroke-width="1"></line><line x1="360" y1="390" x2="360" y2="398" class="s-line" stroke-width="1"></line><line x1="400" y1="390" x2="400" y2="398" class="s-line" stroke-width="1"></line><line x1="440" y1="390" x2="440" y2="398" class="s-line" stroke-width="1"></line><line x1="20" y1="390" x2="429" y2="390" class="s-muted" stroke-width="2"></line><rect x="126.5" y="354" width="76" height="34" class="f-raise s-ink" stroke-width="1.5"></rect><circle cx="142.5" cy="390" r="6" class="f-paper s-ink" stroke-width="1.5"></circle><circle cx="186.5" cy="390" r="6" class="f-paper s-ink" stroke-width="1.5"></circle><line x1="164.5" y1="354" x2="344.1" y2="292.1" class="s-acc" stroke-width="6" stroke-linecap="round"></line><circle cx="344.1" cy="292.1" r="11" class="f-acc"></circle><line x1="224.5" y1="354" x2="224.5" y2="140" class="s-line" stroke-width="1" stroke-dasharray="4 4"></line><path d="M44.5 370h70m-10 -7l10 7-10 7" class="f-none s-acc2" stroke-width="2.2"></path><text x="44.5" y="328" class="tx-ink">shove</text><text x="44.5" y="344" class="tx-muted">4 N·s at 2.0 s</text><text x="224.5" y="440" text-anchor="middle" class="tx-muted">pole +71.0° · cart -0.60 m</text><rect x="154.5" y="70" width="140" height="26" class="f-acc2"></rect><text x="224.5" y="88" text-anchor="middle" class="tx-paper" style="font-weight: 600">Lost at 3.2 s</text></svg></div></div><section class="dock" aria-label="Dock"><nav class="dtabs" aria-label="Dock tabs"><a class="tab" href="#" aria-current="page">Plots</a><a class="tab" href="#">Log</a></nav><div class="dbody" style="grid-template-columns: minmax(0,1.2fr) minmax(0,1fr) 250px"><figure class="pl"><figcaption>Pole angle<span>degrees</span></figcaption>
+<div class="box"><svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="400" y1="25.0" y2="25.0" class="s-line" stroke-width="1" vector-effect="non-scaling-stroke"></line><line x1="0" x2="400" y1="50.0" y2="50.0" class="s-line" stroke-width="1" vector-effect="non-scaling-stroke"></line><line x1="0" x2="400" y1="75.0" y2="75.0" class="s-line" stroke-width="1" vector-effect="non-scaling-stroke"></line><line x1="80.0" x2="80.0" y1="0" y2="100" class="s-acc2" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"></line><polyline points="0.0,50.0 2.0,50.0 4.0,50.0 6.0,50.0 8.0,50.0 10.0,50.0 12.0,50.0 14.0,50.0 16.0,50.0 18.0,50.0 20.0,50.0 22.0,50.0 24.0,50.0 26.0,50.0 28.0,50.0 30.0,50.0 32.0,50.0 34.0,50.0 36.0,50.0 38.0,50.0 40.0,50.0 42.0,50.0 44.0,50.0 46.0,50.0 48.0,50.0 50.0,50.0 52.0,50.0 54.0,50.0 56.0,50.0 58.0,50.0 60.0,50.0 62.0,50.0 64.0,50.0 66.0,50.0 68.0,50.0 70.0,50.0 72.0,50.0 74.0,50.0 76.0,50.0 78.0,50.0 80.0,46.2 82.0,46.6 84.0,47.2 86.0,47.8 88.0,48.5 90.0,49.2 92.0,49.8 94.0,50.4 96.0,50.8 98.0,51.1 100.0,51.3 102.0,51.4 104.0,51.4 106.0,51.3 108.0,51.1 110.0,50.9 112.0,50.7 114.0,50.4 116.0,50.2 118.0,50.0 120.0,49.8 122.0,49.6 124.0,49.5 126.0,49.5 128.0,49.5 130.0,49.5 132.0,49.5 134.0,49.6 136.0,49.7 138.0,49.8 140.0,49.9 142.0,50.0 144.0,50.0 146.0,50.1 148.0,50.1 150.0,50.2 152.0,50.2 154.0,50.2 156.0,50.2 158.0,50.2 160.0,50.1 162.0,50.1 164.0,50.1 166.0,50.0 168.0,50.0 170.0,50.0 172.0,50.0 174.0,49.9 176.0,49.9 178.0,49.9 180.0,49.9 182.0,49.9 184.0,49.9 186.0,50.0 188.0,50.0 190.0,50.0 192.0,50.0 194.0,50.0 196.0,50.0 198.0,50.0 200.0,50.0 202.0,50.0 204.0,50.0 206.0,50.0 208.0,50.0 210.0,50.0 212.0,50.0 214.0,50.0 216.0,50.0 218.0,50.0 220.0,50.0 222.0,50.0 224.0,50.0 226.0,50.0 228.0,50.0 230.0,50.0 232.0,50.0 234.0,50.0 236.0,50.0 238.0,50.0 240.0,50.0 242.0,50.0 244.0,50.0 246.0,50.0 248.0,50.0 250.0,50.0 252.0,50.0 254.0,50.0 256.0,50.0 258.0,50.0 260.0,50.0 262.0,50.0 264.0,50.0 266.0,50.0 268.0,50.0 270.0,50.0 272.0,50.0 274.0,50.0 276.0,50.0 278.0,50.0 280.0,50.0 282.0,50.0 284.0,50.0 286.0,50.0 288.0,50.0 290.0,50.0 292.0,50.0 294.0,50.0 296.0,50.0 298.0,50.0 300.0,50.0 302.0,50.0 304.0,50.0 306.0,50.0 308.0,50.0 310.0,50.0 312.0,50.0 314.0,50.0 316.0,50.0 318.0,50.0 320.0,50.0 322.0,50.0 324.0,50.0 326.0,50.0 328.0,50.0 330.0,50.0 332.0,50.0 334.0,50.0 336.0,50.0 338.0,50.0 340.0,50.0 342.0,50.0 344.0,50.0 346.0,50.0 348.0,50.0 350.0,50.0 352.0,50.0 354.0,50.0 356.0,50.0 358.0,50.0 360.0,50.0 362.0,50.0 364.0,50.0 366.0,50.0 368.0,50.0 370.0,50.0 372.0,50.0 374.0,50.0 376.0,50.0 378.0,50.0 380.0,50.0 382.0,50.0 384.0,50.0 386.0,50.0 388.0,50.0 390.0,50.0 392.0,50.0 394.0,50.0 396.0,50.0 398.0,50.0 400.0,50.0" class="f-none s-acc" stroke-width="1.6" vector-effect="non-scaling-stroke"></polyline><polyline points="0.0,50.0 2.0,50.0 4.0,50.0 6.0,50.0 8.0,50.0 10.0,50.0 12.0,50.0 14.0,50.0 16.0,50.0 18.0,50.0 20.0,50.0 22.0,50.0 24.0,50.0 26.0,50.0 28.0,50.0 30.0,50.0 32.0,50.0 34.0,50.0 36.0,50.0 38.0,50.0 40.0,50.0 42.0,50.0 44.0,50.0 46.0,50.0 48.0,50.0 50.0,50.0 52.0,50.0 54.0,50.0 56.0,50.0 58.0,50.0 60.0,50.0 62.0,50.0 64.0,50.0 66.0,50.0 68.0,50.0 70.0,50.0 72.0,50.0 74.0,50.0 76.0,50.0 78.0,50.0 80.0,50.0 82.0,49.0 84.0,47.9 86.0,46.9 88.0,46.0 90.0,45.1 92.0,44.4 94.0,43.9 96.0,43.6 98.0,43.6 100.0,43.9 102.0,44.4 104.0,45.2 106.0,46.2 108.0,47.5 110.0,48.9 112.0,50.5 114.0,52.1 116.0,53.8 118.0,55.4 120.0,56.9 122.0,58.2 124.0,59.2 126.0,59.9 128.0,6.2 130.0,6.2 132.0,6.2 134.0,6.2 136.0,6.2 138.0,6.2 140.0,6.2 142.0,6.2 144.0,6.2 146.0,6.2 148.0,6.2 150.0,6.2 152.0,6.2 154.0,6.2 156.0,6.2 158.0,6.2 160.0,6.2 162.0,6.2 164.0,6.2 166.0,6.2 168.0,6.2 170.0,6.2 172.0,6.2 174.0,6.2 176.0,6.2 178.0,6.2 180.0,6.2 182.0,6.2 184.0,6.2 186.0,6.2 188.0,6.2 190.0,6.2 192.0,6.2 194.0,6.2 196.0,6.2 198.0,6.2 200.0,6.2 202.0,6.2 204.0,6.2 206.0,6.2 208.0,6.2 210.0,6.2 212.0,6.2 214.0,6.2 216.0,6.2 218.0,6.2 220.0,6.2 222.0,6.2 224.0,6.2 226.0,6.2 228.0,6.2 230.0,6.2 232.0,6.2 234.0,6.2 236.0,6.2 238.0,6.2 240.0,6.2 242.0,6.2 244.0,6.2 246.0,6.2 248.0,6.2 250.0,6.2 252.0,6.2 254.0,6.2 256.0,6.2 258.0,6.2 260.0,6.2 262.0,6.2 264.0,6.2 266.0,6.2 268.0,6.2 270.0,6.2 272.0,6.2 274.0,6.2 276.0,6.2 278.0,6.2 280.0,6.2 282.0,6.2 284.0,6.2 286.0,6.2 288.0,6.2 290.0,6.2 292.0,6.2 294.0,6.2 296.0,6.2 298.0,6.2 300.0,6.2 302.0,6.2 304.0,6.2 306.0,6.2 308.0,6.2 310.0,6.2 312.0,6.2 314.0,6.2 316.0,6.2 318.0,6.2 320.0,6.2 322.0,6.2 324.0,6.2 326.0,6.2 328.0,6.2 330.0,6.2 332.0,6.2 334.0,6.2 336.0,6.2 338.0,6.2 340.0,6.2 342.0,6.2 344.0,6.2 346.0,6.2 348.0,6.2 350.0,6.2 352.0,6.2 354.0,6.2 356.0,6.2 358.0,6.2 360.0,6.2 362.0,6.2 364.0,6.2 366.0,6.2 368.0,6.2 370.0,6.2 372.0,6.2 374.0,6.2 376.0,6.2 378.0,6.2 380.0,6.2 382.0,6.2 384.0,6.2 386.0,6.2 388.0,6.2 390.0,6.2 392.0,6.2 394.0,6.2 396.0,6.2 398.0,6.2 400.0,6.2" class="f-none s-ink" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-dasharray="5 4"></polyline></svg><span class="y" style="top: 2px">80</span><span class="y" style="bottom: 2px">-80</span></div>
+<div class="ax"><span>0 s</span><span>5 s</span><span>10 s</span></div><div class="lg"><span><span class="k c-acc"></span>LQR</span><span><span class="k dash c-ink"></span>PID</span></div></figure><figure class="pl"><figcaption>Force on cart, LQR<span>newtons</span></figcaption>
+<div class="box"><svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="400" y1="25.0" y2="25.0" class="s-line" stroke-width="1" vector-effect="non-scaling-stroke"></line><line x1="0" x2="400" y1="50.0" y2="50.0" class="s-line" stroke-width="1" vector-effect="non-scaling-stroke"></line><line x1="0" x2="400" y1="75.0" y2="75.0" class="s-line" stroke-width="1" vector-effect="non-scaling-stroke"></line><line x1="80.0" x2="80.0" y1="0" y2="100" class="s-acc2" stroke-width="1" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"></line><polyline points="0.0,50.0 2.0,50.0 4.0,50.0 6.0,50.0 8.0,50.0 10.0,50.0 12.0,50.0 14.0,50.0 16.0,50.0 18.0,50.0 20.0,50.0 22.0,50.0 24.0,50.0 26.0,50.0 28.0,50.0 30.0,50.0 32.0,50.0 34.0,50.0 36.0,50.0 38.0,50.0 40.0,50.0 42.0,50.0 44.0,50.0 46.0,50.0 48.0,50.0 50.0,50.0 52.0,50.0 54.0,50.0 56.0,50.0 58.0,50.0 60.0,50.0 62.0,50.0 64.0,50.0 66.0,50.0 68.0,50.0 70.0,50.0 72.0,50.0 74.0,50.0 76.0,50.0 78.0,50.0 80.0,50.0 82.0,39.6 84.0,31.1 86.0,24.8 88.0,20.8 90.0,19.1 92.0,19.6 94.0,21.9 96.0,25.7 98.0,30.5 100.0,35.9 102.0,41.6 104.0,47.1 106.0,52.1 108.0,56.4 110.0,59.7 112.0,62.0 114.0,63.3 116.0,63.7 118.0,63.1 120.0,61.8 122.0,59.9 124.0,57.6 126.0,55.1 128.0,52.6 130.0,50.3 132.0,48.2 134.0,46.5 136.0,45.2 138.0,44.4 140.0,44.0 142.0,44.0 144.0,44.4 146.0,45.1 148.0,46.1 150.0,47.1 152.0,48.2 154.0,49.3 156.0,50.3 158.0,51.1 160.0,51.8 162.0,52.3 164.0,52.6 166.0,52.7 168.0,52.6 170.0,52.3 172.0,52.0 174.0,51.5 176.0,51.1 178.0,50.6 180.0,50.1 182.0,49.7 184.0,49.4 186.0,49.1 188.0,48.9 190.0,48.8 192.0,48.8 194.0,48.9 196.0,49.0 198.0,49.2 200.0,49.4 202.0,49.6 204.0,49.8 206.0,50.0 208.0,50.2 210.0,50.3 212.0,50.4 214.0,50.5 216.0,50.5 218.0,50.5 220.0,50.5 222.0,50.4 224.0,50.3 226.0,50.2 228.0,50.1 230.0,50.0 232.0,50.0 234.0,49.9 236.0,49.8 238.0,49.8 240.0,49.8 242.0,49.8 244.0,49.8 246.0,49.8 248.0,49.8 250.0,49.9 252.0,49.9 254.0,50.0 256.0,50.0 258.0,50.0 260.0,50.1 262.0,50.1 264.0,50.1 266.0,50.1 268.0,50.1 270.0,50.1 272.0,50.1 274.0,50.1 276.0,50.0 278.0,50.0 280.0,50.0 282.0,50.0 284.0,50.0 286.0,50.0 288.0,50.0 290.0,50.0 292.0,50.0 294.0,50.0 296.0,50.0 298.0,50.0 300.0,50.0 302.0,50.0 304.0,50.0 306.0,50.0 308.0,50.0 310.0,50.0 312.0,50.0 314.0,50.0 316.0,50.0 318.0,50.0 320.0,50.0 322.0,50.0 324.0,50.0 326.0,50.0 328.0,50.0 330.0,50.0 332.0,50.0 334.0,50.0 336.0,50.0 338.0,50.0 340.0,50.0 342.0,50.0 344.0,50.0 346.0,50.0 348.0,50.0 350.0,50.0 352.0,50.0 354.0,50.0 356.0,50.0 358.0,50.0 360.0,50.0 362.0,50.0 364.0,50.0 366.0,50.0 368.0,50.0 370.0,50.0 372.0,50.0 374.0,50.0 376.0,50.0 378.0,50.0 380.0,50.0 382.0,50.0 384.0,50.0 386.0,50.0 388.0,50.0 390.0,50.0 392.0,50.0 394.0,50.0 396.0,50.0 398.0,50.0 400.0,50.0" class="f-none s-acc" stroke-width="1.6" vector-effect="non-scaling-stroke"></polyline></svg><span class="y" style="top: 2px">10</span><span class="y" style="bottom: 2px">-10</span></div>
+<div class="ax"><span>0 s</span><span>5 s</span><span>10 s</span></div></figure><div><dl class="stats" style="grid-template-columns: repeat(2, minmax(0, 1fr))"><div class="st"><dt>LQR</dt><dd>Holding</dd></div><div class="st"><dt>PID</dt><dd>Lost 3.2 s</dd></div><div class="st"><dt>LQR peak</dt><dd>6.1°</dd></div><div class="st"><dt>Shove</dt><dd>4.0<small>N·s</small></dd></div></dl></div></div></section></div><aside class="side r" aria-label="Controllers"><section class="pn"><h2 class="ph">LQR</h2><div class="sl"><label for="s53">Q angle</label><output for="s53">100</output><input id="s53" type="range" min="0" max="100" value="70"></div><div class="sl"><label for="s54">Q angle rate</label><output for="s54">10</output><input id="s54" type="range" min="0" max="100" value="40"></div><div class="sl"><label for="s55">Q cart position</label><output for="s55">1</output><input id="s55" type="range" min="0" max="100" value="20"></div><div class="sl"><label for="s56">R force</label><output for="s56">0.1</output><input id="s56" type="range" min="0" max="100" value="15"></div></section><section class="pn"><h2 class="ph">PID</h2><div class="sl"><label for="s57">Kp</label><output for="s57">40</output><input id="s57" type="range" min="0" max="100" value="55"></div><div class="sl"><label for="s58">Ki</label><output for="s58">1.0</output><input id="s58" type="range" min="0" max="100" value="15"></div><div class="sl"><label for="s59">Kd</label><output for="s59">4.0</output><input id="s59" type="range" min="0" max="100" value="35"></div></section><section class="pn"><h2 class="ph">Shove</h2><div class="sl"><label for="s60">Impulse</label><output for="s60">4.0 N·s</output><input id="s60" type="range" min="0" max="100" value="50"></div><button class="btn pri" type="button" style="margin-top: 6px"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8h9M8.5 4.5L12 8l-3.5 3.5M14 3v10"></path></svg>Shove both now</button></section></aside></div><footer class="sb"><span><span class="dotlive"></span>Running · fixed step 2 ms</span><span>Same shove, same seed for both</span><span>Balance demo</span><span>Release 0.4.0</span></footer>
+</div>
+<script>
+// The theme button switches every board on the page between the dark and the light palette.
+for (const button of document.querySelectorAll("[data-theme-toggle]")) {
+  button.addEventListener("click", () => {
+    const light = !document.querySelector(".tj").classList.contains("light");
+    for (const board of document.querySelectorAll(".tj")) {
+      board.classList.toggle("light", light);
+      board.classList.toggle("dark", !light);
+    }
+    for (const other of document.querySelectorAll("[data-theme-toggle]")) {
+      other.setAttribute("aria-label", light ? "Switch to dark theme" : "Switch to light theme");
+    }
+  });
+}
+</script>
+</body>
+</html>

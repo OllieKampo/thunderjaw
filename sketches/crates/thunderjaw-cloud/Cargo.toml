@@ -1,0 +1,19 @@
+[package]
+name = "thunderjaw-cloud"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+serde = ["dep:serde", "thunderjaw-core/serde"]
+
+[dependencies]
+thunderjaw-core = { path = "../thunderjaw-core" }
+nalgebra = { workspace = true }
+aloy-structures-core = "0.1.1" # the disjoint set behind clusters
+serde = { version = "1", features = ["derive"], optional = true }
+
+[dev-dependencies]
+thunderjaw-sim = { path = "../thunderjaw-sim", features = ["dynamics"] }
+thunderjaw-tracking = { path = "../thunderjaw-tracking" }
+thunderjaw-filters = { path = "../thunderjaw-filters" }

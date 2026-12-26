@@ -1,0 +1,16 @@
+[package]
+name = "thunderjaw-gym"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+thunderjaw-core = { path = "../thunderjaw-core", features = ["serde"] }
+thunderjaw-dynamics = { path = "../thunderjaw-dynamics", features = ["serde"] }
+thunderjaw-filters = { path = "../thunderjaw-filters", features = ["serde"] } # which way is up, for a trained robot
+thunderjaw-sim = { path = "../thunderjaw-sim", features = ["dynamics"] }
+nalgebra = { workspace = true }
+rayon = "1.12"
+safetensors = "0.8" # a trained network, as every training library writes it
+serde = { version = "1", features = ["derive"] }
+toml = "1.2"

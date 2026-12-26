@@ -1,0 +1,24 @@
+[workspace]
+resolver = "3"
+# crates/ holds the published crates, one folder each. The app, the demos
+# and the Python binding crate join the workspace as they are built.
+members = ["crates/*"]
+# sketches/ is the frozen trial code behind the API sketches, a workspace
+# of its own that no check here builds.
+exclude = ["sketches"]
+
+[workspace.package]
+# The one version every crate and the app carry: the release being built.
+# `just rules` refuses a crate with a version of its own.
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/OllieKampo/thunderjaw"
+authors = ["Ollie Kampo"]
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

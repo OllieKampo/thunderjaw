@@ -1,0 +1,17 @@
+# Decisions: Link
+
+Choices that constrain later work, newest first. This file covers `thunderjaw-link`: what an outside system sees and sends. To change one, add a new entry that says what it replaces and why. Do not edit or argue an old one.
+
+Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
+
+2026-12-25 · Exploring and the link: a frontier needs unknown space behind it and an opening a robot could use, robots share a coarse map as well as their claims, poses and ways (which widens the entry of 19 December 2026 on shared frontiers), a Pilot in nav carries out orders from anywhere, one robot goes back when two meet at a narrow door, the Explorer has no limit of its own on time or distance, link runs on the standard library's threads and not on tokio, with an optional async client later if an outside system needs one, there is no transport trait, both ends must have the same schema number, a session may hold the clock, a speed counts for half a second, an order is checked when it is given, the MAVLink bridge ships in 0.11.0, link has no nav feature, and there is no password while a server listens on its own machine only.
+
+2026-12-22 · The wire protocol for thunderjaw-link is Thunderjaw's own versioned schema, which carries maps, point clouds, joint state and the simulator clock as well as commands and telemetry. MAVLink becomes an optional bridge for the half it covers, and is where an outside system that speaks MAVLink plugs in. MAVLink plus custom messages, and waiting until an outside system's needs are known, were the alternatives. Whether an outside system uses the schema or the bridge is its own choice. Defining the schema once in Rust, length-prefixed frames, version negotiation, what the bridge maps and its release stay a proposal on 0.11.0's To settle list.
+
+2026-12-22 · In Fleet the robots keep out of each other's way by seeing each other: each robot shows up in the others' lidar and collision checks, shares its pose as a track, and its local planner, the dynamic window planner, steers round the others, reusing the 0.9.0 parts. Fleet must also finish within a time limit. Reserving stretches of path in space and time, and no change, were the alternatives. Carrying the poses on the shared board, the time limit's value and a head-on corridor test stay a proposal on 0.11.0's To settle list.
+
+2026-12-22 · The command, telemetry and clock message types live in thunderjaw-core, and thunderjaw-link depends on core alone, with the server that steps a simulation behind a feature. A real robot's driver can speak the protocol without compiling the simulator. This replaces the 21 December 2026 fix that put Command in sim. The feature names are settled when link work starts.
+
+2026-12-21 · 0.11.0 adds goal and explore commands over link, the hand-off of those commands to each robot's Navigator and Explorer, and a Python client for link, so Fleet's script can drive the robots.
+
+2026-12-21 · 0.11.0 ships after 0.10.0 like every other release, because shared frontiers and Fleet need the Explorer. Work on link may start any time after 0.2.0.

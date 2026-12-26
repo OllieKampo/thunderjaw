@@ -1,0 +1,11 @@
+# One Rust version for local builds and CI, so clippy, rustfmt and the
+# numbers a run produces agree everywhere. Move to a newer one on purpose,
+# in a change of its own.
+#
+# The two targets are builds of the same version, not other versions:
+# `just targets` builds the no_std crates for a Cortex-M4F and the
+# algorithm crates for the browser.
+[toolchain]
+channel = "1.101.0"
+components = ["clippy", "rustfmt"]
+targets = ["thumbv7em-none-eabihf", "wasm32-unknown-unknown"]

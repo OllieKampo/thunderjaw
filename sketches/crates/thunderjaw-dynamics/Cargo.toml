@@ -1,0 +1,19 @@
+[package]
+name = "thunderjaw-dynamics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["mjcf", "urdf"]
+mjcf = ["dep:mjcf-rs", "dep:roxmltree", "dep:glamx"]
+urdf = ["dep:roxmltree"]
+serde = ["dep:serde", "thunderjaw-core/serde"]
+
+[dependencies]
+thunderjaw-core = { path = "../thunderjaw-core", features = ["alloc"] }
+nalgebra = { workspace = true, features = ["alloc"] }
+serde = { version = "1", features = ["derive"], optional = true }
+mjcf-rs = { version = "0.36", optional = true }
+roxmltree = { version = "0.20", optional = true } # the one that mjcf-rs reads with
+glamx = { version = "0.3", default-features = false, features = ["f64", "libm"], optional = true } # one maths library, in mjcf-rs too

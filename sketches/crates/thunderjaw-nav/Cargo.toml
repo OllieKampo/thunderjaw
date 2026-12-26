@@ -1,0 +1,22 @@
+[package]
+name = "thunderjaw-nav"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+serde = ["dep:serde", "thunderjaw-core/serde", "thunderjaw-filters/serde"]
+
+[dependencies]
+thunderjaw-core = { path = "../thunderjaw-core" }
+thunderjaw-control = { path = "../thunderjaw-control" }
+thunderjaw-filters = { path = "../thunderjaw-filters" }
+thunderjaw-planning = { path = "../thunderjaw-planning" }
+nalgebra = { workspace = true }
+serde = { version = "1", features = ["derive"], optional = true }
+
+[dev-dependencies]
+thunderjaw-dynamics = { path = "../thunderjaw-dynamics" }
+thunderjaw-mapping = { path = "../thunderjaw-mapping" }
+thunderjaw-sim = { path = "../thunderjaw-sim", features = ["dynamics"] }
+thunderjaw-tracking = { path = "../thunderjaw-tracking" }

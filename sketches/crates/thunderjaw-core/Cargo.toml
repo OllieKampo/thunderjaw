@@ -1,0 +1,16 @@
+[package]
+name = "thunderjaw-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["std"]
+std = ["alloc"]
+alloc = ["nalgebra/alloc", "serde?/alloc"]
+serde = ["dep:serde", "nalgebra/serde-serialize-no-std"]
+
+[dependencies]
+nalgebra = { workspace = true }
+rand_chacha = { version = "0.10", default-features = false }
+serde = { version = "1", default-features = false, features = ["derive"], optional = true }

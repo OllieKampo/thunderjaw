@@ -1,0 +1,57 @@
+# One entry point for every check. Run `just` to list the recipes.
+# Needs: Rust (rustup, which reads rust-toolchain.toml), uv and just.
+
+set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
+
+# rustdoc fails on a warning, such as a broken link between items.
+export RUSTDOCFLAGS := "-D warnings"
+
+python := "uv run --no-project python"
+
+# List the recipes.
+default:
+    @just --list
+
+# Everything CI checks, in the order that fails fastest.
+check: rules test-tools fmt-check lint test docs targets
+
+# Format the Rust in place.
+fmt:
+    cargo fmt --all
+
+# Fail if anything is not formatted.
+fmt-check:
+    cargo fmt --all --check
+
+# Lint every crate, with every feature and its tests, examples and benchmarks.
+lint:
+    cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+# Run the tests: `just test` or `just test core`.
+test crate="":
+    cargo test {{ if crate == "" { "--workspace" } else { "-p thunderjaw-" + crate } }} --all-features
+
+# Build the API docs, which fails on a warning.
+docs:
+    cargo doc --workspace --no-deps --all-features
+
+# Build for a Cortex-M4F without the standard library, and for the browser.
+targets:
+    cargo build -p thunderjaw-core --no-default-features --target thumbv7em-none-eabihf
+    cargo build -p thunderjaw-core --target wasm32-unknown-unknown
+
+# Check the repository's own rules: word limits, records, crates, links.
+rules:
+    {{ python }} tools/rules.py
+
+# Test the scripts in tools/.
+test-tools:
+    {{ python }} -m unittest discover --start-directory tools/tests
+
+# Say where the work stands: branch, plan, open milestones.
+@status:
+    {{ python }} tools/status.py
+
+# Claude Code's Stop hook (.claude/settings.json). Not for use by hand.
+@stop-hook:
+    {{ python }} tools/status.py --stop-hook

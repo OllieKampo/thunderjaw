@@ -1,0 +1,16 @@
+[package]
+name = "thunderjaw-tracking"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+serde = ["dep:serde", "thunderjaw-core/serde", "thunderjaw-filters/serde"]
+
+[dependencies]
+thunderjaw-core = { path = "../thunderjaw-core" }
+thunderjaw-filters = { path = "../thunderjaw-filters" }
+serde = { version = "1", features = ["derive"], optional = true }
+
+[dev-dependencies]
+thunderjaw-sim = { path = "../thunderjaw-sim" }

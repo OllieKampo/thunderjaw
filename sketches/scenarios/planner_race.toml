@@ -1,0 +1,62 @@
+# H1. Six planners look for a way through an office. A second later a wall falls across it, and they
+# look again. Then a robot drives the way that is quickest to drive.
+format = 1
+seed = 3
+step = 0.01
+duration = 90.0
+
+[world.generate]
+place = { office = { rooms = [4, 3], door_width = 1.0 } }
+size = [30.0, 20.0]
+seed = 3
+robot_radius = 0.35
+
+[[robots]]
+name = "rover"
+model = { diff_drive = {} }
+start = { x = 0.85, y = 0.85 }
+body = { shape = { cylinder = { radius = 0.3, height = 0.5 } }, at = { z = 0.3 } }
+
+[[script]]
+time = 0.0
+robot = "rover"
+order = { goal = { x = 29.15, y = 19.15 } }
+
+[[pass]]
+name = "every planner finds a way"
+measure = { note = "ways found" }
+at_least = 6.0
+when = "always"
+because = "with 10,000 samples RRT* and PRM found one in 100 of 100 fresh offices, with 5,000 in 92"
+
+[[pass]]
+name = "A* finds the best way on its cells"
+measure = { note = "A* off the best" }
+at_most = 1e-9
+when = "always"
+
+[[pass]]
+name = "gets there"
+measure = { distance = { robot = "rover", to = [29.15, 19.15, 0.0] } }
+at_most = 0.15
+because = "asked for: half the radius of the robot"
+
+[[pass]]
+name = "touches nothing"
+measure = { collisions = { robot = "rover" } }
+at_most = 0.0
+because = "asked for"
+
+[program.planner_race]
+radius = 0.3
+room = 0.05
+wall = { after = 1.0, long = 1.5, along = 0.25 }
+off = 2.0
+planners = [
+    { a_star = { cell = 0.1 } },
+    { theta_star = { cell = 0.1 } },
+    { d_star_lite = { cell = 0.1 } },
+    { rrt = { step = 1.0 } },
+    { rrt_star = { step = 2.0, samples = 10_000 } },
+    { prm = { samples = 10_000 } },
+]

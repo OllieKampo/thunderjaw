@@ -1,0 +1,19 @@
+# Decisions: Core
+
+Choices that constrain later work, newest first. This file covers `thunderjaw-core`: the shared types, number types and build targets. To change one, add a new entry that says what it replaces and why. Do not edit or argue an old one.
+
+Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
+
+2026-12-22 · The core types take the shape tried in trial code: aloy's transform names, 3D poses everywhere, Occupancy by dimension, speeds on a Path, one Gaussian, frame checks only in Framed and FrameTree, joint targets in Command, f64 in Python, and nalgebra's switch for one maths library.
+
+2026-12-22 · The shared VelocityCommand also carries an upward speed, zero for ground robots, so the same path trackers can fly the quadrotor. This adds to the 19 December 2026 decision on forward, sideways and turn rate.
+
+2026-12-22 · The Occupancy trait in core answers four more questions, each with a default body so the simulator's world and simple maps need no new code: whether a point is free, occupied or unknown; the distance to the nearest obstacle, where the map knows it; where a segment is first blocked; and a cost. The Explorer uses the first, and planners that keep away from walls use the distance and the cost. Names and signatures are settled when 0.1.0 starts.
+
+2026-12-21 · Core, filters and control build no_std, checked in CI on the motor drivers' Cortex-M4F target, and every algorithm crate builds for wasm32, checked in CI.
+
+2026-12-21 · Every crate is generic over f32 and f64, so batched training and f32-only firmware can use it; units stay SI and frames right-handed with x forward, y left, z up.
+
+2026-12-19 · One VelocityCommand in core from 0.1.0 (forward, sideways, turn rate), shared by the path trackers, the dynamic window planner and the gym's velocity task, so the Navigator can drive a learned gait.
+
+2026-12-19 · Every seeded random stream uses ChaCha8, fixed by name and never rand's default, so a seed means the same run on every version and platform.

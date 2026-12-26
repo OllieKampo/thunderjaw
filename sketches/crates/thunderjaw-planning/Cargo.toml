@@ -1,0 +1,15 @@
+[package]
+name = "thunderjaw-planning"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[features]
+serde = ["dep:serde", "thunderjaw-core/serde"]
+
+[dependencies]
+thunderjaw-core = { path = "../thunderjaw-core" }
+serde = { version = "1", features = ["derive"], optional = true }
+
+[dev-dependencies]
+thunderjaw-sim = { path = "../thunderjaw-sim" }
