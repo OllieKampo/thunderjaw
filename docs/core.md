@@ -146,6 +146,8 @@ Every type and algorithm is generic over one trait, `Float`, and `f64` is the de
 pub trait Float: nalgebra::RealField + Copy + Default + private::Sealed {
     fn lit(value: f64) -> Self;  // a constant written in the source, such as T::lit(0.5)
     fn to_f64(self) -> f64;
+    fn larger(self, other: Self) -> Self;  // in place of max, which may return either zero
+    fn smaller(self, other: Self) -> Self;
     const INFINITY: Self;  // what a sensor reports when nothing was hit
     const BITS: u32;  // binary digits: 24 or 53
 }
@@ -209,10 +211,11 @@ Every random draw in Thunderjaw comes from a generator the caller hands in, so a
 
 ## The same result on every platform
 
-The same source and the pinned toolchain give the same result on x86-64, aarch64 and wasm32. This covers every crate that computes, which is all but `link` (decided 22 and 26 December 2026). Rust leaves the precision of `sin`, `exp` and their kind open, so five rules keep the promise.
+The same source and the pinned toolchain give the same result on x86-64, aarch64 and wasm32. This covers every crate that computes, which is all but `link` (decided 22 and 26 December 2026). Rust leaves the precision of `sin`, `exp` and their kind open, so six rules keep the promise.
 
 - **One maths library.** nalgebra is built with `libm-force`, so every function called on a `T: Float` comes from the `libm` crate on every target. parry3d has a switch of its own for the same.
 - **No platform maths.** `x.sin()` on a plain `f64` goes to the platform's library. Clippy refuses it and its kind (`clippy.toml` lists them). Square roots and rounding are exact everywhere and stay allowed.
+- **No `max` or `min` of floats.** Of zero and minus zero, Rust lets them return either: `max(0.0, -0.0)` gave -0 on x86-64 and 0 on aarch64, and an `atan2` after it turned that into a whole turn. `larger` and `smaller` on `Float` put minus zero first. Clippy refuses the others, those of nalgebra's `RealField` and `Matrix` included.
 - **No fast matrix kernels.** nalgebra's `std` feature brings matrix products that choose their instructions by processor. No build of ours turns it on, and `just rules` checks that none does.
 - **Stored results.** A test in `core` holds each maths function to the bits it gave when they were stored, in both types. CI runs it on Linux, macOS and Windows, so on Intel and on ARM.
 - **A run to compare.** Each covered crate has a run whose result CI compares across the platforms, from 0.2.0. A NaN is compared as a NaN and not by its bits, which Rust leaves open.

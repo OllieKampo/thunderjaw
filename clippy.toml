@@ -1,13 +1,13 @@
-# The maths functions of a plain f32 or f64 come from the platform's own
-# library, whose last digits differ from one system to the next. On a
-# `T: Float` they come from the libm crate everywhere. For a plain number,
-# write `ComplexField::sin(x)` or `RealField::atan2(y, x)`, with the traits
-# from nalgebra.
-#
-# These are the stable functions whose precision Rust's documentation leaves
-# open, checked against Rust 1.101. Left out: `to_radians` and `to_degrees`,
-# which are one multiplication. `sqrt`, `mul_add` and rounding are exact.
+# What gives a different result from one platform to the next, and is
+# therefore refused in every crate.
 disallowed-methods = [
+  # The maths functions of a plain f32 or f64 come from the platform's own
+  # library. On a `T: Float` they come from the libm crate everywhere. For a
+  # plain number, write `ComplexField::sin(x)` or `RealField::atan2(y, x)`,
+  # with the traits from nalgebra. These are the stable functions whose
+  # precision Rust's documentation leaves open, in Rust 1.101. Left out:
+  # `to_radians` and `to_degrees`, which are one multiplication. `sqrt`,
+  # `mul_add` and rounding are exact.
   { path = "f32::exp", reason = "differs between platforms; use nalgebra's, see clippy.toml" },
   { path = "f32::exp2", reason = "differs between platforms; use nalgebra's, see clippy.toml" },
   { path = "f32::exp_m1", reason = "differs between platforms; use nalgebra's, see clippy.toml" },
@@ -60,4 +60,31 @@ disallowed-methods = [
   { path = "f64::asinh", reason = "differs between platforms; use nalgebra's, see clippy.toml" },
   { path = "f64::acosh", reason = "differs between platforms; use nalgebra's, see clippy.toml" },
   { path = "f64::atanh", reason = "differs between platforms; use nalgebra's, see clippy.toml" },
+
+  # Of zero and minus zero, these may return either.
+  { path = "f32::max", reason = "may return either zero; use Float::larger" },
+  { path = "f32::min", reason = "may return either zero; use Float::smaller" },
+  { path = "f64::max", reason = "may return either zero; use Float::larger" },
+  { path = "f64::min", reason = "may return either zero; use Float::smaller" },
+  { path = "nalgebra::RealField::max", reason = "may return either zero; use Float::larger" },
+  { path = "nalgebra::RealField::min", reason = "may return either zero; use Float::smaller" },
+  { path = "nalgebra::Matrix::max", reason = "may return either zero; use Float::larger" },
+  { path = "nalgebra::Matrix::min", reason = "may return either zero; use Float::smaller" },
+  { path = "nalgebra::Matrix::sup", reason = "may return either zero; use zip_map with Float::larger" },
+  { path = "nalgebra::Matrix::inf", reason = "may return either zero; use zip_map with Float::smaller" },
+  { path = "nalgebra::Matrix::inf_sup", reason = "may return either zero; use zip_map with Float::smaller and Float::larger" },
+  { path = "f32::clamp", reason = "may return either zero; use nalgebra's RealField::clamp" },
+  { path = "f64::clamp", reason = "may return either zero; use nalgebra's RealField::clamp" },
+
+  # The compiler may reorder these as it likes.
+  { path = "f32::algebraic_add", reason = "rounds as the compiler likes; use the plain operator" },
+  { path = "f32::algebraic_sub", reason = "rounds as the compiler likes; use the plain operator" },
+  { path = "f32::algebraic_mul", reason = "rounds as the compiler likes; use the plain operator" },
+  { path = "f32::algebraic_div", reason = "rounds as the compiler likes; use the plain operator" },
+  { path = "f32::algebraic_rem", reason = "rounds as the compiler likes; use the plain operator" },
+  { path = "f64::algebraic_add", reason = "rounds as the compiler likes; use the plain operator" },
+  { path = "f64::algebraic_sub", reason = "rounds as the compiler likes; use the plain operator" },
+  { path = "f64::algebraic_mul", reason = "rounds as the compiler likes; use the plain operator" },
+  { path = "f64::algebraic_div", reason = "rounds as the compiler likes; use the plain operator" },
+  { path = "f64::algebraic_rem", reason = "rounds as the compiler likes; use the plain operator" },
 ]

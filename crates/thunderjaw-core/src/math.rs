@@ -22,6 +22,8 @@ pub const GRAVITY: f64 = 9.81;
 /// Its functions, such as `sin` and `sqrt`, come from nalgebra's
 /// [`RealField`] and give the same result on every platform. The same call
 /// on a plain `f64` goes to the platform's own library, which does not.
+/// The exceptions are `max` and `min`, which may return either of the two
+/// zeros: use [`larger`](Self::larger) and [`smaller`](Self::smaller).
 ///
 /// ```
 /// use thunderjaw_core::Float;
@@ -71,6 +73,34 @@ pub trait Float: RealField + Copy + Default + private::Sealed {
 
     /// The same number as an `f64`, which holds every `f32` exactly.
     fn to_f64(self) -> f64;
+
+    /// The larger of two numbers, the same on every platform.
+    ///
+    /// Zero counts as larger than minus zero, where `max` may return either.
+    /// If one of the two is NaN, this is the other one. These are the rules
+    /// of `maximumNumber` in IEEE 754-2019.
+    fn larger(self, other: Self) -> Self {
+        let first = self > other || (self == other && self.is_sign_positive());
+        if first || other.to_f64().is_nan() {
+            self
+        } else {
+            other
+        }
+    }
+
+    /// The smaller of two numbers, the same on every platform.
+    ///
+    /// Minus zero counts as smaller than zero, where `min` may return
+    /// either. If one of the two is NaN, this is the other one. These are
+    /// the rules of `minimumNumber` in IEEE 754-2019.
+    fn smaller(self, other: Self) -> Self {
+        let first = self < other || (self == other && self.is_sign_negative());
+        if first || other.to_f64().is_nan() {
+            self
+        } else {
+            other
+        }
+    }
 }
 
 impl Float for f32 {
@@ -133,6 +163,36 @@ mod tests {
         }
         check(f32::MAX);
         check(f64::MAX);
+    }
+
+    #[test]
+    fn the_larger_and_the_smaller_are_the_same_whichever_comes_first() {
+        fn check<T: Float>() {
+            let (zero, nan) = (T::zero(), T::zero() / T::zero());
+            // The smaller of each pair comes first.
+            let pairs = [
+                (-zero, zero),
+                (-T::one(), -zero),
+                (T::lit(0.1), T::lit(0.2)),
+                (-T::INFINITY, T::INFINITY),
+            ];
+            // As bits, because the two zeros are equal as numbers.
+            let bits = |value: T| value.to_f64().to_bits();
+            for (low, high) in pairs {
+                for (a, b) in [(low, high), (high, low)] {
+                    assert_eq!(bits(a.larger(b)), bits(high), "of {a} and {b}");
+                    assert_eq!(bits(a.smaller(b)), bits(low), "of {a} and {b}");
+                }
+                for (a, b) in [(low, nan), (nan, low)] {
+                    assert_eq!(bits(a.larger(b)), bits(low), "of {a} and {b}");
+                    assert_eq!(bits(a.smaller(b)), bits(low), "of {a} and {b}");
+                }
+            }
+            assert!(nan.larger(nan).to_f64().is_nan());
+            assert!(nan.smaller(nan).to_f64().is_nan());
+        }
+        check::<f32>();
+        check::<f64>();
     }
 
     #[test]
