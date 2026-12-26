@@ -39,16 +39,22 @@ pub const GRAVITY: f64 = 9.81;
 /// anyone:
 ///
 /// ```compile_fail,E0277
-/// struct Fixed(i32);
+/// use thunderjaw_core::{Float, nalgebra::RealField};
 ///
-/// impl thunderjaw_core::Float for Fixed {
-///     const INFINITY: Self = Fixed(i32::MAX);
+/// struct Mine<T>(T);
+///
+/// // Even a number that has all that a `Float` builds on is refused.
+/// impl<T> Float for Mine<T>
+/// where
+///     Self: RealField + Copy + Default,
+/// {
+///     const INFINITY: Self = panic!();
 ///     const BITS: u32 = 31;
-///     fn lit(value: f64) -> Self {
-///         Fixed(value as i32)
+///     fn lit(_: f64) -> Self {
+///         panic!()
 ///     }
 ///     fn to_f64(self) -> f64 {
-///         self.0 as f64
+///         panic!()
 ///     }
 /// }
 /// ```

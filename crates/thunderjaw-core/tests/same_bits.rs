@@ -38,6 +38,7 @@ const STORED: &[(&str, u64, u64)] = &[
     ("round", 0x523849f549665a43, 0x523849f549665a43),
     ("mul_add", 0x322bb11ff27945a5, 0xb4fea17282f05b0e),
     ("wrap_angle", 0x49b1252584a0f442, 0x9ecb4328a7760b07),
+    ("sin_cos", 0xf96535f6c2524e61, 0xe8612b162a178acc),
     ("rotate", 0x54269bfab1200a6f, 0xc7ae1ff4d177a9bc),
     ("scaled_axis", 0x365e18af4b5693f7, 0xabfc72e1116f9c24),
     ("euler_angles", 0xd7700ffb13361c8e, 0xf4fea9bcaa1f4ce7),
@@ -120,6 +121,8 @@ fn results<T: Float>() -> Vec<(&'static str, u64)> {
         over("wrap_angle", (-50.0, 50.0), wrap_angle),
     ];
     let mut add = |name, results: Vec<T>| all.push((name, fold(name, results)));
+    let both = |x: T| <[T; 2]>::from(x.sin_cos());
+    add("sin_cos", between(-50.0, 50.0).flat_map(both).collect());
     let rotated = |x| rotation(x) * rotation(l(0.4) * x) * Vector3::new(l(1.0), x, l(-2.0));
     add(
         "rotate",
