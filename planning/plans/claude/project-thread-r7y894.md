@@ -39,7 +39,7 @@ The core page, the crate's README and docs, and the changelog change in the comm
 
 ## Commit points
 
-- [ ] `feat(core): add the rigid transforms`: step 1
+- [x] `feat(core): add the rigid transforms`: step 1
 - [ ] `feat(core): add small motions and the steps between poses`: steps 2 and 3
 - [ ] `feat(core): store transforms with serde`: step 4
 - [ ] `test(core): hold the transforms to stored bits`: step 5
@@ -53,7 +53,7 @@ The core page, the crate's README and docs, and the changelog change in the comm
 
 ## Next step
 
-The first commit point: `src/transform.rs` with `planar.rs` and `spatial.rs` under it.
+The second commit point: `exp`, `log`, `plus`, `minus`, `adjoint` and `interpolate` in both files, and `tests/exp_table.py` with the table that `tests/transforms.rs` reads.
 
 ## In progress
 

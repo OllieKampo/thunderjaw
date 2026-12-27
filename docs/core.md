@@ -180,8 +180,9 @@ A transform is a rotation and a translation: the pose of a body, or the change f
 
 - **How it works.** `Transform2` holds an angle and a 2D vector. `Transform3` holds a unit quaternion and a 3D vector. Both offer compose, invert, apply to a point, and interpolate (slerp for the rotation, linear for the translation).
 - **Small steps on a pose.** Each has an exponential map and a logarithm map, which turn a pose into a small vector and back. ICP, scan matching, the pose graph and any filter with a pose in its state all need this to add a correction to a pose.
+- **Seen from above.** `to_planar` keeps the place on the floor and the heading, which is the way the x axis points from above. `to_spatial` goes back, level and at a given height.
 - **Angles.** Helpers wrap an angle into (-π, π\] and take the shortest difference between two angles.
-- **Limits.** A quaternion and its negative are the same rotation, so comparisons go through the rotation, not the raw numbers. Euler angles are offered for input and display only.
+- **Limits.** A quaternion and its negative are the same rotation, so comparisons go through the rotation, not the raw numbers. Euler angles are offered for input and display only, by nalgebra. A nose that points straight up has no heading, and `to_planar` then gives an arbitrary one. A transform passes NaN on, and `is_finite` finds it.
 - **Follows.** Solà, Deray and Atchuthan, "A micro Lie theory for state estimation in robotics" (2018); Barfoot, *State Estimation for Robotics* (2017).
 
 ## Frames and stamped values (`FrameId`, `Stamped<T>`)
