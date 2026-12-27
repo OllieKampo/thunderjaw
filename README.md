@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="docs/logo/logo.svg" alt="Thunderjaw, robotics stack" width="380">
+  <img src="docs/logo/logo.svg" alt="Thunderjaw, robotics stack" width="620">
 </h1>
 
 A robotics stack written from scratch in Rust: estimation, point clouds,
