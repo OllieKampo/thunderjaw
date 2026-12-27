@@ -28,9 +28,9 @@ fmt-check:
 lint:
     cargo clippy --workspace --all-targets --all-features -- -D warnings
 
-# Run the tests: `just test` or `just test core`.
+# Run the tests: `just test`, `just test core` or `just test umbrella`.
 test crate="":
-    cargo test {{ if crate == "" { "--workspace" } else { "-p thunderjaw-" + crate } }} --all-features
+    cargo test {{ if crate == "" { "--workspace" } else if crate == "umbrella" { "-p thunderjaw" } else { "-p thunderjaw-" + crate } }} --all-features
 
 # Run the tests on the oldest Rust version the crates support. It builds
 # everything again, so `check` leaves it out and CI gives it a job.

@@ -412,6 +412,32 @@ def check_shared_version(root: Path) -> list[str]:
     return problems
 
 
+def check_passed_on(root: Path) -> list[str]:
+    """Hold the umbrella to turning each feature on in the crates it passes on.
+
+    No build of the workspace shows a missing one, because there each crate
+    also turns its features on for the others.
+    """
+    path = root / "crates/thunderjaw/Cargo.toml"
+    if not path.is_file():
+        return []
+    umbrella = tomllib.loads(read(path))
+    problems = []
+    for crate in umbrella.get("dependencies", {}):
+        manifest = root / "crates" / crate / "Cargo.toml"
+        if not crate.startswith("thunderjaw-") or not manifest.is_file():
+            continue
+        for feature in tomllib.loads(read(manifest)).get("features", {}):
+            turns_on = umbrella.get("features", {}).get(feature, [])
+            ways = {f"{crate}/{feature}", f"{crate}?/{feature}"}
+            if feature != "default" and not ways & set(turns_on):
+                problems.append(
+                    f"{name(path, root)} does not pass on the feature {feature} "
+                    f"of {crate}; add {crate}/{feature} to its own {feature}"
+                )
+    return problems
+
+
 def cargo_metadata(root: Path) -> dict:
     """Return what cargo would build, with every feature of the workspace on."""
     command = ["cargo", "metadata", "--format-version=1", "--all-features", "--locked"]
@@ -565,6 +591,7 @@ def check_repository(root: Path) -> list[str]:
         + check_changelogs(root)
         + check_crates(root)
         + check_shared_version(root)
+        + check_passed_on(root)
         + check_links(root)
         + check_private_names(root)
     )
