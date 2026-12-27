@@ -30,14 +30,14 @@
    - `first_hit` gives the start if that is blocked, and otherwise halves the segment 24 times.
    - `is_sweep_free` first asks for the centre line. It then walks along by the clearance less the radius, in steps of at least 1/50 of the radius. If both ends of a step have room, geometry bounds the overlap between them by the step squared over eight radii. A step is also at least a millionth of the segment, so that an `f32` gets on.
    - A macro passes all seven questions on, for `&W`, `Box<W>` and `Arc<W>`.
-2. **Shapes.** `src/shape.rs`: `Shape` is a box, a sphere, a cylinder or a capsule, and `Solid` is a shape and where it is. `block`, `extent`, `to_parent`, `cast`, `validate`, and reading through `data/stored.rs`'s macro, which moves to a place both can use.
+2. **Shapes.** `src/shape.rs`: `Shape` is a box, a sphere, a cylinder or a capsule, and `Solid` is a shape and where it is. `block`, `extent`, `to_parent`, `cast`, `validate`, and a private twin for reading `Shape`. `Solid` needs none, for both of its parts check themselves.
 3. **Conventions.** `tests/conventions.rs`: a macro takes each row's name with its test, or with a release. One more test compares the names with the tables of `docs/conventions.md`.
 4. **Records.** The core page, the README, the changelog, two decisions, G11, G12 and the roadmap.
 
 ## Commit points
 
 - [x] `feat(core): add the questions about free space`: step 1
-- [ ] `feat(core): add shapes and solids`: step 2
+- [x] `feat(core): add shapes and solids`: step 2
 - [ ] `test(core): hold the conventions page to tests`: step 3
 - [ ] `docs: record free space and shapes`: step 4
 
@@ -50,7 +50,7 @@
 
 ## Next step
 
-The second commit point: `src/shape.rs`.
+The third commit point: `tests/conventions.rs`.
 
 ## In progress
 

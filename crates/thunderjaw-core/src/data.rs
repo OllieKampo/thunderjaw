@@ -27,7 +27,7 @@ use crate::Float;
 use alloc::vec::Vec;
 
 /// A number in the other type. One that an `f32` cannot hold is infinite.
-fn cast<T: Float, U: Float>(value: T) -> U {
+pub(crate) fn cast<T: Float, U: Float>(value: T) -> U {
     U::lit(value.to_f64())
 }
 
