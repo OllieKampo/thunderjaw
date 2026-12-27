@@ -1,5 +1,11 @@
 //! What a robot's sensors see, and what is made of it.
 
+mod ranges;
+
+pub use ranges::CameraIntrinsics;
+#[cfg(feature = "alloc")]
+pub use ranges::{DepthImage, LaserScan};
+
 use super::cast;
 #[cfg(feature = "serde")]
 use super::stored;

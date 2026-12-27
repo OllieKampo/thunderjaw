@@ -1,10 +1,18 @@
 //! The shared data as it is read from a file or a message, before anything
 //! can use it.
 
+#[cfg(feature = "alloc")]
+use super::CameraIntrinsics as Camera;
+#[cfg(feature = "alloc")]
+use crate::Duration;
 use crate::{Error, Float, Matrix, Point3, Result, TrackId, Transform3, Twist3, Vector3};
 #[cfg(feature = "alloc")]
 use alloc::vec::Vec;
+#[cfg(feature = "alloc")]
+use core::{fmt, marker::PhantomData};
 use serde::Deserialize;
+#[cfg(feature = "alloc")]
+use serde::{Deserializer, Serialize, Serializer, de, de::Unexpected, de::Visitor};
 
 /// Gives each type a twin that is read in its place. What was read becomes
 /// the type only if `validate` finds nothing wrong with it. The compiler
@@ -73,6 +81,13 @@ checked_when_read! {
         covariance: Matrix<T, 3, 3>,
     }
 
+    CameraIntrinsics {
+        width: u32,
+        height: u32,
+        focal: [T; 2],
+        centre: [T; 2],
+    }
+
     TrackedObject {
         id: TrackId,
         position: Point3<T>,
@@ -87,5 +102,123 @@ checked_when_read! {
     Path {
         poses: Vec<Transform3<T>>,
         speeds: Option<Vec<T>>,
+    }
+
+    #[serde(deny_unknown_fields)]
+    LaserScan {
+        start_angle: T,
+        angle_step: T,
+        min_range: T,
+        max_range: T,
+        #[serde(deserialize_with = "read_ranges")]
+        ranges: Vec<T>,
+        // Taken all at once, unless it says otherwise.
+        #[serde(default = "no_time")]
+        sweep: Duration,
+    }
+
+    DepthImage {
+        camera: Camera<T>,
+        #[serde(deserialize_with = "read_ranges")]
+        depths: Vec<T>,
+    }
+}
+
+#[cfg(feature = "alloc")]
+fn no_time() -> Duration {
+    Duration::ZERO
+}
+
+/// The three values of a range that are no distance, as Protocol Buffers
+/// spell them in JSON, which has no number for them. Python's `float` and
+/// JavaScript's `Number` take these spellings as well.
+#[cfg(feature = "alloc")]
+const NOTHING_HIT: &str = "Infinity";
+#[cfg(feature = "alloc")]
+const TOO_NEAR: &str = "-Infinity";
+#[cfg(feature = "alloc")]
+const LOST: &str = "NaN";
+
+/// Writes ranges. In a format that people can read, a range that is no
+/// distance is a text. `serde_json` would make all three `null`, without an
+/// error, and could not read them back.
+#[cfg(feature = "alloc")]
+pub fn write_ranges<T: Float, S: Serializer>(
+    ranges: &[T],
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    struct Range<T>(T);
+
+    impl<T: Float> Serialize for Range<T> {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            if self.0.is_finite() {
+                self.0.serialize(serializer)
+            } else if self.0 > T::zero() {
+                serializer.serialize_str(NOTHING_HIT)
+            } else if self.0 < T::zero() {
+                serializer.serialize_str(TOO_NEAR)
+            } else {
+                serializer.serialize_str(LOST)
+            }
+        }
+    }
+
+    if serializer.is_human_readable() {
+        serializer.collect_seq(ranges.iter().copied().map(Range))
+    } else {
+        ranges.serialize(serializer)
+    }
+}
+
+/// Reads what [`write_ranges`] writes, and also a format's own infinity and
+/// NaN, which TOML has.
+#[cfg(feature = "alloc")]
+fn read_ranges<'de, T: Float, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<T>, D::Error> {
+    struct Range<T>(T);
+    struct Reader<T>(PhantomData<T>);
+
+    impl<T: Float> Visitor<'_> for Reader<T> {
+        type Value = Range<T>;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(
+                f,
+                "a number, \"{NOTHING_HIT}\", \"{TOO_NEAR}\" or \"{LOST}\""
+            )
+        }
+
+        fn visit_f64<E>(self, range: f64) -> Result<Range<T>, E> {
+            Ok(Range(T::lit(range)))
+        }
+
+        fn visit_i64<E>(self, range: i64) -> Result<Range<T>, E> {
+            Ok(Range(T::lit(range as f64)))
+        }
+
+        fn visit_u64<E>(self, range: u64) -> Result<Range<T>, E> {
+            Ok(Range(T::lit(range as f64)))
+        }
+
+        fn visit_str<E: de::Error>(self, text: &str) -> Result<Range<T>, E> {
+            match text {
+                NOTHING_HIT => Ok(Range(T::INFINITY)),
+                TOO_NEAR => Ok(Range(-T::INFINITY)),
+                LOST => Ok(Range(T::lit(f64::NAN))),
+                other => Err(E::invalid_value(Unexpected::Str(other), &self)),
+            }
+        }
+    }
+
+    impl<'de, T: Float> Deserialize<'de> for Range<T> {
+        fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            deserializer.deserialize_any(Reader(PhantomData))
+        }
+    }
+
+    if deserializer.is_human_readable() {
+        let ranges = Vec::<Range<T>>::deserialize(deserializer)?;
+        Ok(ranges.into_iter().map(|Range(range)| range).collect())
+    } else {
+        Vec::deserialize(deserializer)
     }
 }

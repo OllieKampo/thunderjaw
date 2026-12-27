@@ -37,10 +37,10 @@ mod time;
 mod transform;
 
 pub use angles::{Angles, angle_between, wrap_angle};
+pub use data::{CameraIntrinsics, Detection, ImuNoise, ImuSample, PositionFix};
 #[cfg(feature = "alloc")]
-pub use data::Path;
-pub use data::{Detection, ImuNoise, ImuSample, PositionFix, TrackId, TrackedObject};
-pub use data::{Odometry, VelocityCommand};
+pub use data::{DepthImage, LaserScan, Path};
+pub use data::{Odometry, TrackId, TrackedObject, VelocityCommand};
 pub use error::{Error, Result};
 #[cfg(feature = "alloc")]
 pub use frame::FrameTree;

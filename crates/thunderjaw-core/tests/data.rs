@@ -5,6 +5,7 @@
 
 use serde::{Serialize, de::DeserializeOwned};
 use std::fmt::Debug;
+use thunderjaw_core::{CameraIntrinsics, DepthImage, Duration, LaserScan};
 use thunderjaw_core::{Detection, ImuNoise, ImuSample, PositionFix, TrackId, TrackedObject};
 use thunderjaw_core::{Float, Matrix, Odometry, Path, Rotation, Transform3, Twist3, Vector3};
 use thunderjaw_core::{Point3, VelocityCommand};
@@ -200,6 +201,125 @@ fn small_readings_are_checked_as_they_are_read() {
             found.starts_with("number 1 of `velocity` is inf,"),
             "{found}"
         );
+    }
+    check::<f32>();
+    check::<f64>();
+}
+
+/// A scan with every kind of range there is.
+fn scan<T: Float>() -> LaserScan<T> {
+    let (hole, near, lost) = (T::INFINITY, -T::INFINITY, T::lit(f64::NAN));
+    LaserScan {
+        start_angle: untidy(-1.6),
+        angle_step: untidy(0.0),
+        min_range: untidy(0.1),
+        max_range: untidy(12.0),
+        ranges: vec![untidy(1.0), hole, near, lost, untidy(0.1), untidy(12.0)],
+        sweep: Duration::from_millis(100),
+    }
+}
+
+fn camera<T: Float>() -> CameraIntrinsics<T> {
+    CameraIntrinsics {
+        width: 3,
+        height: 2,
+        focal: [untidy(50.0), untidy(40.0)],
+        centre: [untidy(1.0), untidy(0.5)],
+    }
+}
+
+fn image<T: Float>() -> DepthImage<T> {
+    DepthImage {
+        camera: camera(),
+        depths: scan().ranges,
+    }
+}
+
+#[test]
+fn ranges_come_back() {
+    fn check<T: Float>() {
+        comes_back(&scan::<T>());
+        comes_back(&camera::<T>());
+        comes_back(&image::<T>());
+    }
+    check::<f32>();
+    check::<f64>();
+    assert_casts!(scan(), LaserScan);
+    assert_casts!(camera(), CameraIntrinsics);
+    assert_casts!(image(), DepthImage);
+}
+
+#[test]
+fn a_range_that_is_no_distance_is_a_text_that_people_can_read() {
+    fn check<T: Float>() {
+        let ranges = "ranges = [1.0, \"Infinity\", \"-Infinity\", \"NaN\"]";
+        let mut stored = scan::<T>();
+        stored.min_range = T::zero();
+        stored.ranges.truncate(4);
+        stored.ranges[0] = T::one();
+        let text = comes_back(&stored);
+        assert!(text.contains(ranges), "{text}");
+        let json = serde_json::to_string(&stored).unwrap();
+        let wanted = "\"ranges\":[1.0,\"Infinity\",\"-Infinity\",\"NaN\"]";
+        assert!(json.contains(wanted), "{json}");
+        let same = |found: LaserScan<T>| assert_eq!(format!("{found:?}"), format!("{stored:?}"));
+        // TOML's own words, and a whole number, are understood as well.
+        same(read(&text.replace(ranges, "ranges = [1, inf, -inf, nan]")).unwrap());
+        same(read(&text.replace(ranges, "ranges = [1, +inf, \"-Infinity\", -nan]")).unwrap());
+        // A binary file holds the numbers themselves, each in its own size.
+        let mut empty = stored.clone();
+        empty.ranges.clear();
+        let size = |scan: &LaserScan<T>| postcard::to_allocvec(scan).unwrap().len();
+        assert_eq!(size(&stored) - size(&empty), 4 * size_of::<T>());
+
+        // What `serde_json` makes of the three by itself says nothing.
+        let bad = json.replace("\"NaN\"", "null");
+        let found = serde_json::from_str::<LaserScan<T>>(&bad).expect_err("it says nothing");
+        let wanted = "expected a number, \"Infinity\", \"-Infinity\" or \"NaN\"";
+        assert!(found.to_string().contains(wanted), "{found}");
+        let found = refused::<LaserScan<T>>(&text.replace("\"NaN\"", "\"lost\""));
+        assert!(
+            found.contains(wanted) && found.contains("\"lost\""),
+            "{found}"
+        );
+    }
+    check::<f32>();
+    check::<f64>();
+}
+
+#[test]
+fn ranges_are_checked_as_they_are_read() {
+    fn check<T: Float>() {
+        let file = |more| {
+            format!("start_angle = 0\nangle_step = 0.1\nmin_range = 0.5\nmax_range = 9\n{more}")
+        };
+        // The beams of a scan that says no more were all taken at once.
+        let found: LaserScan<T> = read(&file("ranges = [0.5, 9]")).unwrap();
+        assert_eq!(found.sweep, Duration::ZERO);
+        assert_eq!(found.ranges, [T::lit(0.5), T::lit(9.0)]);
+        let found = refused::<LaserScan<T>>(&file("ranges = [1, 0]"));
+        let wanted = "number 2 of `ranges` is 0, and must be from `min_range` to `max_range`, \
+                      or infinity, minus infinity or NaN";
+        assert_eq!(found, wanted);
+        let found = refused::<LaserScan<T>>(&file("ranges = []\nsweeps = 0.1"));
+        assert!(found.starts_with("unknown field `sweeps`"), "{found}");
+        let found = refused::<LaserScan<T>>(&file("ranges = []\nsweep = -0.1"));
+        assert!(found.starts_with("number 1 of `sweep` is -0.1,"), "{found}");
+
+        let file = |focal, depths| {
+            format!(
+                "depths = [{depths}]\n[camera]\nwidth = 2\nheight = 1\n\
+                 focal = [{focal}, 50]\ncentre = [0.5, 0]"
+            )
+        };
+        assert!(read::<DepthImage<T>>(&file("50", "1, inf")).is_ok());
+        let found = refused::<DepthImage<T>>(&file("50", "1"));
+        assert_eq!(
+            found,
+            "`depths` holds 1 and must hold 2, one for each pixel"
+        );
+        let found = refused::<DepthImage<T>>(&file("0", "1, 1"));
+        assert_eq!(found, "number 1 of `focal` is 0, and must be above zero");
     }
     check::<f32>();
     check::<f64>();

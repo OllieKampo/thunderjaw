@@ -13,6 +13,9 @@ mod stored;
 #[cfg(feature = "alloc")]
 pub use motion::Path;
 pub use motion::{Odometry, VelocityCommand};
+pub use sensing::CameraIntrinsics;
+#[cfg(feature = "alloc")]
+pub use sensing::{DepthImage, LaserScan};
 pub use sensing::{Detection, ImuNoise, ImuSample, PositionFix, TrackId, TrackedObject};
 
 use crate::Float;
