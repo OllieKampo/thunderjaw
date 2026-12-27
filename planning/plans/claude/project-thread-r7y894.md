@@ -35,7 +35,7 @@
    - `child(i)` takes its key from stream `i`, half way round the counter, where the parent's own draws never come.
    - `uniform` keeps as many top bits as the type holds. `below` follows Lemire (2019), `poisson` Knuth (1969), and `shuffle` is Fisher and Yates.
    - `gaussian` is the ziggurat of Marsaglia and Tsang (2000) with 256 layers. One word gives the layer, the sign and 53 bits of place. It is drawn in `f64` and then rounded.
-4. **The tables and the second program.** `tests/draws/make.py` finds the layers in 60 digits, writes them to `src/noise/layers.rs`, and makes the expected draws with a ChaCha8 of its own.
+4. **The tables and the second program.** `tests/draw_table/make.py` finds the layers in 60 digits, writes them to `src/noise/layers.rs`, and makes the expected draws with a ChaCha8 of its own.
 5. **The Gaussian.** `Gaussian<N, T>`: `mean`, `covariance`, `sample`, `cast`, `is_finite`. Its root is Cholesky's with the largest share first, which allows no variance in some direction. Reading a stored one checks it.
 6. **Stored bits.** Rows in `tests/same_bits.rs` for each kind of draw.
 
@@ -45,7 +45,7 @@ The core page gives each draw step by step. The README, changelog, decision and 
 
 - [x] `feat(core): add the error type`: step 1
 - [x] `feat(core): add time in whole nanoseconds`: step 2
-- [ ] `feat(core): add the seeded generator`: steps 3 and 4
+- [x] `feat(core): add the seeded generator`: steps 3 and 4
 - [ ] `feat(core): add the Gaussian`: step 5
 - [ ] `test(core): hold the draws to stored bits`: step 6
 
@@ -57,7 +57,7 @@ The core page gives each draw step by step. The README, changelog, decision and 
 
 ## Next step
 
-Steps 3 and 4: `src/noise.rs` with the generator, `tests/draws/make.py` with the layers and the expected draws.
+Step 5, `src/noise/gaussian.rs`: `Gaussian`, its root and its check on reading.
 
 ## In progress
 
@@ -71,6 +71,9 @@ Nothing.
 - 2026-12-27: speeds of one `f64` normal draw on an Intel Xeon at 2.8 GHz: Box and Muller 36.5 ns, this ziggurat 8.1 ns, `rand_distr` 6.5 ns. A child takes 56 ns. The root of a 6 by 6 covariance takes 246 ns, and of a 15 by 15 one 1.8 µs, against 3.7 µs in the trial code.
 - 2026-12-27: the root was tried on 20,000 covariances of every rank, with units a million times apart, for 3, 6 and 15 numbers in both types. None was refused, and the worst was 8 roundings for each number off. When a covariance came from a product in which most digits cancel, 0.7 to 1.4% were refused, for they were no longer covariances.
 - 2026-12-27: `below(0)`, a step of zero, a rate of 0 Hz, and a mean or a chance that is no number are mistakes in the program, so they panic and say what is valid, as dividing by zero does.
+- 2026-12-27: `happens` and `poisson` draw in `f64` for both types too. In `f32` the least number above zero is 6e-8, so a chance of 1e-9 would come true 60 times too often.
+- 2026-12-27: `poisson` takes pieces of 500 and not of 16, which an `f64` allows and which takes fewer draws.
+- 2026-12-27: the sign of a normal draw is looked up in a list of two. As an `if` it took the draw from 7 to 10.6 ns, for the processor guesses wrong half the time.
 
 ## Tried and dropped
 

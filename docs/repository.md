@@ -77,7 +77,7 @@ No algorithm crate depends on the simulator, and only the gym crate, and the sim
 
 | Crate | Thunderjaw crates it uses | External crates | `no_std` | `wasm32` |
 | --- | --- | --- | --- | --- |
-| `thunderjaw-core` | None | `nalgebra`, `rand` | Yes | Yes |
+| `thunderjaw-core` | None | `nalgebra`, `rand_chacha` | Yes | Yes |
 | `thunderjaw-filters` | `core` | `nalgebra` | Yes | Yes |
 | `thunderjaw-tracking` | `core`, `filters` | `nalgebra` | No | Yes |
 | `thunderjaw-cloud` | `core` | `nalgebra`, `aloy-geometry-core`, `aloy-structures-core` | No | Yes |

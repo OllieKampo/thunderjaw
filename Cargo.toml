@@ -26,6 +26,9 @@ authors = ["Ollie Kampo"]
 # Without the default features, "std" is off: it brings matrix kernels that
 # pick their instructions by processor. `just rules` holds both.
 nalgebra = { version = "0.35", default-features = false, features = ["libm-force"] }
+# The words that every random draw is made from. ChaCha8 is a published
+# algorithm, so another version gives the same words.
+rand_chacha = { version = "0.10", default-features = false }
 serde = { version = "1", default-features = false, features = ["derive"] }
 serde_test = "1"
 toml = "1.2"

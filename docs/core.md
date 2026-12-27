@@ -209,11 +209,34 @@ Simulation time is a signed 64-bit count of nanoseconds, which covers about 292 
 
 Every random draw in Thunderjaw comes from a generator the caller hands in, so a seed fixes the whole run.
 
-- **How it works.** `Rng` wraps one named generator algorithm from the `rand` family. A scalar Gaussian is drawn directly. A multivariate Gaussian is drawn as the mean plus the Cholesky factor of the covariance times a vector of unit normals.
+- **How it works.** `Rng` wraps one named generator, ChaCha8 from the `rand_chacha` crate, and no type of that crate shows. A scalar Gaussian is drawn directly. A multivariate Gaussian is drawn as the mean plus the Cholesky factor of the covariance times a vector of unit normals.
 - **Streams.** A child generator is derived from a parent seed and an index, so each sensor and each training environment owns a stream that does not depend on the order in which the others are stepped.
 - **Decided (19 December 2026).** The generator is ChaCha8, fixed by name and never taken from `rand`'s default, because `rand` does not promise that its default generator stays the same between versions. ChaCha8's output is defined by a published algorithm, so a seed means the same run on every version and platform.
-- **Limits.** The same seed gives the same result on the same build, and on every platform as the next section says. How Thunderjaw's own draws are made from ChaCha8 is a proposal, settled in 0.1.0 before the generator is built.
-- **Follows.** Box and Muller (1958) or the ziggurat method of Marsaglia and Tsang (2000) for the normal draw, whichever the chosen `rand` distribution uses.
+- **Decided (27 December 2026).** The draws are made from ChaCha8 by Thunderjaw's own code, as below, and not by `rand` and `rand_distr`, whose values may change in a minor release. The normal draw is a ziggurat, which was four times as fast in a trial as the method of Box and Muller. It hardly depends on the maths library, for 98.5% of its draws use none of its functions.
+- **Limits.** The same seed gives the same result on the same build, and on every platform as the next section says. After 0.1.0 a change to a draw changes what every seed means, so it needs a decision and a line in the changelog.
+
+How each draw is made. A test holds them to a second program, in Python, written from this section alone.
+
+| Draw | How |
+| --- | --- |
+| Words | ChaCha with 8 rounds, a 64-bit block counter from 0 and a 64-bit stream number. A draw takes 64-bit words in order, each from 8 bytes, the lowest first |
+| `new(seed)` | The key is the seed as 8 bytes, the lowest first, and then 24 zeros. The stream is 0 |
+| `child(index)` | The key is the first 32 bytes of block 2^63 of the stream `index`, under the parent's key. The stream is 0 |
+| `uniform` | The top 53 bits of a word, divided by 2^53. For `f32` the top 24, divided by 2^24 |
+| `below(limit)` | The top 64 bits of the word times `limit`. If the low 64 bits are less than 2^64 modulo `limit`, a new word is taken |
+| `happens(chance)` | A 53-bit `uniform` is less than the chance, in both types |
+| `poisson(mean)` | The mean is cut into pieces of 500 and a last one of what is left. For each, 53-bit `uniform`s are multiplied until the product is at most exp(-piece), and all but the last are counted |
+| `shuffle` | From the last item down to the second, each is swapped with the one at `below(its place + 1)`, where places count from 0 |
+| `gaussian` | mean + deviation × a unit normal, which is drawn in `f64` and rounded to the type |
+
+A unit normal comes from a ziggurat: 256 layers of equal area under exp(-x²/2), with layer 0 at the bottom, which holds the tail. `edge[i]` is how far layer `i` reaches: `edge[1]` is 3.654152885361009, up to `edge[256]`, which is 0. Layer 0 is flat up to `edge[1]`, and `edge[0]` is the area of a layer divided by the height at `edge[1]`.
+
+1. Take a word. Bits 0 to 7 are the layer, and bit 8 is 1 for a negative number. Bits 11 to 63, divided by 2^53 and times `edge[layer]`, are x.
+2. If x is less than `edge[layer + 1]`, it is the draw.
+3. Otherwise, in layer 0, the draw is in the tail. Take a = -ln(1 - `uniform`) / `edge[1]` and then b = -ln(1 - `uniform`), again until 2b > a². The draw is `edge[1]` + a.
+4. Otherwise, in another layer, take h + (H - h) × `uniform`, where h and H are the heights at `edge[layer]` and `edge[layer + 1]`. If that is less than exp(-x²/2), x is the draw. If not, start again.
+
+- **Follows.** Marsaglia and Tsang, "The Ziggurat Method for Generating Random Variables" (2000), sections 3 and 3.1, with the tail of Marsaglia (1964). Lemire, "Fast Random Integer Generation in an Interval" (2019), Algorithm 5. Knuth, *The Art of Computer Programming*, volume 2, sections 3.4.1 (Poisson) and 3.4.2 (Algorithm P, the shuffle).
 
 ## The same result on every platform
 
