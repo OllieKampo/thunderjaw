@@ -6,6 +6,7 @@
 use serde::{Serialize, de::DeserializeOwned};
 use std::fmt::Debug;
 use thunderjaw_core::{CameraIntrinsics, DepthImage, Duration, LaserScan};
+use thunderjaw_core::{CellState, Shape, Solid};
 use thunderjaw_core::{Detection, ImuNoise, ImuSample, PositionFix, TrackId, TrackedObject};
 use thunderjaw_core::{Float, Matrix, Odometry, Path, Rotation, Transform3, Twist3, Vector3};
 use thunderjaw_core::{JointCommand, JointState, Point3, PointCloud, VelocityCommand};
@@ -483,6 +484,86 @@ fn motion_is_checked_as_it_is_read() {
         let found = refused::<Odometry<T>>(&bad);
         assert!(
             found.contains("which -1 at row 1, column 1 breaks"),
+            "{found}"
+        );
+    }
+    check::<f32>();
+    check::<f64>();
+}
+
+/// A solid of each shape, turned and not at the origin.
+fn solids<T: Float>() -> [Solid<T>; 4] {
+    let (radius, height) = (untidy(0.2), untidy(1.5));
+    let size = Vector3::new(untidy(4.0), untidy(0.1), untidy(1.0));
+    let shapes = [
+        Shape::Box { size },
+        Shape::Sphere { radius },
+        Shape::Cylinder { radius, height },
+        Shape::Capsule { radius, height },
+    ];
+    shapes.map(|shape| Solid { shape, at: pose() })
+}
+
+#[test]
+fn solids_come_back() {
+    fn check<T: Float>() {
+        let names = ["box", "sphere", "cylinder", "capsule"];
+        for (solid, name) in solids::<T>().iter().zip(names) {
+            let text = comes_back(solid);
+            assert!(text.starts_with(&format!("[shape.{name}]\n")), "{text}");
+        }
+    }
+    check::<f32>();
+    check::<f64>();
+    for mut solid in solids() {
+        assert_casts!(solid.shape, Shape);
+        solid.at.rotation = Rotation::identity();
+        assert_casts!(solid, Solid);
+    }
+
+    let states = [CellState::Free, CellState::Occupied, CellState::Unknown];
+    let text = serde_json::to_string(&states).unwrap();
+    assert_eq!(text, r#"["free","occupied","unknown"]"#);
+    assert_eq!(
+        serde_json::from_str::<[CellState; 3]>(&text).unwrap(),
+        states
+    );
+}
+
+#[test]
+fn solids_are_checked_as_they_are_read() {
+    fn check<T: Float>() {
+        let at = "at = { rotation = [0, 0, 0, 1], translation = [2, 1.5, 0.5] }";
+        let wall = format!("shape = {{ box = {{ size = [4, 0.5, 1] }} }}\n{at}");
+        let [zero, one, two] = [0.0, 1.0, 2.0].map(T::lit);
+        let size = [T::lit(4.0), T::lit(0.5), one];
+        let wanted = Solid::block(size, two, T::lit(1.5), zero);
+        assert_eq!(read(&wall), Ok(wanted));
+        for (shape, wanted) in [
+            (
+                "box = { size = [4, 0, 1] }",
+                "number 2 of `size` is 0, and must be above zero",
+            ),
+            ("sphere = { radius = nan }", "number 1 of `radius` is NaN,"),
+            (
+                "capsule = { radius = 1, height = 1.5 }",
+                "number 1 of `height` is 1.5, and must be twice the radius or more",
+            ),
+            (
+                "sphere = { radius = 1, height = 1 }",
+                "unexpected keys in table: height",
+            ),
+            ("cone = { radius = 1 }", "unknown variant `cone`"),
+        ] {
+            let found = refused::<Solid<T>>(&format!("shape = {{ {shape} }}\n{at}"));
+            assert!(found.starts_with(wanted), "{found}");
+        }
+        let found = refused::<Solid<T>>(&format!("{wall}\ncolour = 3"));
+        assert!(found.starts_with("unknown field `colour`"), "{found}");
+        let json = r#"{"sphere": {"radius": 1, "height": 1}}"#;
+        let found = serde_json::from_str::<Shape<T>>(json).expect_err("a ball has no height");
+        assert!(
+            found.to_string().starts_with("unknown field `height`"),
             "{found}"
         );
     }

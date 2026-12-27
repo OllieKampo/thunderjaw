@@ -4,7 +4,7 @@
 //! Each function runs over a thousand numbers. The bits of its results are
 //! folded into one number, which is compared with the one stored here.
 
-use thunderjaw_core::{CameraIntrinsics, Detection, Point3};
+use thunderjaw_core::{CameraIntrinsics, Detection, Occupancy, Point3, Shape, Solid};
 use thunderjaw_core::{Float, Gaussian, Matrix, Rng, Rotation, Vector, Vector3, wrap_angle};
 use thunderjaw_core::{FrameId, FrameTree, Transform2, Transform3, Twist2, Twist3};
 
@@ -58,6 +58,8 @@ const STORED: &[(&str, u64, u64)] = &[
     ("frame to frame", 0x066c30942cca1b99, 0x2175454692b70470),
     ("detection to parent", 0x9fb8733e493703d7, 0x47528bd7683f2855),
     ("pixel ray", 0x60f833fc66a90202, 0xbe5b8dffe537f15a),
+    ("first hit", 0x89ab125cbf34b9cc, 0x856425de6f74cf3c),
+    ("extent", 0x8816d259fd4dd705, 0xc17da9b52a37c178),
     ("draw uniform", 0x2ee5819252247510, 0x7f15dad356b2a4a8),
     ("draw below", 0x431bf5244c97b216, 0x431bf5244c97b216),
     ("draw happens", 0x4c08bacac13f6927, 0x4c08bacac13f6927),
@@ -245,7 +247,55 @@ fn steps<T: Float>() -> Vec<(&'static str, u64)> {
             let at = l(100.0) * x;
             camera.ray(at, at * share).as_slice().to_vec()
         }),
+        row("first hit", &|x| {
+            let (from, to) = (Point3::new(x, x, l(0.2)), Point3::new(l(9.0), share, x));
+            // How wide a robot fits past the ball decides one bit for each.
+            let fits = |radius| T::lit(f64::from(u8::from(Ball.is_sweep_free(&from, &to, radius))));
+            let hit = Ball.first_hit(&from, &to).unwrap_or(from);
+            let numbers = hit.iter().copied();
+            numbers.chain([fits(l(0.1)), fits(l(0.5))]).collect()
+        }),
+        row("extent", &|x| {
+            let (radius, height) = (l(0.3), l(1.7));
+            let size = Vector3::new(l(0.4), l(1.1), l(2.3));
+            let shapes = [
+                Shape::Box { size },
+                Shape::Cylinder { radius, height },
+                Shape::Capsule { radius, height },
+            ];
+            let along = Vector3::new(share, x, l(0.9)).normalize();
+            let reach = |shape| {
+                Solid {
+                    shape,
+                    at: space(x),
+                }
+                .extent(&along)
+            };
+            shapes.map(reach).to_vec()
+        }),
     ]
+}
+
+/// A ball of radius 1 at 4 m along x, and nothing else.
+struct Ball;
+
+impl<T: Float> Occupancy<3, T> for Ball {
+    fn is_free(&self, point: &Point3<T>) -> bool {
+        self.is_segment_free(point, point)
+    }
+    fn is_segment_free(&self, from: &Point3<T>, to: &Point3<T>) -> bool {
+        let (way, off) = (
+            to - from,
+            Point3::new(T::lit(4.0), T::zero(), T::zero()) - from,
+        );
+        let share = off.dot(&way) / way.norm_squared().larger(T::default_epsilon());
+        let nearest = way * share.larger(T::zero()).smaller(T::one()) - off;
+        nearest.norm() > T::one()
+    }
+    fn clearance(&self, point: &Point3<T>) -> Option<T> {
+        let off = point - Point3::new(T::lit(4.0), T::zero(), T::zero());
+        Some((off.norm() - T::one()).larger(T::zero()))
+    }
 }
 
 /// Each kind of random draw, from a child of one seed.
