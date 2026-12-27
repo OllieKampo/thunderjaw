@@ -38,7 +38,7 @@ thunderjaw/
 ├── scenarios/              scenario files for the app, tests and benchmarks
 ├── reference/              MuJoCo comparison scripts, in Python on the official mujoco package (decided 22 December 2026), and recorded trajectories
 ├── sketches/               the frozen trial code behind the API sketches: a Cargo workspace of its own, outside the checks
-├── docs/                   the design, one page for each crate, with the views of the app and the API sketches
+├── docs/                   the design, one page for each crate, with the views of the app, the API sketches and the logo
 ├── planning/               milestones, roadmaps, branch plans and decisions (decided 24 December 2026)
 └── changelogs/             one file for each release
 ```
