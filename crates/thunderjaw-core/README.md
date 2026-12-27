@@ -4,9 +4,9 @@ The shared types every [Thunderjaw](../../README.md) crate builds on.
 Types only, no algorithms.
 
 > **Status: being built.** It has its number type, its names for
-> vectors and matrices, its angle helpers and its transforms. Time,
-> noise, frames and the shared data types follow before release 0.1.0,
-> the first to publish the crate.
+> vectors and matrices, its angle helpers, its transforms, its clock and
+> its seeded noise. Frames and the shared data types follow before
+> release 0.1.0, the first to publish the crate.
 
 ```rust
 use std::f64::consts::FRAC_PI_2;

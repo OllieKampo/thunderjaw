@@ -197,20 +197,60 @@ A transform can carry the two frames it joins, and every measurement carries its
 
 ## Time (`Time`, `Duration`)
 
-Simulation time is a signed 64-bit count of nanoseconds, which covers about 292 years.
+Simulation time is a signed 64-bit count of nanoseconds, which covers about 292 years either way.
 
-- **Why integers.** A fixed step added a million times lands on exactly the same instant on every machine, which floating-point seconds do not guarantee. Sensor rates divide the clock without drift.
+- **Why integers.** A fixed step added a million times lands on exactly the same instant on every machine, which floating-point seconds do not guarantee. Sensor rates divide the clock without drift, once each is rounded to a whole nanosecond.
+- **At the end of the range** a sum stays where it is. It neither wraps round nor stops the program.
+- **Seconds** are for equations, text files and Python. The nearest `f64` gives the nanosecond back for any time under 97 days, and the end of the range comes back as the end. A binary file holds the nanoseconds.
+- **What is refused.** Seconds that are not finite or out of range: `try_from_secs` and a stored time give an error, and `from_secs`, for a length written in a program, panics.
 - **Limits.** No crate reads the wall clock. Real-time pacing belongs to the app.
 
 ## Seeded noise (`Rng`, `Gaussian`)
 
 Every random draw in Thunderjaw comes from a generator the caller hands in, so a seed fixes the whole run.
 
-- **How it works.** `Rng` wraps one named generator algorithm from the `rand` family. A scalar Gaussian is drawn directly. A multivariate Gaussian is drawn as the mean plus the Cholesky factor of the covariance times a vector of unit normals.
+- **How it works.** `Rng` wraps one named generator, ChaCha8 from the `rand_chacha` crate, and no type of that crate shows. A scalar Gaussian is drawn directly. A `Gaussian` over several numbers is drawn as the mean plus a root of the covariance, by Cholesky's method, times a vector of unit normals.
 - **Streams.** A child generator is derived from a parent seed and an index, so each sensor and each training environment owns a stream that does not depend on the order in which the others are stepped.
 - **Decided (19 December 2026).** The generator is ChaCha8, fixed by name and never taken from `rand`'s default, because `rand` does not promise that its default generator stays the same between versions. ChaCha8's output is defined by a published algorithm, so a seed means the same run on every version and platform.
-- **Limits.** The same seed gives the same result on the same build, and on every platform as the next section says. How Thunderjaw's own draws are made from ChaCha8 is a proposal, settled in 0.1.0 before the generator is built.
-- **Follows.** Box and Muller (1958) or the ziggurat method of Marsaglia and Tsang (2000) for the normal draw, whichever the chosen `rand` distribution uses.
+- **Decided (27 December 2026).** The draws are made from ChaCha8 by Thunderjaw's own code, as below, and not by `rand` and `rand_distr`, whose values may change in a minor release. The normal draw is a ziggurat, which was four times as fast in a trial as the method of Box and Muller. It hardly depends on the maths library, for 98.5% of its draws use none of its functions.
+- **What is a covariance.** It is symmetric and gives no direction a negative variance, to within the rounding of an `f32` beside its largest variance, in both types. So a belief keeps being one when it changes its type, or goes to another frame and back. In `f32` that holds for frames some tens of metres away. From about 100 metres on, turning the heading's variance into one of place and back costs more digits than that, so such a belief belongs in `f64`. A direction may have no variance, such as sideways for wheels that cannot slide. Anything else, and any number that is not finite, is refused with the place that shows it, by `sample` and when a `Gaussian` is read from a file.
+- **Limits.** The same seed gives the same result on the same build, and on every platform as the next section says. After 0.1.0 a change to a draw changes what every seed means, so it needs a decision and a line in the changelog.
+
+How each draw is made. A test holds them to a second program, in Python, written from this section alone.
+
+| Draw | How |
+| --- | --- |
+| Words | ChaCha with 8 rounds, a 64-bit block counter from 0 and a 64-bit stream number. A draw takes 64-bit words in order, each from 8 bytes, the lowest first |
+| `new(seed)` | The key is the seed as 8 bytes, the lowest first, and then 24 zeros. The stream is 0 |
+| `child(index)` | The key is the first 32 bytes of block 2^63 of the stream `index`, under the parent's key. The stream is 0 |
+| `uniform` | The top 53 bits of a word, divided by 2^53. For `f32` the top 24, divided by 2^24 |
+| `below(limit)` | The top 64 bits of the word times `limit`. If the low 64 bits are less than 2^64 modulo `limit`, a new word is taken |
+| `happens(chance)` | A 53-bit `uniform` is less than the chance, in both types |
+| `poisson(mean)` | The mean is cut into pieces of 500 and a last one of what is left. For each, 53-bit `uniform`s are multiplied until the product is at most exp(-piece), and all but the last are counted |
+| `shuffle` | From the last item down to the second, each is swapped with the one at `below(its place + 1)`, where places count from 0 |
+| `gaussian` | mean + deviation × a unit normal, which is drawn in `f64` and rounded to the type |
+| `Gaussian::sample` | mean + root × a list of N unit normals, drawn in order. The root is below |
+
+A unit normal comes from a ziggurat: 256 layers of equal area under exp(-x²/2), with layer 0 at the bottom, which holds the tail. `edge[i]` is how far layer `i` reaches: `edge[1]` is 3.654152885361009, up to `edge[256]`, which is 0. Layer 0 is flat up to `edge[1]`, and `edge[0]` is the area of a layer divided by the height at `edge[1]`.
+
+1. Take a word. Bits 0 to 7 are the layer, and bit 8 is 1 for a negative number. Bits 11 to 63, divided by 2^53 and times `edge[layer]`, are x.
+2. If x is less than `edge[layer + 1]`, it is the draw.
+3. Otherwise, in layer 0, the draw is in the tail. Take a = -ln(1 - `uniform`) / `edge[1]` and then b = -ln(1 - `uniform`), again until 2b > a². The draw is `edge[1]` + a.
+4. Otherwise, in another layer, take h + (H - h) × `uniform`, where h and H are the heights at `edge[layer]` and `edge[layer + 1]`. If that is less than exp(-x²/2), x is the draw. If not, start again.
+
+The root of a covariance C of N numbers comes from Cholesky's method. Each column belongs to a number, and is zero until a step takes that number. What is left of C starts as C. ε is 2^-52 for `f64` and 2^-23 for `f32`, V is the largest variance in C, and L is 32 N ε V.
+
+1. If C and its transpose differ by more than L anywhere, C is no covariance.
+2. The share of a number is the variance it has left, divided by its variance in C. Shares of at most 8 N ε count as rounding. A number whose variance in C is not above 0 is never taken.
+3. A step takes the first number not yet taken whose share is more than rounding and at least 1/π of the largest. The small numbers, with a variance of at most 8 N 2^-23 V in both types, come last: they are taken, and counted for the largest share, only when no other number is left to take.
+4. The column is that number's column of what is left, divided by the square root of the variance it has left, with 0 for the numbers taken before. The column times its transpose is then taken from what is left. If the number is a small one, and the square of its column is anywhere more than L above the variance left there, its column stays zero and nothing is taken.
+5. If more than L is left anywhere at the end, C is no covariance. If it is none in `f64`, all is done again with the ε of `f32`. If it is none then either, it is refused.
+
+The step does not take the largest share, because two that are equal except for rounding would change places between `f32` and `f64`, and all the noise with them. Any such rule has a share where it changes its mind. It is 1/π of the largest because halves and thirds are common in real covariances. A step that does fall there may take one number in `f32` and another in `f64`. Otherwise the two samples differ by what an `f32` cannot hold of the covariance, which is most where the covariance has next to no variance in some direction.
+
+The small numbers come last because of what rounding leaves where a number had no variance. A belief without sideways variance has a little there once it was turned into another frame and back, and little may also mean below zero. Taken early, it would seem to explain a part of the others. L is measured against the largest variance for the same reason. The price is that an error in a small variance goes unnoticed if it is below L, which for three numbers in `f32` is a hundred-thousandth of the largest.
+
+- **Follows.** Marsaglia and Tsang, "The Ziggurat Method for Generating Random Variables" (2000), sections 3 and 3.1, with the tail of Marsaglia (1964). Lemire, "Fast Random Integer Generation in an Interval" (2019), Algorithm 5. Knuth, *The Art of Computer Programming*, volume 2, sections 3.4.1 (Poisson) and 3.4.2 (Algorithm P, the shuffle).
 
 ## The same result on every platform
 
@@ -220,7 +260,7 @@ The same source and the pinned toolchain give the same result on x86-64, aarch64
 - **No platform maths.** `x.sin()` on a plain `f64` goes to the platform's library. Clippy refuses it and its kind (`clippy.toml` lists them). Square roots and rounding are exact everywhere and stay allowed.
 - **No `max` or `min` of floats (decided 26 December 2026).** Of zero and minus zero, Rust lets them return either: `max(0.0, -0.0)` gave -0 on x86-64 and 0 on aarch64, and an `atan2` after it turned that into a whole turn. `larger` and `smaller` on `Float` put minus zero first. Clippy refuses the others, those of nalgebra's `RealField` and `Matrix` included.
 - **No fast matrix kernels.** nalgebra's `std` feature brings matrix products that choose their instructions by processor. No build of ours turns it on, and `just rules` checks that none does.
-- **Stored results.** A test in `core` holds each maths function and the transforms to the bits they gave when they were stored, in both types. CI runs it on Linux, macOS and Windows, so on Intel and on ARM.
+- **Stored results.** A test in `core` holds each maths function, the transforms and the random draws to the bits they gave when they were stored, in both types. CI runs it on Linux, macOS and Windows, so on Intel and on ARM.
 - **A run to compare.** Each covered crate has a run whose result CI compares across the platforms, from 0.2.0. A NaN is compared as a NaN and not by its bits, which Rust leaves open.
 
 What it costs, measured with the trial code on 26 December 2026. One run of each on an Intel Xeon at 2.1 GHz with Rust 1.101.0 and nalgebra 0.35.0, compared with each platform's own maths and the kernels on:

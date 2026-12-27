@@ -2,8 +2,10 @@
 //! is the format of the scenario files, and it can hold NaN and infinity.
 #![cfg(feature = "serde")]
 
-use serde::{Serialize, de::DeserializeOwned};
-use thunderjaw_core::{Float, Rotation, Transform2, Transform3, Twist2, Twist3, Vector3};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_test::{Configure, Token, assert_tokens};
+use thunderjaw_core::{Duration, Float, Rotation, Time, Transform2, Transform3, Twist2, Twist3};
+use thunderjaw_core::{Gaussian, Matrix, Vector, Vector2, Vector3};
 
 fn read<V: DeserializeOwned>(text: &str) -> Result<V, String> {
     toml::from_str(text).map_err(|error| error.message().to_owned())
@@ -103,10 +105,10 @@ fn numbers_written_by_hand_are_brought_into_form() {
 fn a_rotation_that_is_none_is_refused() {
     fn check<T: Float>() {
         for (numbers, length) in [
-            ("0.0, 0.0, 0.0, 0.0", "length 0,"),
-            ("0.0, 0.0, 0.0, 2.0", "length 2,"),
-            ("0.0, 0.0, 0.0, 0.97", "length 0.97"),
-            ("0.0, 0.0, 0.0, 1.03", "length 1.0"),
+            ("0.0, 0.0, 0.0, 0.0", "is 0"),
+            ("0.0, 0.0, 0.0, 2.0", "is 2"),
+            ("0.0, 0.0, 0.0, 0.97", "is 0.97"),
+            ("0.0, 0.0, 0.0, 1.03", "is 1.0"),
         ] {
             let text = format!("rotation = [{numbers}]\ntranslation = [1.0, 2.0, 3.0]");
             let refused = read::<Transform3<T>>(&text).expect_err("it is no rotation");
@@ -164,4 +166,107 @@ fn a_number_that_is_not_finite_is_refused_wherever_it_is() {
     assert!(read::<Twist2<f64>>(text).is_ok());
     let refused = read::<Twist2<f32>>(text).expect_err("f32 cannot hold it");
     assert!(refused.contains("is inf"), "{refused}");
+}
+
+/// Times as a scenario file has them. TOML has no number on its own.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+struct Times {
+    at: Time,
+    every: Duration,
+}
+
+#[test]
+fn times_are_seconds_in_text_and_nanoseconds_in_a_binary_file() {
+    let (at, every) = (Time::from_nanos(1_250_000_001), Duration::from_millis(-2));
+    let text = comes_back(Times { at, every });
+    assert_eq!(text, "at = 1.250000001\nevery = -0.002\n");
+    assert_tokens(&at.readable(), &[Token::F64(1.250_000_001)]);
+    assert_tokens(&every.readable(), &[Token::F64(-0.002)]);
+    // Past 97 days only the binary form still holds every nanosecond.
+    for nanos in [1_250_000_001, i64::MIN, i64::MAX] {
+        assert_tokens(&Time::from_nanos(nanos).compact(), &[Token::I64(nanos)]);
+        let length = Duration::from_nanos(nanos);
+        assert_tokens(&length.compact(), &[Token::I64(nanos)]);
+    }
+    // Even the last instant there is, which is how to say never.
+    for nanos in [i64::MIN, i64::MIN + 1, i64::MAX - 1, i64::MAX] {
+        let (at, every) = (Time::from_nanos(nanos), Duration::from_nanos(nanos));
+        let text = toml::to_string(&Times { at, every }).expect("it can be written");
+        // So far out, a number of seconds is a microsecond from the next.
+        let end = if nanos > 0 { i64::MAX } else { i64::MIN };
+        let (at, every) = (Time::from_nanos(end), Duration::from_nanos(end));
+        assert_eq!(read(&text), Ok(Times { at, every }));
+    }
+    // Whole seconds need no point when they are written by hand.
+    let hand: Times = read("at = 3\nevery = 0.1").expect("both are times");
+    assert_eq!(hand.at - Time::ZERO, Duration::from_millis(3000));
+    assert_eq!(hand.every, Duration::from_hz(10));
+}
+
+#[test]
+fn a_number_of_seconds_that_is_no_time_is_refused() {
+    for bad in ["nan", "inf", "-inf", "1e10", "-1e10"] {
+        for text in [
+            format!("at = {bad}\nevery = 0.1"),
+            format!("at = 0.0\nevery = {bad}"),
+        ] {
+            let refused = read::<Times>(&text).expect_err("it is no time");
+            assert!(
+                refused.starts_with("a time is a finite number"),
+                "{refused}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_gaussian_is_two_lists_and_is_checked() {
+    fn check<T: Float>() {
+        let l = T::lit;
+        let belief = Gaussian {
+            mean: Vector2::new(l(1.0), l(-2.0)),
+            covariance: Matrix::<T, 2, 2>::new(l(0.25), l(0.125), l(0.125), l(1.0)),
+        };
+        let text = comes_back(belief);
+        assert_eq!(
+            text,
+            "mean = [1.0, -2.0]\ncovariance = [0.25, 0.125, 0.125, 1.0]\n"
+        );
+        // In a direction without variance too, and where a number is none.
+        let part = Vector::<T, 3>::new(l(0.1), l(-0.3), l(0.0));
+        let covariance = part * part.transpose();
+        let belief = Gaussian {
+            mean: part,
+            covariance,
+        };
+        let text = comes_back(belief);
+        // What was written in one type can be read in the other.
+        assert!(read::<Gaussian<3, f32>>(&text).is_ok());
+        assert!(read::<Gaussian<3, f64>>(&text).is_ok());
+
+        let refused = |mean, covariance| {
+            let text = format!("mean = [{mean}]\ncovariance = [{covariance}]");
+            read::<Gaussian<2, T>>(&text).expect_err("it is no belief")
+        };
+        let found = refused("0.0, nan", "1.0, 0.0, 0.0, 1.0");
+        assert!(found.starts_with("number 2 of `mean` is NaN,"), "{found}");
+        let found = refused("0.0, 0.0", "1.0, 0.0, 0.0, inf");
+        assert!(
+            found.starts_with("number 4 of `covariance` is inf,"),
+            "{found}"
+        );
+        let found = refused("0.0, 0.0", "1.0, 0.0, 0.0, -2.0");
+        assert!(
+            found.contains("which -2 at row 2, column 2 breaks"),
+            "{found}"
+        );
+        // The list is column after column.
+        let found = refused("0.0, 0.0", "1.0, 0.5, 0.25, 1.0");
+        assert!(
+            found.contains("which 0.25 at row 1, column 2 breaks"),
+            "{found}"
+        );
+    }
+    check::<f32>();
+    check::<f64>();
 }

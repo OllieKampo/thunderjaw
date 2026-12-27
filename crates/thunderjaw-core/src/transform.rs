@@ -21,6 +21,10 @@ pub use planar::Transform2;
 pub use spatial::Transform3;
 pub use twist::{Twist2, Twist3};
 
+/// How far from 1 the length of a stored rotation may be. Numbers written by
+/// hand to two digits are within it, and those of another thing are not.
+pub(crate) const OFF_LENGTH: f64 = 0.02;
+
 #[cfg(test)]
 mod tests {
     use super::*;
