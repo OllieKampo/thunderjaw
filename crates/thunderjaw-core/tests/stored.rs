@@ -103,10 +103,10 @@ fn numbers_written_by_hand_are_brought_into_form() {
 fn a_rotation_that_is_none_is_refused() {
     fn check<T: Float>() {
         for (numbers, length) in [
-            ("0.0, 0.0, 0.0, 0.0", "length 0,"),
-            ("0.0, 0.0, 0.0, 2.0", "length 2,"),
-            ("0.0, 0.0, 0.0, 0.97", "length 0.97"),
-            ("0.0, 0.0, 0.0, 1.03", "length 1.0"),
+            ("0.0, 0.0, 0.0, 0.0", "is 0"),
+            ("0.0, 0.0, 0.0, 2.0", "is 2"),
+            ("0.0, 0.0, 0.0, 0.97", "is 0.97"),
+            ("0.0, 0.0, 0.0, 1.03", "is 1.0"),
         ] {
             let text = format!("rotation = [{numbers}]\ntranslation = [1.0, 2.0, 3.0]");
             let refused = read::<Transform3<T>>(&text).expect_err("it is no rotation");

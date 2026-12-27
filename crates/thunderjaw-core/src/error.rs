@@ -1,0 +1,59 @@
+//! What can go wrong in this crate, in one type.
+
+use crate::transform::OFF_LENGTH;
+use core::fmt;
+
+/// What a function of this crate gives when it can fail.
+pub type Result<T, E = Error> = core::result::Result<T, E>;
+
+/// Why something was refused. As text, each says what was received and what
+/// is valid.
+///
+/// ```
+/// use thunderjaw_core::Error;
+///
+/// let error = Error::NotARotation { length: 1.5 };
+/// assert_eq!(
+///     error.to_string(),
+///     "a rotation is a quaternion (x, y, z, w) whose length is within 0.02 of 1, \
+///      and this one's is 1.5"
+/// );
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum Error {
+    /// A number is NaN or infinite where only a finite one makes sense.
+    NotFinite {
+        /// What it is part of, such as `translation`.
+        part: &'static str,
+        /// Which number of that part it is, from 1 on.
+        place: usize,
+        /// What it is.
+        value: f64,
+    },
+    /// Four numbers are too far from a length of 1 to be a rotation.
+    NotARotation {
+        /// How long they are.
+        length: f64,
+    },
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotFinite { part, place, value } => {
+                write!(
+                    f,
+                    "number {place} of `{part}` is {value}, and must be finite"
+                )
+            }
+            Self::NotARotation { length } => write!(
+                f,
+                "a rotation is a quaternion (x, y, z, w) whose length is within {OFF_LENGTH} \
+                 of 1, and this one's is {length}"
+            ),
+        }
+    }
+}
+
+impl core::error::Error for Error {}

@@ -43,7 +43,7 @@ The core page says how each draw is made, step by step. The README, the changelo
 
 ## Commit points
 
-- [ ] `feat(core): add the error type`: step 1
+- [x] `feat(core): add the error type`: step 1
 - [ ] `feat(core): add time in whole nanoseconds`: step 2
 - [ ] `feat(core): add the seeded generator`: steps 3 and 4
 - [ ] `feat(core): add the Gaussian`: step 5
@@ -57,7 +57,7 @@ The core page says how each draw is made, step by step. The README, the changelo
 
 ## Next step
 
-Step 1, the error type.
+Step 2, `src/time.rs`: `Time` and `Duration`.
 
 ## In progress
 
