@@ -348,6 +348,14 @@ mod tests {
             assert_eq!(tree.between(WORLD, rover), Ok(at));
             assert_eq!(tree.between(rover, camera), on);
             assert_eq!(tree.between(WORLD, camera), Ok(at * on.unwrap()));
+
+            // Not even its last bit changes, as it would in one of a few
+            // poses if the step began with a frame that is not turned.
+            for _ in 0..200 {
+                let at = somewhere(&mut rng, 10.0);
+                tree.set(rover, at).unwrap();
+                assert_eq!(tree.between(WORLD, rover), Ok(at));
+            }
         }
         check::<f32>();
         check::<f64>();
