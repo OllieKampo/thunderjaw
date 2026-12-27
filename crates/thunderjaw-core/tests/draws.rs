@@ -249,8 +249,13 @@ fn chances_are_kept() {
             let p = chance.to_f64();
             assert_average("chance", count as f64 / 1e5, p, p * (1.0 - p), 100_000);
         }
-        // 1e-9 is far below the least step of an `f32` draw, 6e-8.
-        assert!((0..1_000_000).all(|_| !rng.happens(T::lit(1e-9))));
+        // An `f32` holds chances that lie between two of its own draws, so
+        // the draw has to be finer than the type.
+        for _ in 0..1000 {
+            let draw = rng.clone().uniform::<f64>();
+            let chance = T::lit(draw);
+            assert_eq!(rng.happens(chance), draw < chance.to_f64());
+        }
         assert!((0..100_000).all(|_| !rng.happens(T::zero()) && rng.happens(T::one())));
         assert!(!rng.happens(T::lit(-0.1)) && rng.happens(T::lit(1.1)));
     }

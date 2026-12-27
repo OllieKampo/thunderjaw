@@ -195,7 +195,9 @@ class Generator:
 
 
 CASES = [(0, []), (1, []), (2**64 - 1, []), (1, [0]), (1, [2**64 - 1]), (1, [3, 5])]
-LIMITS = [1, 2, 10, 1000, 2**63 + 1, 2**63 + 1, 2**63 + 1, 2**64 - 1]
+# Of the words for the last but one limit nearly half are not taken, and the
+# low half of a product with the one before is often exactly zero.
+LIMITS = [1, 2, 10, 1000, *[2**62] * 6, *[2**63 + 1] * 6, 2**64 - 1]
 MEANS = [0.0, 0.5, 3.0, 20.0, 1234.5]
 NORMALS = 20_000
 

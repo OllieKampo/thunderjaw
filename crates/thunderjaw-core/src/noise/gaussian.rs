@@ -154,7 +154,7 @@ mod stored {
 mod tests {
     use super::*;
     use crate::{Rotation, Vector2, Vector3};
-    use nalgebra::{Matrix2, Matrix3};
+    use nalgebra::{Matrix2, Matrix3, Unit};
 
     /// The most that a root's square is off the covariance, in roundings of
     /// the type, each number beside the two deviations it belongs to.
@@ -282,13 +282,14 @@ mod tests {
 
     #[test]
     fn a_run_in_f32_draws_the_same_noise() {
-        let mut turns = Rng::new(2);
-        for seed in 0..2000 {
-            // Flat round discs that face anywhere. Two directions are equal
-            // but for rounding, which differs between the types.
-            let turn = Vector3::from_fn(|_, _| turns.gaussian(0.0, 2.0));
-            let turn = Rotation::from_scaled_axis(turn).to_rotation_matrix();
-            let disc = Matrix3::from_diagonal(&Vector3::new(0.04, 0.04, 0.01));
+        // Flat round discs that face as much along y as along z. The two are
+        // equal but for rounding, which differs between the types, and which
+        // must not choose the one that a step takes.
+        let axis = Unit::new_normalize(Vector3::new(0.0, -1.0, 1.0));
+        for seed in 0..1000 {
+            let turn = Rotation::from_axis_angle(&axis, 0.001 * seed as f64);
+            let turn = turn.to_rotation_matrix();
+            let disc = Matrix3::from_diagonal(&Vector3::new(0.01, 0.04, 0.04));
             let double = Gaussian {
                 mean: Vector3::new(1.0, 2.0, 3.0),
                 covariance: turn * disc * turn.inverse(),
