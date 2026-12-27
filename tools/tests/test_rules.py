@@ -327,6 +327,15 @@ class Crates(Repository):
         )
         self.assertEqual(rules.check_crates(self.root), [])
 
+    def test_a_version_of_our_own_crate_comes_from_the_workspace(self) -> None:
+        unix = "target.'cfg(unix)'.dependencies"
+        for table in ("dependencies", "dev-dependencies", unix):
+            for core in ('"0.1.0"', '{ path = "../core", version = "0.1.0" }'):
+                self.crate(CRATE + f"\n[{table}]\nthunderjaw-core = {core}\n")
+                self.assert_problem(
+                    rules.check_crates(self.root), "thunderjaw-core.workspace = true"
+                )
+
     def test_a_published_crate_carries_both_licences(self) -> None:
         self.write("LICENSE-MIT", "MIT")
         self.write("LICENSE-APACHE", "Apache")
