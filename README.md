@@ -1,6 +1,4 @@
-<h1 align="center">
-  <img src="docs/logo/logo.svg" alt="Thunderjaw, robotics stack" width="620">
-</h1>
+# ![Thunderjaw, robotics stack](docs/logo/logo.svg)
 
 A robotics stack written from scratch in Rust: estimation, point clouds,
 mapping, SLAM, planning, control and a simulator that feeds them, all on
