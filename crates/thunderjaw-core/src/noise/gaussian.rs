@@ -170,18 +170,20 @@ fn root_within<const N: usize, T: Float>(
     let Some(first) = places().find(over) else {
         return Ok(root);
     };
-    // The first place that shows it: a variance below zero, or two numbers
-    // that go together more than each goes at all, by more than rounding.
-    // Where it takes three numbers to see it, what is left over shows it.
+    // The first place that shows it: a variance below zero, or else two
+    // numbers that go together more than each goes at all, by more than
+    // rounding. Where it takes three numbers to see it, what is left over
+    // shows it.
     let shows = |of: &Matrix<T, N, N>, (row, column): (usize, usize)| {
         let (one, other) = (of[(row, row)], of[(column, column)]);
         let less = one.smaller(other);
         let explains = of[(row, column)] / less.larger(zero).sqrt();
         explains * explains > one.larger(other) + limit
     };
+    let variances_first = || (0..N).map(|i| (i, i)).chain(places());
     let at = [covariance, &left]
         .into_iter()
-        .find_map(|of| places().find(|&at| of[at].abs() > limit && shows(of, at)));
+        .find_map(|of| variances_first().find(|&at| of[at].abs() > limit && shows(of, at)));
     Err(refused(at.unwrap_or(first)))
 }
 
@@ -307,6 +309,7 @@ mod tests {
                 // A variance below zero, by itself and beside a good one.
                 ([-1.0, 0.0, 0.0, 1.0], (1, 1)),
                 ([1.0, 0.0, 0.0, -1e-5], (2, 2)),
+                ([1.0, 0.5, 0.5, -1.0], (2, 2)),
                 // They go together more than each goes at all.
                 ([3.0, 4.0, 4.0, 3.0], (1, 2)),
                 ([1.0, 1.01, 1.01, 1.0], (1, 2)),
