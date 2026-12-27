@@ -1,10 +1,11 @@
-//! The maths functions give the same result on every platform, to the last
-//! bit. CI runs this on Linux, macOS and Windows, on Intel and on ARM.
+//! The maths functions and the transforms give the same result on every
+//! platform, to the last bit. CI runs this on Linux, macOS and Windows, on Intel and on ARM.
 //!
 //! Each function runs over a thousand numbers. The bits of its results are
 //! folded into one number, which is compared with the one stored here.
 
-use thunderjaw_core::{Float, Matrix, Rotation, Vector3, wrap_angle};
+use thunderjaw_core::{Float, Matrix, Rotation, Transform2, Transform3, Twist2, Twist3};
+use thunderjaw_core::{Vector3, wrap_angle};
 
 /// What each function gave when it was stored, in `f32` and in `f64`.
 #[rustfmt::skip]
@@ -43,6 +44,16 @@ const STORED: &[(&str, u64, u64)] = &[
     ("scaled_axis", 0x365e18af4b5693f7, 0xabfc72e1116f9c24),
     ("euler_angles", 0xd7700ffb13361c8e, 0xf4fea9bcaa1f4ce7),
     ("matrix product", 0x3bdec83d84dce61d, 0x3abb1b9dc2c39ff0),
+    ("space exp", 0x794591f575b04cc5, 0x6a8afa85dfd9431a),
+    ("space log", 0x6a279ff2a258ace5, 0xbe7d2e7c17c6a80c),
+    ("space product", 0x436a596df96c34df, 0xee055ad812513ff1),
+    ("space interpolate", 0xdd031211e2ba9d98, 0x38163e05da7380ad),
+    ("space to plane", 0xd8afa8815857d9a1, 0x86ea98061989ad3f),
+    ("plane exp", 0xd0876f29eec7d84d, 0x78ca19d0147f6d17),
+    ("plane log", 0xbe01e728bea0c9db, 0x7d2cfea9118e2b0c),
+    ("plane product", 0x08064138d774a19f, 0xad7cc6b041c013f3),
+    ("plane interpolate", 0xa9855197747c437a, 0xe579e877f589f5af),
+    ("plane to space", 0x116bf546619989cf, 0x51e48af6830f801c),
 ];
 
 const HELP: &str = "\
@@ -145,7 +156,55 @@ fn results<T: Float>() -> Vec<(&'static str, u64)> {
             .flat_map(|x| product(x).as_slice().to_vec())
             .collect(),
     );
+    all.extend(steps::<T>());
     all
+}
+
+/// The steps between poses and small motions, in space and in the plane.
+fn steps<T: Float>() -> Vec<(&'static str, u64)> {
+    let l = T::lit;
+    // A motion for each number, with turns up to just under half a turn.
+    let motion = |x: T| Twist3 {
+        linear: Vector3::new(l(3.0) * x, l(1.0) - x, l(0.5)),
+        angular: Vector3::new(x, l(0.7) - x, l(0.3) * x),
+    };
+    let flat = |x: T| Twist2::from_vector(&motion(x).to_vector().fixed_rows::<3>(1).into());
+    let space = |x| Transform3::exp(&motion(x));
+    let plane = |x| Transform2::exp(&flat(x));
+    let of_space = |pose: Transform3<T>| {
+        let (q, p) = (pose.rotation.coords, pose.translation);
+        vec![q.x, q.y, q.z, q.w, p.x, p.y, p.z]
+    };
+    let of_plane = |pose: Transform2<T>| {
+        let p = pose.translation;
+        vec![pose.angle, p.x, p.y]
+    };
+    // How far each second pose is along, and how far to go toward it.
+    let (other, share) = (l(-0.4), l(0.3));
+
+    let row = |name, function: &dyn Fn(T) -> Vec<T>| {
+        (name, fold(name, between(-1.7, 1.7).flat_map(function)))
+    };
+    vec![
+        row("space exp", &|x| of_space(space(x))),
+        row("space log", &|x| {
+            space(x).log().to_vector().as_slice().to_vec()
+        }),
+        row("space product", &|x| of_space(space(x) * space(other * x))),
+        row("space interpolate", &|x| {
+            of_space(space(x).interpolate(&space(other * x), share))
+        }),
+        row("space to plane", &|x| of_plane(space(x).to_planar())),
+        row("plane exp", &|x| of_plane(plane(x))),
+        row("plane log", &|x| {
+            plane(x).log().to_vector().as_slice().to_vec()
+        }),
+        row("plane product", &|x| of_plane(plane(x) * plane(other * x))),
+        row("plane interpolate", &|x| {
+            of_plane(plane(x).interpolate(&plane(other * x), share))
+        }),
+        row("plane to space", &|x| of_space(plane(x).to_spatial(x))),
+    ]
 }
 
 #[test]

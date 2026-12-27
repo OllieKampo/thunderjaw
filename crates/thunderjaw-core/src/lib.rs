@@ -6,9 +6,13 @@
 //!   types, under the names the rest of Thunderjaw uses.
 //! - [`wrap_angle`], [`angle_between`] and [`Angles`] keep angles in
 //!   (-π, π], in radians.
+//! - [`Transform3`] and [`Transform2`] say where one frame is in another,
+//!   in space and in the plane.
+//! - [`Twist3`] and [`Twist2`] are small motions of a frame, or velocities.
 //!
 //! It builds without the standard library when the `std` feature is off,
-//! and without an allocator when `alloc` is off too.
+//! and without an allocator when `alloc` is off too. The `serde` feature
+//! reads and writes the types that hold data, and refuses what is not valid.
 #![no_std]
 
 #[cfg(feature = "alloc")]
@@ -18,12 +22,14 @@ extern crate std;
 
 mod angles;
 mod math;
+mod transform;
 
 pub use angles::{Angles, angle_between, wrap_angle};
 pub use math::{Float, GRAVITY, Matrix, Point, Point2, Point3, Rotation, Vector, Vector2, Vector3};
 /// The nalgebra that Thunderjaw's functions take their vectors and matrices
 /// from, so that a user's own code has the same version.
 pub use nalgebra;
+pub use transform::{Transform2, Transform3, Twist2, Twist3};
 
 /// Runs the README's example as a test.
 #[cfg(doctest)]

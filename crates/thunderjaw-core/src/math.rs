@@ -131,7 +131,12 @@ impl Float for f64 {
 
 mod private {
     /// Outside this crate nothing can name it, so nothing can implement it.
+    #[cfg(not(feature = "serde"))]
     pub trait Sealed {}
+    /// The same, and with `serde` on it also says that every number can be
+    /// read and written, so that no signature has to ask for it.
+    #[cfg(feature = "serde")]
+    pub trait Sealed: serde::Serialize + serde::de::DeserializeOwned {}
     impl Sealed for f32 {}
     impl Sealed for f64 {}
 }

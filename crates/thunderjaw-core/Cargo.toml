@@ -14,10 +14,16 @@ publish = false
 [features]
 default = ["std"]
 std = ["alloc"]
-alloc = ["nalgebra/alloc"]
+alloc = ["nalgebra/alloc", "serde?/alloc"]
+# Reads and writes every type, in any format that serde has.
+serde = ["dep:serde", "nalgebra/serde-serialize-no-std"]
 
 [dependencies]
 nalgebra.workspace = true
+serde = { workspace = true, optional = true }
+
+[dev-dependencies]
+toml.workspace = true
 
 [lints]
 workspace = true
