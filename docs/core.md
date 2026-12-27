@@ -201,7 +201,7 @@ Simulation time is a signed 64-bit count of nanoseconds, which covers about 292 
 
 - **Why integers.** A fixed step added a million times lands on exactly the same instant on every machine, which floating-point seconds do not guarantee. Sensor rates divide the clock without drift, once each is rounded to a whole nanosecond.
 - **At the end of the range** a sum stays where it is. It neither wraps round nor stops the program.
-- **Seconds** are for equations, text files and Python. The nearest `f64` gives the nanosecond back for any time under 97 days. A binary file holds the nanoseconds.
+- **Seconds** are for equations, text files and Python. The nearest `f64` gives the nanosecond back for any time under 97 days, and the end of the range comes back as the end. A binary file holds the nanoseconds.
 - **What is refused.** Seconds that are not finite or out of range: `try_from_secs` and a stored time give an error, and `from_secs`, for a length written in a program, panics.
 - **Limits.** No crate reads the wall clock. Real-time pacing belongs to the app.
 
@@ -213,7 +213,7 @@ Every random draw in Thunderjaw comes from a generator the caller hands in, so a
 - **Streams.** A child generator is derived from a parent seed and an index, so each sensor and each training environment owns a stream that does not depend on the order in which the others are stepped.
 - **Decided (19 December 2026).** The generator is ChaCha8, fixed by name and never taken from `rand`'s default, because `rand` does not promise that its default generator stays the same between versions. ChaCha8's output is defined by a published algorithm, so a seed means the same run on every version and platform.
 - **Decided (27 December 2026).** The draws are made from ChaCha8 by Thunderjaw's own code, as below, and not by `rand` and `rand_distr`, whose values may change in a minor release. The normal draw is a ziggurat, which was four times as fast in a trial as the method of Box and Muller. It hardly depends on the maths library, for 98.5% of its draws use none of its functions.
-- **What is a covariance.** It is symmetric and gives no direction a negative variance, to within the rounding of the type. A direction may have none, such as sideways for wheels that cannot slide. Anything else, and any number that is not finite, is refused with the place that shows it, by `sample` and when a `Gaussian` is read from a file.
+- **What is a covariance.** It is symmetric and gives no direction a negative variance, to within the rounding of an `f32`, in both types. So a belief keeps being one when it changes its type. A direction may have no variance, such as sideways for wheels that cannot slide. Anything else, and any number that is not finite, is refused with the place that shows it, by `sample` and when a `Gaussian` is read from a file.
 - **Limits.** The same seed gives the same result on the same build, and on every platform as the next section says. After 0.1.0 a change to a draw changes what every seed means, so it needs a decision and a line in the changelog.
 
 How each draw is made. A test holds them to a second program, in Python, written from this section alone.
@@ -229,7 +229,7 @@ How each draw is made. A test holds them to a second program, in Python, written
 | `poisson(mean)` | The mean is cut into pieces of 500 and a last one of what is left. For each, 53-bit `uniform`s are multiplied until the product is at most exp(-piece), and all but the last are counted |
 | `shuffle` | From the last item down to the second, each is swapped with the one at `below(its place + 1)`, where places count from 0 |
 | `gaussian` | mean + deviation × a unit normal, which is drawn in `f64` and rounded to the type |
-| `Gaussian::sample` | mean + root × a list of unit normals, drawn in order. The root has a column for each step of Cholesky's method. A step takes the first number whose variance left, as a share of its variance, is at least half the largest such share |
+| `Gaussian::sample` | mean + root × a list of N unit normals, drawn in order. The root is below |
 
 A unit normal comes from a ziggurat: 256 layers of equal area under exp(-x²/2), with layer 0 at the bottom, which holds the tail. `edge[i]` is how far layer `i` reaches: `edge[1]` is 3.654152885361009, up to `edge[256]`, which is 0. Layer 0 is flat up to `edge[1]`, and `edge[0]` is the area of a layer divided by the height at `edge[1]`.
 
@@ -237,6 +237,15 @@ A unit normal comes from a ziggurat: 256 layers of equal area under exp(-x²/2),
 2. If x is less than `edge[layer + 1]`, it is the draw.
 3. Otherwise, in layer 0, the draw is in the tail. Take a = -ln(1 - `uniform`) / `edge[1]` and then b = -ln(1 - `uniform`), again until 2b > a². The draw is `edge[1]` + a.
 4. Otherwise, in another layer, take h + (H - h) × `uniform`, where h and H are the heights at `edge[layer]` and `edge[layer + 1]`. If that is less than exp(-x²/2), x is the draw. If not, start again.
+
+The root of a covariance C of N numbers comes from Cholesky's method. Its first column belongs to the first step, and so on. What is left of C starts as C.
+
+1. The share of a number is the variance it has left, divided by its variance in C, or 0 if that is not above 0. Shares of at most 8 N ε count as rounding, where ε is 2^-52 for `f64` and 2^-23 for `f32`.
+2. A step takes the first number whose share is more than rounding and at least 1/π of the largest. If there is none, the other columns are zero.
+3. The column is that number's column of what is left, divided by the square root of the variance it has left. The column times its transpose is then taken from what is left.
+4. At the end nothing may be left at row i and column j beyond 32 N ε times the deviations of i and j. The same limit holds, before the first step, for the difference between C and its transpose. If C breaks it in `f64`, all is done again with the ε of `f32`. If C breaks that too, it is refused.
+
+The step does not take the largest share, because two that are equal except for rounding would change places between `f32` and `f64`, and all the noise with them. Any such rule has a share where it changes its mind. It is 1/π of the largest because halves and thirds are common in real covariances. A step that does fall there may take one number in `f32` and another in `f64`. Otherwise the two samples differ by what an `f32` cannot hold of the covariance, which is most where the covariance has next to no variance in some direction.
 
 - **Follows.** Marsaglia and Tsang, "The Ziggurat Method for Generating Random Variables" (2000), sections 3 and 3.1, with the tail of Marsaglia (1964). Lemire, "Fast Random Integer Generation in an Interval" (2019), Algorithm 5. Knuth, *The Art of Computer Programming*, volume 2, sections 3.4.1 (Poisson) and 3.4.2 (Algorithm P, the shuffle).
 

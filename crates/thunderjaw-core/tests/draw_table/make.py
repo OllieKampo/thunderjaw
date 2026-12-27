@@ -43,12 +43,17 @@ pub struct Draws {
     pub uniform: &'static [f64],
     /// A limit, and a number below it.
     pub below: &'static [(u64, u64)],
+    /// A chance, and whether it came true.
+    pub happens: &'static [(f64, bool)],
     /// A mean, and a count.
     pub poisson: &'static [(f64, u32)],
     /// The numbers from 0 to 9 in a random order.
     pub shuffled: [u32; 10],
     /// Some of the unit normals, each with its place in the order.
     pub normal: &'static [(usize, f64)],
+    /// A covariance of three numbers, column after column, and a sample
+    /// whose mean is zero.
+    pub samples: &'static [([f64; 9], [f64; 3])],
 }
 
 #[rustfmt::skip]
@@ -191,6 +196,50 @@ class Generator:
                 return sign * x, "edge"
 
 
+def root(covariance, epsilon):
+    """The columns of the root of a covariance, or None if it has none."""
+    size = len(covariance)
+    every = range(size)
+    deviations = [math.sqrt(max(covariance[i][i], 0)) for i in every]
+
+    def only_rounding(off):
+        limit = 32 * size * epsilon
+        return all(
+            abs(off(i, j)) <= limit * deviations[i] * deviations[j]
+            for i in every
+            for j in every
+        )
+
+    if not only_rounding(lambda i, j: covariance[i][j] - covariance[j][i]):
+        return None
+    left = [row.copy() for row in covariance]
+    columns = []
+    for _ in every:
+        shares = [
+            left[i][i] / covariance[i][i] if covariance[i][i] > 0 else 0 for i in every
+        ]
+        least = max(shares) / math.pi
+        near = [
+            i for i in every if shares[i] > 8 * size * epsilon and shares[i] >= least
+        ]
+        if not near:
+            break
+        deviation = math.sqrt(left[near[0]][near[0]])
+        column = [left[i][near[0]] / deviation for i in every]
+        left = [[left[i][j] - column[i] * column[j] for j in every] for i in every]
+        columns.append(column)
+    return columns if only_rounding(lambda i, j: left[i][j]) else None
+
+
+def sample(generator, covariance):
+    columns = root(covariance, 2**-52) or root(covariance, 2**-23)
+    units = [generator.normal()[0] for _ in covariance]
+    return [
+        sum(column[i] * unit for column, unit in zip(columns, units))
+        for i in range(len(covariance))
+    ]
+
+
 # What is written
 
 
@@ -199,7 +248,19 @@ CASES = [(0, []), (1, []), (2**64 - 1, []), (1, [0]), (1, [2**64 - 1]), (1, [3, 
 # low half of a product with the one before is often exactly zero.
 LIMITS = [1, 2, 10, 1000, *[2**62] * 6, *[2**63 + 1] * 6, 2**64 - 1]
 MEANS = [0.0, 0.5, 3.0, 20.0, 1234.5]
+CHANCES = [0.0, 0.1, 0.25, 0.5, 0.5, 0.5, 0.75, 1.0]
 NORMALS = 20_000
+# The second number has 0.51, 0.36, 0.319 and 0.317 of what the third has left,
+# around the 1/π = 0.318 where a step takes the third before it. In the last
+# two the second is the first over again, but for what an f32 rounds.
+COVARIANCES = [
+    [[1.0, together, 0.0], [together, 1.0, 0.0], [0.0, 0.0, 4.0]]
+    for together in [0.7, 0.8, 0.825, 0.826]
+]
+COVARIANCES += [
+    [[1.0, 1.0, 0.0], [1.0, 1.0 + off, 0.0], [0.0, 0.0, 4.0]]
+    for off in (2**-25, -(2**-25))
+]
 
 
 def rows(numbers):
@@ -217,7 +278,8 @@ def case(seed, children):
             generator = generator.child(index)
         return generator
 
-    uniform, below, poisson, normal = fresh(), fresh(), fresh(), fresh()
+    uniform, below, happens, poisson = fresh(), fresh(), fresh(), fresh()
+    normal, samples = fresh(), fresh()
     kept, edge = [], 0
     for place in range(NORMALS):
         value, how = normal.normal()
@@ -237,9 +299,11 @@ def case(seed, children):
         f"children: {listed(map(str, children))}",
         f"uniform: {listed(repr(uniform.uniform()) for _ in range(20))}",
         f"below: {listed(f'({limit}, {below.below(limit)})' for limit in LIMITS)}",
+        f"happens: {listed(f'({chance}, {str(happens.uniform() < chance).lower()})' for chance in CHANCES)}",
         f"poisson: {listed(f'({mean!r}, {poisson.poisson(mean)})' for mean in MEANS)}",
         f"shuffled: {fresh().shuffled(list(range(10)))}",
         f"normal: {listed(kept)}",
+        f"samples: {listed(f'({[x for column in zip(*c) for x in column]}, {sample(samples, c)})' for c in COVARIANCES)}",
     ]
     return (
         "    Draws {\n" + "".join(f"        {part},\n" for part in parts) + "    },\n"

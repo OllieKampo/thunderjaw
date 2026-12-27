@@ -26,6 +26,10 @@ fn numbers_and_counts_are_those_of_the_second_program() {
             assert_eq!(rng.below(limit), wanted, "below {limit}");
         }
         let mut rng = generator(row);
+        for &(chance, wanted) in row.happens {
+            assert_eq!(rng.happens(chance), wanted, "with a chance of {chance}");
+        }
+        let mut rng = generator(row);
         for &(mean, wanted) in row.poisson {
             assert_eq!(rng.poisson(mean), wanted, "{mean} on average");
         }
@@ -64,6 +68,22 @@ fn normal_draws_are_those_of_the_second_program() {
         }
     }
     assert!(in_the_tail >= 20, "too few to say much: {in_the_tail}");
+}
+
+#[test]
+fn samples_are_those_of_the_second_program() {
+    for row in DRAWS {
+        let mut rng = generator(row);
+        for (covariance, wanted) in row.samples {
+            let belief = Gaussian {
+                mean: Vector::zeros(),
+                covariance: Matrix::<f64, 3, 3>::from_column_slice(covariance),
+            };
+            let found = belief.sample(&mut rng).expect("it is a covariance");
+            let off = (found - Vector::from(*wanted)).norm();
+            assert!(off < 1e-14, "{found} and not {wanted:?} of {covariance:?}");
+        }
+    }
 }
 
 /// Four standard errors: what chance goes past one time in 16,000. The seeds

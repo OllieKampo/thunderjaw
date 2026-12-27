@@ -235,10 +235,14 @@ fn a_gaussian_is_two_lists_and_is_checked() {
         // In a direction without variance too, and where a number is none.
         let part = Vector::<T, 3>::new(l(0.1), l(-0.3), l(0.0));
         let covariance = part * part.transpose();
-        comes_back(Gaussian {
+        let belief = Gaussian {
             mean: part,
             covariance,
-        });
+        };
+        let text = comes_back(belief);
+        // What was written in one type can be read in the other.
+        assert!(read::<Gaussian<3, f32>>(&text).is_ok());
+        assert!(read::<Gaussian<3, f64>>(&text).is_ok());
 
         let refused = |mean, covariance| {
             let text = format!("mean = [{mean}]\ncovariance = [{covariance}]");
@@ -256,6 +260,7 @@ fn a_gaussian_is_two_lists_and_is_checked() {
             found.contains("which -2 at row 2, column 2 breaks"),
             "{found}"
         );
+        // The list is column after column.
         let found = refused("0.0, 0.0", "1.0, 0.5, 0.25, 1.0");
         assert!(
             found.contains("which 0.25 at row 1, column 2 breaks"),
