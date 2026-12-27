@@ -37,7 +37,7 @@
 ## Commit points
 
 - [x] `fix(core): keep a covariance one in every frame`: step 1
-- [ ] `feat(core): add the motion data`: steps 2 and 3
+- [x] `feat(core): add the motion data`: steps 2 and 3
 - [ ] `feat(core): add the small readings`: step 4
 - [ ] `feat(core): add scans and depth images`: step 5
 - [ ] `feat(core): add point clouds and joints`: step 6
@@ -52,7 +52,7 @@
 
 ## Next step
 
-The second commit point: steps 2 and 3.
+The third commit point: step 4.
 
 ## In progress
 
@@ -62,6 +62,7 @@ Nothing.
 
 - 2026-12-27: the developer agreed the plan, with infinity and NaN as text in text formats.
 - 2026-12-27: the covariance check is mended here, for five of the new types rest on it. Of 600,000 covariances of places in `f32`, half of them turned, the merged code refused 395. The new rule refused none, nor any of 1.2 million covariances of motions moved some 10 m by `adjoint`. The cause: a number with a small variance was taken first, and its rounding was then blown up. What a seed gives changes for numbers that vary together. Nothing is released, so no seed is in use.
+- 2026-12-27: criterion 2 has one exception. `Transform3::cast` brings a rotation back to a length of 1, since phase 2, so the last digit of a rotation can change from `f32` through `f64`.
 - 2026-12-27: ranges that are not finite are text in text formats. `serde_json` writes all three as `null`, without an error, and then cannot read them.
 - 2026-12-27: a finite range must lie between the sensor's limits, for many drivers report 0 for a lost beam, and that would be a wall at the sensor. A depth image has no limits, so its depths must be above zero.
 - 2026-12-27: `age` belongs in `core`. The trial code worked it out twice, in the simulator and in `cloud`, and the two differ for a scan of one beam.
@@ -70,6 +71,7 @@ Nothing.
 
 ## Tried and dropped
 
+- serde's `remote = "Self"`, which needs no second list of fields: it leaves a public function on the type that reads without the check. The macro gives each type a private twin instead.
 - The new order with the old rule for small numbers beside it: refused 7 of the 1.2 million motions.
 
 ## Open questions

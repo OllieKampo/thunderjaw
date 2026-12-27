@@ -2,7 +2,8 @@
 
 #[cfg(feature = "serde")]
 use super::stored;
-use crate::{Float, Vector, Vector2, Vector3};
+use crate::error::finite;
+use crate::{Float, Result, Vector, Vector2, Vector3};
 use core::ops::Mul;
 
 /// A motion in the plane, or a velocity: how far a frame moves along its own
@@ -89,6 +90,12 @@ impl<T: Float> Twist2<T> {
 }
 
 impl<T: Float> Twist3<T> {
+    /// Refuses NaN and infinity, and says where it was.
+    pub(crate) fn check_finite(&self) -> Result<()> {
+        finite("linear", self.linear.as_slice())?;
+        finite("angular", self.angular.as_slice())
+    }
+
     /// No motion, or standing still.
     pub fn zero() -> Self {
         Self::default()

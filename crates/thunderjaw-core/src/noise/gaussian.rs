@@ -78,6 +78,15 @@ impl<const N: usize, T: Float> Gaussian<N, T> {
     }
 }
 
+/// Refuses a matrix that is no covariance.
+pub(crate) fn is_covariance<const N: usize, T: Float>(
+    part: &'static str,
+    matrix: &Matrix<T, N, N>,
+) -> Result<()> {
+    finite(part, matrix.as_slice())?;
+    root(matrix).map(|_| ())
+}
+
 /// The root of a covariance, to within the rounding of its own type if it
 /// has one, and otherwise to within that of `f32`.
 ///

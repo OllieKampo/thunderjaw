@@ -28,6 +28,7 @@ extern crate alloc;
 extern crate std;
 
 mod angles;
+mod data;
 mod error;
 mod frame;
 mod math;
@@ -36,6 +37,9 @@ mod time;
 mod transform;
 
 pub use angles::{Angles, angle_between, wrap_angle};
+#[cfg(feature = "alloc")]
+pub use data::Path;
+pub use data::{Odometry, VelocityCommand};
 pub use error::{Error, Result};
 #[cfg(feature = "alloc")]
 pub use frame::FrameTree;

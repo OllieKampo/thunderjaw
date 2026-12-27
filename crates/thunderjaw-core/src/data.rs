@@ -1,0 +1,29 @@
+//! The plain data that the crates hand each other: how a robot moves, what
+//! its sensors see, and its joints.
+//!
+//! The fields are public, so a value that a program made itself has not been
+//! checked. Each type has a `validate` that says what is wrong with one, and
+//! a stored value goes through it as it is read.
+
+mod motion;
+#[cfg(feature = "serde")]
+mod stored;
+
+#[cfg(feature = "alloc")]
+pub use motion::Path;
+pub use motion::{Odometry, VelocityCommand};
+
+use crate::Float;
+#[cfg(feature = "alloc")]
+use alloc::vec::Vec;
+
+/// A number in the other type. One that an `f32` cannot hold is infinite.
+fn cast<T: Float, U: Float>(value: T) -> U {
+    U::lit(value.to_f64())
+}
+
+/// A list of numbers in the other type.
+#[cfg(feature = "alloc")]
+fn cast_all<T: Float, U: Float>(values: &[T]) -> Vec<U> {
+    values.iter().copied().map(cast).collect()
+}

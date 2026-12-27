@@ -8,4 +8,5 @@ mod generator;
 mod layers;
 
 pub use gaussian::Gaussian;
+pub(crate) use gaussian::is_covariance;
 pub use generator::Rng;

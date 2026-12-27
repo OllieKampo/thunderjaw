@@ -24,6 +24,8 @@ rand_chacha.workspace = true
 serde = { workspace = true, optional = true }
 
 [dev-dependencies]
+postcard.workspace = true
+serde_json.workspace = true
 serde_test.workspace = true
 toml.workspace = true
 
