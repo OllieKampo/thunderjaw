@@ -37,13 +37,18 @@ fn comes_back<V: Serialize + DeserializeOwned + Debug>(value: &V) -> String {
     text
 }
 
-/// Fails unless a cast from `f32` to `f64` and back changes nothing, and
-/// gives a value that is valid.
+/// Fails unless a cast from `f32` to `f64` changes no number and puts each
+/// where it was, and the cast back does the same.
 macro_rules! assert_casts {
     ($value:expr, $name:ident) => {
         let single: $name<f32> = $value;
         let double: $name<f64> = single.cast();
         assert_eq!(double.validate(), Ok(()));
+        // By name, for there and back alone would not show two parts that
+        // changed places.
+        let single_parts = serde_json::to_value(&single).expect("it can be written");
+        let double_parts = serde_json::to_value(&double).expect("it can be written");
+        assert_eq!(double_parts, single_parts);
         let back: $name<f32> = double.cast();
         assert_eq!(format!("{back:?}"), format!("{single:?}"));
     };

@@ -59,7 +59,7 @@ impl<T: Float> PointCloud<T> {
 
     /// A cloud given in the child frame, as the parent frame has it.
     pub fn to_parent(&self, parent_to_child: &Transform3<T>) -> Self {
-        // For many points a matrix is at least twice as fast as the quaternion
+        // For many points a matrix is a little faster than the quaternion
         // that it is made from.
         let turn = parent_to_child.rotation.to_rotation_matrix();
         let place = |point: &Point3<T>| turn * point + parent_to_child.translation;

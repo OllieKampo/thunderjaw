@@ -171,13 +171,18 @@ fn root_within<const N: usize, T: Float>(
         return Ok(root);
     };
     // The first place that shows it: a variance below zero, or two numbers
-    // that go together more than each goes at all.
-    let shows = |&(row, column): &(usize, usize)| {
-        let deviation = |i| left[(i, i)].larger(zero).sqrt();
-        left[(row, column)].abs() > deviation(row) * deviation(column)
+    // that go together more than each goes at all, by more than rounding.
+    // Where it takes three numbers to see it, what is left over shows it.
+    let shows = |of: &Matrix<T, N, N>, (row, column): (usize, usize)| {
+        let (one, other) = (of[(row, row)], of[(column, column)]);
+        let less = one.smaller(other);
+        let explains = of[(row, column)] / less.larger(zero).sqrt();
+        explains * explains > one.larger(other) + limit
     };
-    let at = places().filter(over).find(shows).unwrap_or(first);
-    Err(refused(at))
+    let at = [covariance, &left]
+        .into_iter()
+        .find_map(|of| places().find(|&at| of[at].abs() > limit && shows(of, at)));
+    Err(refused(at.unwrap_or(first)))
 }
 
 /// A Gaussian as it is read, before anything can use it.
@@ -303,6 +308,7 @@ mod tests {
                 ([-1.0, 0.0, 0.0, 1.0], (1, 1)),
                 ([1.0, 0.0, 0.0, -1e-5], (2, 2)),
                 // They go together more than each goes at all.
+                ([3.0, 4.0, 4.0, 3.0], (1, 2)),
                 ([1.0, 1.01, 1.01, 1.0], (1, 2)),
                 ([1.0, 1.00001, 1.00001, 1.0], (1, 2)),
                 ([1.0, 0.1, 0.1, 0.0], (1, 2)),
@@ -323,22 +329,31 @@ mod tests {
                 assert_eq!(value, covariance[(row - 1, column - 1)].to_f64());
                 assert_eq!(rng.uniform::<T>(), Rng::new(1).uniform());
             }
-            // The place is where it is not symmetric, although the second
-            // number would also seem to have a negative variance.
-            let [zero, one, five] = [0.0, 1.0, 5.0].map(l);
-            let lopsided = Matrix3::new(one, l(0.9), zero, l(0.9), one, five, zero, zero, one);
-            let refused = root(&lopsided);
-            assert!(
-                matches!(
-                    refused,
-                    Err(Error::NotACovariance {
-                        row: 2,
-                        column: 3,
-                        ..
-                    })
+            for (rows, at) in [
+                // The first two go together fully, which is sound. The third
+                // does not go with them.
+                ([[3.0, 3.0, 4.0], [3.0, 3.0, 4.0], [4.0, 4.0, 3.0]], (1, 3)),
+                // The first two are sound here as well, although one of them
+                // explains nothing and the other all that it can.
+                (
+                    [[7.0, 5.0, 5.0], [5.0, 4.0, -3.0], [5.0, -3.0, 3.0]],
+                    (1, 3),
                 ),
-                "{refused:?}"
-            );
+                // Any two are sound, but not the three.
+                (
+                    [[1.0, 0.9, -0.9], [0.9, 1.0, 0.9], [-0.9, 0.9, 1.0]],
+                    (2, 3),
+                ),
+                // The place is where it is not symmetric, although the second
+                // number would also seem to have a negative variance.
+                ([[1.0, 0.9, 0.0], [0.9, 1.0, 5.0], [0.0, 0.0, 1.0]], (2, 3)),
+            ] {
+                let covariance = Matrix3::from_fn(|row, column| l(rows[row][column]));
+                let Err(Error::NotACovariance { row, column, .. }) = root(&covariance) else {
+                    panic!("{covariance} is taken");
+                };
+                assert_eq!((row, column), at, "of {covariance}");
+            }
         }
         check::<f32>();
         check::<f64>();
