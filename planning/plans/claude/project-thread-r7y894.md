@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-r7y894`
 
-**Status:** Draft
+**Status:** Agreed 2026-12-27
 
 **Part of:** phase 2 of the [core crate's roadmap](../../roadmaps/core.md), for G7 of [0.1.0](../../milestones/0.1.md)
 
@@ -53,7 +53,7 @@ The core page, the crate's README and docs, and the changelog change in the comm
 
 ## Next step
 
-Refine the plan with the developer. It waits for their agreement, and no code is written before it.
+The first commit point: `src/transform.rs` with `planar.rs` and `spatial.rs` under it.
 
 ## In progress
 
@@ -61,6 +61,7 @@ Nothing.
 
 ## Decisions
 
+- 2026-12-27: the developer agreed the plan, and asked for the pull request to be opened once the branch is reviewed.
 - 2026-12-27: the formulas were tried before the plan was written, on 20,000 random motions for each of 27 turns, in both types. In half-angle form the worst error was 8.8 units. The trial code reached 22,000 units in `f64` near a turn of 0.1 rad, where its series stops too early.
 - 2026-12-27: speeds of one call, in `f64`, on an Intel Xeon at 2.8 GHz with Rust 1.101.0, trial code against the new form: `exp` 59 and 24 ns, `log` 77 and 35 ns, `to_planar` 86 and 25 ns, `*` 31 and 13 ns. `interpolate` gets slower, 40 and 88 ns, which is the price of criterion 3.
 - 2026-12-27: the branch keeps the name the session was given, as `AGENTS.md` says.
