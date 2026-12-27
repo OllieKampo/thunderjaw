@@ -122,6 +122,56 @@ checked_when_read! {
         #[serde(deserialize_with = "read_ranges")]
         depths: Vec<T>,
     }
+
+    #[serde(deny_unknown_fields)]
+    PointCloud {
+        points: Vec<Point3<T>>,
+        normals: Option<Vec<Vector3<T>>>,
+        intensity: Option<Vec<T>>,
+        ages: Option<Vec<T>>,
+        #[serde(default)]
+        seen_from: Point3<T>,
+    }
+
+    #[serde(deny_unknown_fields)]
+    JointState {
+        positions: Vec<T>,
+        #[serde(default)]
+        velocities: Vec<T>,
+        #[serde(default)]
+        efforts: Vec<T>,
+    }
+}
+
+#[cfg(feature = "alloc")]
+#[derive(Deserialize)]
+#[serde(bound = "", rename_all = "snake_case", deny_unknown_fields)]
+pub enum JointCommand<T: Float> {
+    Torques(Vec<T>),
+    Targets {
+        positions: Vec<T>,
+        feed_forward: Option<Vec<T>>,
+    },
+}
+
+#[cfg(feature = "alloc")]
+impl<T: Float> TryFrom<JointCommand<T>> for super::JointCommand<T> {
+    type Error = Error;
+
+    fn try_from(stored: JointCommand<T>) -> Result<Self> {
+        let read = match stored {
+            JointCommand::Torques(torques) => Self::Torques(torques),
+            JointCommand::Targets {
+                positions,
+                feed_forward,
+            } => Self::Targets {
+                positions,
+                feed_forward,
+            },
+        };
+        read.validate()?;
+        Ok(read)
+    }
 }
 
 #[cfg(feature = "alloc")]

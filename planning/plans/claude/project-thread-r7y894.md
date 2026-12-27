@@ -40,7 +40,7 @@
 - [x] `feat(core): add the motion data`: steps 2 and 3
 - [x] `feat(core): add the small readings`: step 4
 - [x] `feat(core): add scans and depth images`: step 5
-- [ ] `feat(core): add point clouds and joints`: step 6
+- [x] `feat(core): add point clouds and joints`: step 6
 - [ ] `docs: record the core crate's shared data`: step 7
 
 ## Checks
@@ -52,7 +52,7 @@
 
 ## Next step
 
-The fifth commit point: step 6.
+The last commit point: step 7.
 
 ## In progress
 
@@ -66,7 +66,7 @@ Nothing.
 - 2026-12-27: ranges that are not finite are text in text formats. `serde_json` writes all three as `null`, without an error, and then cannot read them.
 - 2026-12-27: a finite range must lie between the sensor's limits, for many drivers report 0 for a lost beam, and that would be a wall at the sensor. A depth image has no limits, so its depths must be above zero.
 - 2026-12-27: `age` belongs in `core`. The trial code worked it out twice, in the simulator and in `cloud`, and the two differ for a scan of one beam.
-- 2026-12-27: `PointCloud::to_parent` turns by a matrix. For 100,000 points it takes 0.27 ms in `f64` and 0.16 ms in `f32`, against 0.56 ms for both by the quaternion (Intel Xeon at 2.8 GHz, release build).
+- 2026-12-27: `PointCloud::to_parent` turns by a matrix. For 100,000 points it takes 0.17 ms in `f64` and 0.12 ms in `f32`, against 0.54 ms for both by the quaternion (Intel Xeon at 2.8 GHz, release build).
 - 2026-12-27: in `JointState` an empty list of velocities or efforts means that they were not measured, as in ROS. The positions are always there.
 
 ## Tried and dropped

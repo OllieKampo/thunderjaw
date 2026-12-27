@@ -8,7 +8,7 @@ use std::fmt::Debug;
 use thunderjaw_core::{CameraIntrinsics, DepthImage, Duration, LaserScan};
 use thunderjaw_core::{Detection, ImuNoise, ImuSample, PositionFix, TrackId, TrackedObject};
 use thunderjaw_core::{Float, Matrix, Odometry, Path, Rotation, Transform3, Twist3, Vector3};
-use thunderjaw_core::{Point3, VelocityCommand};
+use thunderjaw_core::{JointCommand, JointState, Point3, PointCloud, VelocityCommand};
 
 fn read<V: DeserializeOwned>(text: &str) -> Result<V, String> {
     toml::from_str(text).map_err(|error| error.message().to_owned())
@@ -320,6 +320,115 @@ fn ranges_are_checked_as_they_are_read() {
         );
         let found = refused::<DepthImage<T>>(&file("0", "1, 1"));
         assert_eq!(found, "number 1 of `focal` is 0, and must be above zero");
+    }
+    check::<f32>();
+    check::<f64>();
+}
+
+fn cloud<T: Float>() -> PointCloud<T> {
+    let point = |x: f64| Point3::new(untidy(x), untidy(-0.5), untidy(0.2));
+    PointCloud {
+        points: vec![point(1.0), point(2.0)],
+        normals: Some(vec![pose().rotation * Vector3::x(), Vector3::zeros()]),
+        intensity: Some(vec![untidy(200.0), T::zero()]),
+        ages: Some(vec![untidy(0.0), T::zero()]),
+        seen_from: point(0.0),
+    }
+}
+
+fn joints<T: Float>() -> JointState<T> {
+    JointState {
+        positions: vec![untidy(0.0), untidy(-7.0)],
+        velocities: vec![untidy(3.0), T::zero()],
+        efforts: vec![untidy(-20.0), untidy(0.1)],
+    }
+}
+
+fn targets<T: Float>() -> JointCommand<T> {
+    JointCommand::Targets {
+        positions: joints().positions,
+        feed_forward: Some(joints().efforts),
+    }
+}
+
+#[test]
+fn clouds_and_joints_come_back() {
+    fn check<T: Float>() {
+        comes_back(&cloud::<T>());
+        comes_back(&PointCloud::new(cloud::<T>().points));
+        comes_back(&PointCloud::<T>::default());
+        comes_back(&joints::<T>());
+        let mut bare = joints::<T>();
+        bare.velocities.clear();
+        bare.efforts.clear();
+        comes_back(&bare);
+        comes_back(&targets::<T>());
+        let positions = vec![T::one(), T::zero()];
+        let feed_forward = None;
+        let text = comes_back(&JointCommand::Targets {
+            positions,
+            feed_forward,
+        });
+        assert_eq!(text, "[targets]\npositions = [1.0, 0.0]\n");
+        let text = comes_back(&JointCommand::Torques(vec![T::one(), T::zero()]));
+        assert_eq!(text, "torques = [1.0, 0.0]\n");
+    }
+    check::<f32>();
+    check::<f64>();
+    assert_casts!(cloud(), PointCloud);
+    assert_casts!(joints(), JointState);
+    assert_casts!(targets(), JointCommand);
+    assert_casts!(JointCommand::Torques(vec![0.1, -0.3]), JointCommand);
+}
+
+#[test]
+fn clouds_and_joints_are_checked_as_they_are_read() {
+    fn check<T: Float>() {
+        let found: PointCloud<T> = read("points = [[1, 2, 3]]").unwrap();
+        let [one, two, three] = [1.0, 2.0, 3.0].map(T::lit);
+        assert_eq!(found, PointCloud::new(vec![Point3::new(one, two, three)]));
+        for (text, wanted) in [
+            (
+                "ages = []",
+                "`ages` holds 0 and must hold 1, one for each point",
+            ),
+            (
+                "normals = [[0, 0, 2]]",
+                "number 1 of `normals` is 2, and must be 1 or 0 long",
+            ),
+            ("intensities = [1]", "unknown field `intensities`"),
+        ] {
+            let found = refused::<PointCloud<T>>(&format!("points = [[1, 2, 3]]\n{text}"));
+            assert!(found.starts_with(wanted), "{found}");
+        }
+
+        let found: JointState<T> = read("positions = [1]\nefforts = [2]").unwrap();
+        assert_eq!((found.velocities, found.efforts), (vec![], vec![two]));
+        let found = refused::<JointState<T>>("positions = [1]\nefforts = [1, 2]");
+        assert_eq!(
+            found,
+            "`efforts` holds 2 and must hold 1, one for each joint"
+        );
+        let found = refused::<JointState<T>>("positions = [1]\neffort = [1]");
+        assert!(found.starts_with("unknown field `effort`"), "{found}");
+
+        let found = refused::<JointCommand<T>>("torques = [1, nan]");
+        assert!(
+            found.starts_with("number 2 of `torques` is NaN,"),
+            "{found}"
+        );
+        // TOML finds this one by itself.
+        let json = r#"{"targets": {"positions": [1], "feedforward": [1]}}"#;
+        let found = serde_json::from_str::<JointCommand<T>>(json).expect_err("it is misspelt");
+        assert!(
+            found.to_string().contains("unknown field `feedforward`"),
+            "{found}"
+        );
+        let found = refused::<JointCommand<T>>("targets = { positions = [1], feed_forward = [] }");
+        assert!(
+            found.contains("`feed_forward` holds 0 and must hold 1,"),
+            "{found}"
+        );
     }
     check::<f32>();
     check::<f64>();

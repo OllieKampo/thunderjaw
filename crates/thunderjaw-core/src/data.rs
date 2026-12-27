@@ -5,17 +5,21 @@
 //! checked. Each type has a `validate` that says what is wrong with one, and
 //! a stored value goes through it as it is read.
 
+#[cfg(feature = "alloc")]
+mod joints;
 mod motion;
 mod sensing;
 #[cfg(feature = "serde")]
 mod stored;
 
 #[cfg(feature = "alloc")]
+pub use joints::{JointCommand, JointState};
+#[cfg(feature = "alloc")]
 pub use motion::Path;
 pub use motion::{Odometry, VelocityCommand};
 pub use sensing::CameraIntrinsics;
 #[cfg(feature = "alloc")]
-pub use sensing::{DepthImage, LaserScan};
+pub use sensing::{DepthImage, LaserScan, PointCloud};
 pub use sensing::{Detection, ImuNoise, ImuSample, PositionFix, TrackId, TrackedObject};
 
 use crate::Float;

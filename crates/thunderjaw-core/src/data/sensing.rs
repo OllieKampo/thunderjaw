@@ -1,7 +1,11 @@
 //! What a robot's sensors see, and what is made of it.
 
+#[cfg(feature = "alloc")]
+mod cloud;
 mod ranges;
 
+#[cfg(feature = "alloc")]
+pub use cloud::PointCloud;
 pub use ranges::CameraIntrinsics;
 #[cfg(feature = "alloc")]
 pub use ranges::{DepthImage, LaserScan};
