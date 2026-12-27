@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-r7y894`
 
-**Status:** Draft
+**Status:** Agreed 2026-12-27
 
 **Part of:** phase 5 of the [core crate's roadmap](../../roadmaps/core.md), for G9 and G11 of [0.1.0](../../milestones/0.1.md)
 
@@ -52,7 +52,7 @@
 
 ## Next step
 
-Wait for the developer's agreement. Then set **Status** and start the first commit point.
+The first commit point: the covariance check.
 
 ## In progress
 
@@ -60,6 +60,7 @@ Nothing.
 
 ## Decisions
 
+- 2026-12-27: the developer agreed the plan, with infinity and NaN as text in text formats.
 - 2026-12-27: the covariance check is mended here, for five of the new types rest on it. Of 600,000 covariances of places in `f32`, half of them turned, the merged code refused 395. The new rule refused none, nor any of 1.2 million covariances of motions moved some 10 m by `adjoint`. The cause: a number with a small variance was taken first, and its rounding was then blown up. What a seed gives changes for numbers that vary together. Nothing is released, so no seed is in use.
 - 2026-12-27: ranges that are not finite are text in text formats. `serde_json` writes all three as `null`, without an error, and then cannot read them.
 - 2026-12-27: a finite range must lie between the sensor's limits, for many drivers report 0 for a lost beam, and that would be a wall at the sensor. A depth image has no limits, so its depths must be above zero.
@@ -73,6 +74,5 @@ Nothing.
 
 ## Open questions
 
-- Recommended: the text for infinity and NaN. The alternative is to leave them to each format, and to say that JSON cannot hold a scan with an empty beam.
 - Assumption: the fields stay public and unchecked. A function that needs a valid value calls `validate`, as the trial code did for clouds.
 - Assumption: `JointCommand` can be matched without a catch-all arm, so a driver that does not know a new kind of command fails to compile.
