@@ -236,8 +236,8 @@ impl<T: Float> Default for Transform3<T> {
 impl<T: Float> Mul for Transform3<T> {
     type Output = Self;
 
-    // Without this it is a call, and copying both poses into it takes as long
-    // as the work: 27 ns against 13.
+    // Without this it is a call, and copying both poses into it takes about
+    // as long as the work.
     #[inline]
     fn mul(self, next: Self) -> Self {
         Self::new(

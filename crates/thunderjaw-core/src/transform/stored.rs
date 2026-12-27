@@ -106,8 +106,8 @@ impl<T: Float> TryFrom<Transform3<T>> for super::Transform3<T> {
             let length = length.to_f64();
             return Err(Refused::NoRotation { length });
         }
-        // What was written by a program comes back to the last bit. Bringing
-        // it to a length of 1 once more could change that bit.
+        // What `Transform3` made is this close, and comes back to the last
+        // bit. Bringing it to a length of 1 once more could change that bit.
         let rotation = if off <= T::lit(4.0) * T::default_epsilon() {
             Rotation::new_unchecked(Quaternion::from(numbers))
         } else {

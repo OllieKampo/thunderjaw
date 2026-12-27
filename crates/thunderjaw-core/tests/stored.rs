@@ -10,9 +10,12 @@ fn read<V: DeserializeOwned>(text: &str) -> Result<V, String> {
 }
 
 /// Writes a value, reads it back and gives the text it was.
-fn comes_back<V: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug>(value: V) -> String {
+fn comes_back<V: Serialize + DeserializeOwned + std::fmt::Debug>(value: V) -> String {
     let text = toml::to_string(&value).expect("it can be written");
-    assert_eq!(read(&text), Ok(value));
+    let back: V = read(&text).expect("it can be read");
+    // Not with `==`, for which a quaternion equals its negative and zero
+    // equals minus zero. Printed, no two numbers look the same.
+    assert_eq!(format!("{back:?}"), format!("{value:?}"));
     text
 }
 
@@ -26,9 +29,12 @@ fn what_is_written_comes_back_to_the_last_bit() {
             angular: Vector3::new(l(0.02), l(-0.05), l(0.3)),
         };
         let mut pose = Transform3::from_translation(l(1e-9), l(0.0), l(-0.0));
+        comes_back(pose);
         for _ in 0..500 {
             pose = pose.plus(&step);
             comes_back(pose);
+            let other = Rotation::new_unchecked(-pose.rotation.into_inner());
+            comes_back(Transform3::new(other, pose.translation));
             comes_back(pose.inverse());
             comes_back(pose.to_planar());
             comes_back(pose.log());
@@ -78,6 +84,11 @@ fn numbers_written_by_hand_are_brought_into_form() {
             let off = pose.to_planar().angle - T::frac_pi_2();
             assert!(off.abs() < T::lit(1e-6));
         }
+        // The least and the most that is still taken for a rotation.
+        for hand in ["0.0, 0.0, 0.0, 0.985", "0.0, 0.0, 0.0, 1.015"] {
+            let pose = read(&format!("rotation = [{hand}]\ntranslation = [1, 2, 3]"));
+            assert_eq!(pose.rotation, Rotation::identity());
+        }
         // An angle past half a turn means the same as the one inside.
         let text = "angle = 4.0\ntranslation = [0.0, 0.0]";
         let pose: Transform2<T> = crate::read(text).expect("any angle will do");
@@ -94,8 +105,8 @@ fn a_rotation_that_is_none_is_refused() {
         for (numbers, length) in [
             ("0.0, 0.0, 0.0, 0.0", "length 0,"),
             ("0.0, 0.0, 0.0, 2.0", "length 2,"),
-            ("0.0, 0.0, 0.6, 0.6", "length 0.848"),
-            ("0.0, 0.0, 0.8, 0.8", "length 1.131"),
+            ("0.0, 0.0, 0.0, 0.97", "length 0.97"),
+            ("0.0, 0.0, 0.0, 1.03", "length 1.0"),
         ] {
             let text = format!("rotation = [{numbers}]\ntranslation = [1.0, 2.0, 3.0]");
             let refused = read::<Transform3<T>>(&text).expect_err("it is no rotation");
