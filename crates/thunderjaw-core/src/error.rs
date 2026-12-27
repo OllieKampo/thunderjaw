@@ -58,6 +58,23 @@ pub enum Error {
         /// Where the next one starts.
         parent: FrameId,
     },
+    /// A frame is not in the tree.
+    UnknownFrame {
+        /// The one that was asked for.
+        frame: FrameId,
+    },
+    /// A frame was added that is in the tree already.
+    FrameAlreadyPlaced {
+        /// The one that was added.
+        frame: FrameId,
+    },
+    /// A frame was added whose name has the same number as another name.
+    FrameNameClash {
+        /// The number that both have.
+        frame: FrameId,
+    },
+    /// The world was moved, which every other frame is placed in.
+    WorldIsFixed,
 }
 
 impl fmt::Display for Error {
@@ -90,6 +107,28 @@ impl fmt::Display for Error {
                  and these are frames {} and {}",
                 child.as_u32(),
                 parent.as_u32()
+            ),
+            Self::UnknownFrame { frame } => write!(
+                f,
+                "a frame is added to the tree before it is used, and none there has the number \
+                 {}, which `FrameId::named` gives for its name",
+                frame.as_u32()
+            ),
+            Self::FrameAlreadyPlaced { frame } => write!(
+                f,
+                "a frame is added to the tree once and then moved with `set`, and frame {} is \
+                 there already",
+                frame.as_u32()
+            ),
+            Self::FrameNameClash { frame } => write!(
+                f,
+                "every frame's name needs a number of its own, and this one and another in the \
+                 tree both have {}, so one needs another name",
+                frame.as_u32()
+            ),
+            Self::WorldIsFixed => write!(
+                f,
+                "the world is what every other frame is placed in, so only the others can move"
             ),
         }
     }

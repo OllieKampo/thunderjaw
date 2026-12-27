@@ -40,7 +40,7 @@
 ## Commit points
 
 - [x] `feat(core): name frames, and stamp values with them`: steps 1 and 2
-- [ ] `feat(core): add the frame tree`: step 3
+- [x] `feat(core): add the frame tree`: step 3
 - [ ] `feat(core): read and write frames`: step 4
 - [ ] `docs: record the core crate's frames`: step 5
 
@@ -53,7 +53,7 @@
 
 ## Next step
 
-The second commit point: `src/frame/tree.rs` with `FrameTree`.
+The third commit point: `src/frame/stored.rs` and `tests/stored.rs`.
 
 ## In progress
 

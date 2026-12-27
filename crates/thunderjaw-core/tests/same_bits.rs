@@ -5,7 +5,7 @@
 //! folded into one number, which is compared with the one stored here.
 
 use thunderjaw_core::{Float, Gaussian, Matrix, Rng, Rotation, Vector, Vector3, wrap_angle};
-use thunderjaw_core::{Transform2, Transform3, Twist2, Twist3};
+use thunderjaw_core::{FrameId, FrameTree, Transform2, Transform3, Twist2, Twist3};
 
 /// What each function gave when it was stored, in `f32` and in `f64`.
 #[rustfmt::skip]
@@ -54,6 +54,7 @@ const STORED: &[(&str, u64, u64)] = &[
     ("plane product", 0x08064138d774a19f, 0xad7cc6b041c013f3),
     ("plane interpolate", 0xa9855197747c437a, 0xe579e877f589f5af),
     ("plane to space", 0x116bf546619989cf, 0x51e48af6830f801c),
+    ("frame to frame", 0x066c30942cca1b99, 0x2175454692b70470),
     ("draw uniform", 0x2ee5819252247510, 0x7f15dad356b2a4a8),
     ("draw below", 0x431bf5244c97b216, 0x431bf5244c97b216),
     ("draw happens", 0x4c08bacac13f6927, 0x4c08bacac13f6927),
@@ -211,6 +212,16 @@ fn steps<T: Float>() -> Vec<(&'static str, u64)> {
             of_plane(plane(x).interpolate(&plane(other * x), share))
         }),
         row("plane to space", &|x| of_space(plane(x).to_spatial(x))),
+        row("frame to frame", &|x| {
+            // Up two frames from the camera, and down one to the lidar.
+            let mut tree = FrameTree::new();
+            let mut add = |parent, name, at| tree.add(parent, name, at).unwrap();
+            let rover = add(FrameId::WORLD, "rover", space(x));
+            let mast = add(rover, "rover/mast", space(other * x));
+            let camera = add(mast, "rover/camera", space(share * x));
+            let lidar = add(rover, "rover/lidar", space(share - x));
+            of_space(tree.between(camera, lidar).unwrap())
+        }),
     ]
 }
 

@@ -14,7 +14,7 @@
 //!   belief about several numbers, which can be drawn from.
 //! - [`FrameId`] is a frame's name as a number. [`Stamped`] says when and in
 //!   which frame a value was measured, and [`Framed`] which two frames a
-//!   transform joins.
+//!   transform joins. `FrameTree` gives the step between any two frames.
 //! - [`Error`] says why something was refused.
 //!
 //! It builds without the standard library when the `std` feature is off,
@@ -37,6 +37,8 @@ mod transform;
 
 pub use angles::{Angles, angle_between, wrap_angle};
 pub use error::{Error, Result};
+#[cfg(feature = "alloc")]
+pub use frame::FrameTree;
 pub use frame::{FrameId, Framed, Stamped};
 pub use math::{Float, GRAVITY, Matrix, Point, Point2, Point3, Rotation, Vector, Vector2, Vector3};
 /// The nalgebra that Thunderjaw's functions take their vectors and matrices

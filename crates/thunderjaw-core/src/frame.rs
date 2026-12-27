@@ -1,9 +1,15 @@
-//! Frames by name: which frame a value is given in, and which two a
-//! transform joins.
+//! Frames by name: which frame a value is given in, which two a transform
+//! joins, and where every frame of a robot is.
 //!
 //! Plain transforms chain without a check, which suits the inside of an
 //! algorithm. Where frames come together from different places, [`Framed`]
-//! checks that they fit.
+//! and `FrameTree` check that they fit.
+
+#[cfg(feature = "alloc")]
+mod tree;
+
+#[cfg(feature = "alloc")]
+pub use tree::FrameTree;
 
 use crate::{Error, Float, Result, Time, Transform2, Transform3};
 use core::ops::Mul;
@@ -24,7 +30,7 @@ use core::ops::Mul;
 /// ```
 ///
 /// Two names can have the same number. Among a hundred names that happens
-/// once in about a million times.
+/// once in about a million times, and a `FrameTree` refuses the second.
 ///
 /// [conventions]: https://github.com/OllieKampo/thunderjaw/blob/main/docs/conventions.md
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
