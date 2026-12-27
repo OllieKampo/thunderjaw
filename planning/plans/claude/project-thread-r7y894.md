@@ -42,7 +42,7 @@
 - [x] `feat(core): name frames, and stamp values with them`: steps 1 and 2
 - [x] `feat(core): add the frame tree`: step 3
 - [x] `feat(core): read and write frames`: step 4
-- [ ] `docs: record the core crate's frames`: step 5
+- [x] `docs: record the core crate's frames`: step 5
 
 ## Checks
 
@@ -53,7 +53,7 @@
 
 ## Next step
 
-The last commit point: the pages, the README, the changelog and the records.
+The `finish-branch` skill.
 
 ## In progress
 

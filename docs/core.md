@@ -10,7 +10,7 @@ Types only, with no algorithms. `PointCloud` and the other growable types need `
 math.rs          Float (the number every crate is generic over), vector and matrix aliases over nalgebra
 angles.rs        Wrapping an angle, the turn between two, and Angles: which numbers of a vector are angles; filters and control both use it
 transform.rs     Transform2, Transform3, and their small motions Twist2 and Twist3
-frame.rs         FrameTree (transform between any two named frames), FrameId, Stamped<T>
+frame.rs         FrameId, Stamped<V>, Framed<X> (a transform that knows its two frames), FrameTree (transform between any two named frames)
 time.rs          Time, Duration (nanosecond counts)
 noise.rs         Rng (seeded ChaCha8), Gaussian<N>: mean and covariance, also the filters' state; sampling helpers
 data/
@@ -187,13 +187,18 @@ A transform is a rotation and a translation: the pose of a body, or the change f
 - **Limits.** A quaternion and its negative are the same rotation, so comparisons go through the rotation, not the raw numbers. Euler angles are offered for input and display only, by nalgebra. A nose that points straight up has no heading, and `to_planar` then gives an arbitrary one. A transform passes NaN on, and `is_finite` finds it.
 - **Follows.** Solà, Deray and Atchuthan, "A micro Lie theory for state estimation in robotics" (2018); Barfoot, *State Estimation for Robotics* (2017).
 
-## Frames and stamped values (`FrameId`, `Stamped<T>`)
+## Frames and stamped values (`FrameId`, `Stamped`, `Framed`, `FrameTree`)
 
 A transform can carry the two frames it joins, and every measurement carries its time and frame.
 
-- **How it works.** Composing two transforms checks that the frames chain, so that world-to-body followed by body-to-sensor is accepted and the reverse order returns an error. The check happens at run time, in Framed and the frame tree only, on a small integer id hashed from the frame's name (decided 22 December 2026).
-- **The frame tree (`FrameTree`).** It gives the transform between any two named frames, and joins in 0.1.0 as decided on 19 December 2026 (gap G15). Each frame hangs from one parent, and every chain ends at `world`. `add` hangs a new frame, `set` moves one, `between` gives the step between two, and the tree can list its frames. `add` refuses an unknown parent, a frame that is already placed and two names with the same id. Decided (26 December 2026): the tree holds only where each frame is now, with no history.
-- **Limits.** Each sensor holds its own mounting transform. The tree cannot place a late reading by itself: a scan that comes 50 ms late, from a robot turning at 1 rad/s, would put a wall 10 m away about 50 cm off. The [pose fusion](nav.md) gives the pose at the time of the reading, and the tree gives the mounting. The tree needs `alloc`.
+- **Names.** A `FrameId` is a frame's name as a number of 32 bits, so nothing is allocated and `world` is the same frame in every program, log and message. The number is the FNV-1a hash of the name in UTF-8. Two names can have the same one: among 100 names that happens once in about a million times, among 30,000 once in ten. A tree refuses the second.
+- **Checks.** Plain transforms chain without one, which suits the inside of an algorithm. `Framed` and the tree check at run time that the frames fit (decided 22 December 2026). World-to-body followed by body-to-sensor is accepted, and the reverse order gives an error.
+- **The frame tree (`FrameTree`).** It gives the transform between any two named frames, and joins in 0.1.0 as decided on 19 December 2026 (gap G15). Each frame hangs from one parent, and every chain ends at `world`, which cannot move. `add` hangs a new frame, `set` moves one with all that hangs from it, `between` gives the step between two, and `iter` lists them, parents first. Decided (26 December 2026): the tree holds only where each frame is now, with no history.
+- **The way between two frames.** It goes up from each to the nearest frame that both hang from, and no further. The step between two sensors of a robot is then the same to the last bit wherever the robot is. By the world, an `f32` would lose about 5 cm of it 100 km out.
+- **What is refused.** A parent or a frame that is not in the tree, a frame that is placed already, a name whose number is taken, moving the world, and a pose that is not finite. The tree then stays as it was. The error gives a frame's number, for a number cannot be turned back into a name.
+- **Stored.** A tree is a list of frames, each with its parent's name, its own and its pose in the parent. A parent comes before its children, so no loop can be read. What `add` refuses is refused here too, with the frame's name. A `FrameId` on its own is stored as its number.
+- **Limits.** Each sensor holds its own mounting transform. The tree cannot place a late reading by itself: a scan that comes 50 ms late, from a robot turning at 1 rad/s, would put a wall 10 m away about 50 cm off. The [pose fusion](nav.md) gives the pose at the time of the reading, and the tree gives the mounting. A frame cannot be taken out of the tree or hung elsewhere. The tree needs `alloc`.
+- **Follows.** RFC 9923, "The FNV Non-Cryptographic Hash Algorithm" (2026), sections 2 and 5.
 
 ## Time (`Time`, `Duration`)
 
