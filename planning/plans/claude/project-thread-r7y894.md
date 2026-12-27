@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-r7y894`
 
-**Status:** Draft
+**Status:** Agreed 2026-12-27
 
 **Part of:** phase 6 of the [core crate's roadmap](../../roadmaps/core.md), for G11 and G12 of [0.1.0](../../milestones/0.1.md)
 
@@ -50,7 +50,7 @@
 
 ## Next step
 
-Refine the plan with the developer.
+The first commit point: `src/occupancy.rs`.
 
 ## In progress
 
@@ -59,6 +59,7 @@ Nothing.
 ## Decisions
 
 - 2026-12-26: the names, the signatures and what the answers mean, in [the decisions](../../decisions/core.md).
+- 2026-12-27: the developer agreed the plan.
 - 2026-12-27: the default of `is_sweep_free` keeps the trial code's walk, with a fixed share of the radius as its shortest step. The trial's step also grew with the way, so a robot 1 cm wide could step over a post on a way of 1 km. In 200,000 ways past 40 discs, half of them within 2 mm of touching, steps of 1/50 asked for the clearance 8.2 times on average, and those of 1/100 9.5 times. The overlap was at most 1/24,000 of the radius (seed 1).
 - 2026-12-27: in the trial code a place that is NaN could make that walk go on for ever, in a world that still gives a clearance there. Hence criterion 3.
 - 2026-12-27: a map that does not know its clearance refuses every robot with a radius above zero, as in the trial code. "Cannot say" must not become "free".
