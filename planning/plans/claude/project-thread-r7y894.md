@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-r7y894`
 
-**Status:** Draft
+**Status:** Agreed 2026-12-27
 
 **Part of:** phase 7, the last, of the [core crate's roadmap](../../roadmaps/core.md), for G9, G14 and G15 of [0.1.0](../../milestones/0.1.md)
 
@@ -48,7 +48,7 @@
 
 ## Next step
 
-The plan waits for the developer's agreement.
+The first commit point: `crates/thunderjaw`.
 
 ## In progress
 
@@ -57,6 +57,7 @@ Nothing.
 ## Decisions
 
 - 2026-12-26: both crates are published from 0.1.0, in [the decisions](../../decisions/project.md).
+- 2026-12-27: the developer agreed the plan.
 - 2026-12-27: the first publish is by hand and from the developer's computer, for crates.io allows no other ([RFC 3691](https://rust-lang.github.io/rfcs/3691-trusted-publishing-cratesio.html)), and a token never enters a cloud session.
 - 2026-12-27: the tag comes after the publish. A version on crates.io can never be replaced, but a fault that crates.io finds before the upload can still be mended before the tag.
 - 2026-12-27: tried with a copy of the repository. Packing and building both takes 11 s. `core` is 118 KiB. `tests/conventions.rs` is the only test that fails once unpacked. Without `no_inline`, the umbrella's docs hold 49 MB of nalgebra's.
