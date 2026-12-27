@@ -42,7 +42,7 @@ The core page, the crate's README and docs, and the changelog change in the comm
 - [x] `feat(core): add the rigid transforms`: step 1
 - [x] `feat(core): add small motions and the steps between poses`: steps 2 and 3
 - [x] `feat(core): store transforms with serde`: step 4
-- [ ] `test(core): hold the transforms to stored bits`: step 5
+- [x] `test(core): hold the transforms to stored bits`: step 5
 
 ## Checks
 
@@ -53,7 +53,7 @@ The core page, the crate's README and docs, and the changelog change in the comm
 
 ## Next step
 
-The fourth commit point: rows for `*`, `exp`, `log`, `interpolate` and `to_planar` in `tests/same_bits.rs`.
+All four commit points are done. Finish the branch with the `finish-branch` skill: records, description, review, pull request.
 
 ## In progress
 
