@@ -34,7 +34,7 @@
 ## Commit points
 
 - [x] `feat(umbrella): add the umbrella crate`: step 1
-- [ ] `build: pack both crates for crates.io in CI`: step 2
+- [x] `build: pack both crates for crates.io in CI`: step 2
 - [ ] `docs: say how a release is published`: steps 3 and 4
 
 ## Checks
@@ -48,7 +48,7 @@
 
 ## Next step
 
-The second commit point: packing.
+The third commit point: the release skill and the records.
 
 ## In progress
 

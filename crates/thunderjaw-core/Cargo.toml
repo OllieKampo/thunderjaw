@@ -1,15 +1,20 @@
 [package]
 name = "thunderjaw-core"
-description = "The shared types every Thunderjaw crate builds on."
+description = "The shared types every Thunderjaw crate builds on: transforms, frames, time, seeded noise and sensor data."
 readme = "README.md"
+keywords = ["robotics", "transform", "pose", "random", "no-std"]
+categories = ["science::robotics", "mathematics", "no-std"]
+# It reads a page of the repository, which the package does not hold.
+exclude = ["tests/conventions.rs"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-# Published from 0.1.0, once it has its types.
-publish = false
+
+[package.metadata.docs.rs]
+all-features = true
 
 [features]
 default = ["std"]

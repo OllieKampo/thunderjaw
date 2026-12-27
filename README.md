@@ -25,6 +25,7 @@ You need [Rust](https://rustup.rs), [uv](https://docs.astral.sh/uv/) and
 ```sh
 just check    # what CI checks on every system
 just oldest   # the tests on the oldest Rust version we support
+just package  # pack the crates for crates.io, and publish nothing
 just status   # the branch, its plan and the open milestones
 ```
 

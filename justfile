@@ -12,7 +12,8 @@ python := "uv run --no-project python"
 default:
     @just --list
 
-# Everything CI checks but `oldest`, in the order that fails fastest.
+# Everything CI checks but `oldest` and `package`, in the order that fails
+# fastest.
 check: rules test-tools fmt-check lint test docs targets
 
 # Format the Rust in place.
@@ -35,6 +36,12 @@ test crate="":
 # everything again, so `check` leaves it out and CI gives it a job.
 oldest:
     {{ python }} tools/oldest.py
+
+# Pack every published crate as crates.io would get it, and build each from
+# its package. It publishes nothing. It needs the network and a checkout with
+# nothing uncommitted, so `check` leaves it out and CI gives it a job.
+package:
+    cargo publish --workspace --dry-run --locked
 
 # Build the API docs, which fails on a warning.
 docs:
