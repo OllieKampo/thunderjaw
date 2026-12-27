@@ -12,7 +12,7 @@ use alloc::{vec, vec::Vec};
 ///
 /// The world is there from the start, and every other frame hangs from it or
 /// from one that does. The tree holds where each frame is now, and not where
-/// it was.
+/// it was. A file holds it as a list of frames, each after its parent.
 ///
 /// ```
 /// use thunderjaw_core::{FrameId, FrameTree, Transform3};
@@ -35,6 +35,11 @@ use alloc::{vec, vec::Vec};
 /// # Ok::<(), thunderjaw_core::Error>(())
 /// ```
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Deserialize),
+    serde(bound = "", try_from = "Vec<super::stored::Read<T>>")
+)]
 pub struct FrameTree<T: Float = f64> {
     /// In the order they were added, and the world first. A parent therefore
     /// always stands before its children.

@@ -5,6 +5,8 @@
 //! algorithm. Where frames come together from different places, [`Framed`]
 //! and `FrameTree` check that they fit.
 
+#[cfg(all(feature = "alloc", feature = "serde"))]
+mod stored;
 #[cfg(feature = "alloc")]
 mod tree;
 
@@ -34,6 +36,7 @@ use core::ops::Mul;
 ///
 /// [conventions]: https://github.com/OllieKampo/thunderjaw/blob/main/docs/conventions.md
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct FrameId(u32);
 
 impl FrameId {
@@ -77,6 +80,7 @@ impl FrameId {
 /// assert_eq!(single.time, seen.time);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Stamped<V> {
     /// When it was measured, which can be well before it arrives.
     pub time: Time,
@@ -122,6 +126,7 @@ impl<V> Stamped<V> {
 /// # Ok::<(), thunderjaw_core::Error>(())
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Framed<X> {
     /// The frame that the pose is given in.
     pub parent: FrameId,

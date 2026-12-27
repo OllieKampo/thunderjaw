@@ -14,7 +14,7 @@
 mod planar;
 mod spatial;
 #[cfg(feature = "serde")]
-mod stored;
+pub(crate) mod stored;
 mod twist;
 
 pub use planar::Transform2;
