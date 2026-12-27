@@ -2,7 +2,7 @@
 
 **Status:** In progress
 
-**Goal:** G7 to G12, G14 and G15 of [0.1.0](../milestones/0.1.md), and the half of its gate that tests transforms and frames
+**Goal:** G7 to G12, G14 and G15 of [0.1.0](../milestones/0.1.md), and its gate
 
 `thunderjaw-core` gets the types that every other crate is built on, and is made ready for crates.io. It takes seven branches because each part stands on the one before it, and each needs its own tests in `f32` and `f64`.
 
@@ -13,7 +13,7 @@
   - Types that name a later release: `Command` (0.2.0), `RangeBearing` (0.3.0), `Grid` (0.4.0), `FootContacts` (0.6.0), `Telemetry` and what robots share (0.11.0).
   - The comparison of whole runs across platforms, wasm32 included, which is 0.2.0's.
   - The Python bindings, which start in 0.5.0.
-  - The app shell, G13.
+  - The app shell, which is 0.2.0's.
   - Publishing itself, which the release does.
 
 The trial code in `sketches/crates/thunderjaw-core` has tried these shapes. Each branch takes from it what holds, and adds the docs, the errors and the tests that a published crate needs.

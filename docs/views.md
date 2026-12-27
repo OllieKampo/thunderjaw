@@ -16,7 +16,7 @@ Every workspace sits in one shell, so these three views are the same everywhere.
 
 ### Shell layout
 
-From 0.1.0, drawn here as it is at 0.2.0. The numbers mark: 1 the top bar, with the workspace switcher, the views, the scenario, the run controls, simulation time, record and theme; 2 the scene; 3 the view, in 2D or 3D; 4 the parameters of the selection; 5 the dock, with script, plots and log; 6 the status bar; 7 the app's own controls, which go through the same command door as an outside system. One app with four workspaces was decided on 21 December 2026, and the switcher's look is a proposal. Scenarios, Replay and Lab are fixed tabs at the right of every workspace's own views (decided 22 December 2026).
+From 0.2.0. The numbers mark: 1 the top bar, with the workspace switcher, the views, the scenario, the run controls, simulation time, record and theme; 2 the scene; 3 the view, in 2D or 3D; 4 the parameters of the selection; 5 the dock, with script, plots and log; 6 the status bar; 7 the app's own controls, which go through the same command door as an outside system. One app with four workspaces was decided on 21 December 2026, and the switcher's look is a proposal. Scenarios, Replay and Lab are fixed tabs at the right of every workspace's own views (decided 22 December 2026).
 
 ![Shell layout: a drawing of the view](views/shell-layout.png)
 

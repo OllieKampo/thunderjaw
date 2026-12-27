@@ -190,8 +190,8 @@ The releases that carry this order to version 1.0.0 are set out in the [mileston
 
 | Release | Builds | Done when |
 | --- | --- | --- |
-| 0.1.0 Foundations | Workspace, `core` with the frame tree and the shared velocity command, written conventions, CI, the app shell, `core` and the umbrella crate on crates.io | The shell opens and draws an empty world; `core` passes its transform and frame tests |
-| 0.2.0 Simulator spine | `sim` with kinematic robots, a world, the clock, odometry, IMU, GPS and 2D lidar sensors, scenario scripts, the headless runner, recording and replay | A differential-drive robot drives a scripted route headless and in the shell, and the two logs match |
+| 0.1.0 Foundations | Workspace, `core` with the frame tree and the shared velocity command, written conventions, CI, `core` and the umbrella crate on crates.io | `core` passes its transform and frame tests |
+| 0.2.0 Simulator spine | `sim` with kinematic robots, a world, the clock, odometry, IMU, GPS and 2D lidar sensors, scenario scripts, the headless runner, recording and replay, the app shell | A differential-drive robot drives a scripted route headless and in the shell, and the two logs match |
 | 0.3.0 Estimation | `filters`, `tracking`, `lab`, the Estimation workspace | A filter localises the 0.2.0 robot from noisy sensors within a stated error, and several targets are tracked through crossings |
 | 0.4.0 Planning and control, first public release | `planning`, `control`, `nav`, the world generator, the Planning workspace, the umbrella crate's features, the Planner race in the browser | The robot plans a path through a drawn world and follows it, H1 Planner race passes its scenario, and the browser Planner race loads and runs |
 | 0.5.0 Articulated dynamics | `dynamics`, the quadrotor, 3D grid search and the Planning workspace's 3D view, dynamic robots in `sim` | Free fall, a pendulum and a joint swing on the quadruped's model stay within a tight tolerance of MuJoCo (contact-free gates, decided 22 December 2026) |

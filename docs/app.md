@@ -11,13 +11,13 @@ One Tauri desktop app ships as a free download, with four workspaces, one per st
 
 Workspace names are working titles. The app is not a published crate.
 
-**Decided (21 December 2026).** Thunderjaw ships one app with four workspaces, Estimation, Planning, Mapping and Simulator, in place of four apps. One download shows every area and grows each release, and there is one installer, one signing setup and one update channel for each platform. Demos that cross areas, such as Errand, live in one place. Where this design says an area's app, it now means that workspace. How the workspace switcher looks is a proposal, settled with the shell's layout when 0.1.0 starts.
+**Decided (21 December 2026).** Thunderjaw ships one app with four workspaces, Estimation, Planning, Mapping and Simulator, in place of four apps. One download shows every area and grows each release, and there is one installer, one signing setup and one update channel for each platform. Demos that cross areas, such as Errand, live in one place. Where this design says an area's app, it now means that workspace. How the workspace switcher looks is a proposal, settled with the shell's layout when 0.2.0 starts.
 
 **Decided (20 December 2026):** Lab is a view in the shared shell, so every workspace has a Lab tab from 0.4.0, when thunderjaw-lab is published. Each workspace tunes its own algorithms there, and the view opens lab's record files, so runs from Python, the command line and CI show there too. The headline demos run in these views, as listed on the [demos page](demos.md).
 
 **Decided (20 December 2026):** the Views column names each workspace's views. Every workspace also has the shared shell's Scenarios, Replay and Lab views. Each view's layout is a proposal, settled when work on its release starts. [Views of the app](views.md) has a drawing of each one.
 
-**Decided (22 December 2026):** Scenarios, Replay and Lab are fixed tabs in every workspace's top bar. They sit at the right of the workspace's own views, set apart from them by a divider. The alternative, a scenario sheet opened from the scenario name and a replay mode of whichever view is open, was not taken. The divider's look, and what Replay keeps of the workspace it was opened from, are proposals, settled with the shell's layout at 0.1.0 and the Scenarios and Replay layouts at 0.2.0.
+**Decided (22 December 2026):** Scenarios, Replay and Lab are fixed tabs in every workspace's top bar. They sit at the right of the workspace's own views, set apart from them by a divider. The alternative, a scenario sheet opened from the scenario name and a replay mode of whichever view is open, was not taken. The divider's look, and what Replay keeps of the workspace it was opened from, are proposals, settled with the layouts of the shell, Scenarios and Replay at 0.2.0.
 
 ### How an app is built
 
