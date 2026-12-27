@@ -18,12 +18,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
-name = "aloy-structures-core"
-version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae52fdcd81348be2530e3ab813ab045e126b64e655747bb72308e994fa794352"
-
-[[package]]
 name = "anyhow"
 version = "1.0.105"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1331,7 +1325,6 @@ dependencies = [
 name = "thunderjaw-cloud"
 version = "0.1.0"
 dependencies = [
- "aloy-structures-core",
  "nalgebra",
  "serde",
  "thunderjaw-core",

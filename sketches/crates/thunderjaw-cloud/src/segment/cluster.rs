@@ -1,5 +1,5 @@
+use super::groups::Groups;
 use crate::{CloudIndex, Result, error::check};
-use aloy_structures_core::DisjointSet;
 use nalgebra::{Matrix3, Rotation3};
 use thunderjaw_core::{Bounds, Detection, Float, PointCloud, Vector3};
 
@@ -33,16 +33,14 @@ impl<T: Float> Clusters<T> {
         check(self.step >= T::zero() && self.per_metre >= T::zero(), "a step is not below zero")?;
         check(self.least > 0, "a group has at least one point")?;
         let points = &index.cloud().points;
-        let mut groups = DisjointSet::new();
-        groups.extend(points.len());
+        let mut groups = Groups::new(points.len());
         let mut found = vec![];
         for (i, point) in points.iter().enumerate() {
             index.look_within(point, self.step + self.per_metre * index.range(point), &mut found);
-            for &(_, other) in &found { groups.merge(i, other as usize); }
+            for &(_, other) in &found { groups.join(i, other as usize); }
         }
-        let mut kept: Vec<Vec<usize>> = groups.groups();
+        let mut kept = groups.lists();
         kept.retain(|group| group.len() >= self.least);
-        for group in &mut kept { group.sort_unstable() }
         kept.sort_unstable_by_key(|group| (std::cmp::Reverse(group.len()), group[0]));
         Ok(kept.into_iter().map(|group| {
             let points: Vec<u32> = group.into_iter().map(|i| i as u32).collect();

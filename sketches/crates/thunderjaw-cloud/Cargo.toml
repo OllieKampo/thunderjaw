@@ -10,7 +10,6 @@ serde = ["dep:serde", "thunderjaw-core/serde"]
 [dependencies]
 thunderjaw-core = { path = "../thunderjaw-core" }
 nalgebra = { workspace = true }
-aloy-structures-core = "0.1.1" # the disjoint set behind clusters
 serde = { version = "1", features = ["derive"], optional = true }
 
 [dev-dependencies]
