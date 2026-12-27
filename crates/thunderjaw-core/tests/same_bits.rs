@@ -4,6 +4,7 @@
 //! Each function runs over a thousand numbers. The bits of its results are
 //! folded into one number, which is compared with the one stored here.
 
+use thunderjaw_core::{CameraIntrinsics, Detection, Point3};
 use thunderjaw_core::{Float, Gaussian, Matrix, Rng, Rotation, Vector, Vector3, wrap_angle};
 use thunderjaw_core::{FrameId, FrameTree, Transform2, Transform3, Twist2, Twist3};
 
@@ -55,6 +56,8 @@ const STORED: &[(&str, u64, u64)] = &[
     ("plane interpolate", 0xa9855197747c437a, 0xe579e877f589f5af),
     ("plane to space", 0x116bf546619989cf, 0x51e48af6830f801c),
     ("frame to frame", 0x066c30942cca1b99, 0x2175454692b70470),
+    ("detection to parent", 0x9fb8733e493703d7, 0x47528bd7683f2855),
+    ("pixel ray", 0x60f833fc66a90202, 0xbe5b8dffe537f15a),
     ("draw uniform", 0x2ee5819252247510, 0x7f15dad356b2a4a8),
     ("draw below", 0x431bf5244c97b216, 0x431bf5244c97b216),
     ("draw happens", 0x4c08bacac13f6927, 0x4c08bacac13f6927),
@@ -221,6 +224,26 @@ fn steps<T: Float>() -> Vec<(&'static str, u64)> {
             let camera = add(mast, "rover/camera", space(share * x));
             let lidar = add(rover, "rover/lidar", space(share - x));
             of_space(tree.between(camera, lidar).unwrap())
+        }),
+        row("detection to parent", &|x| {
+            let part = Matrix::<T, 3, 2>::new(x, l(0.3), l(0.1), x, l(0.7), share);
+            let seen = Detection {
+                position: Point3::new(l(4.0), x, l(0.2)),
+                covariance: part * part.transpose(),
+            };
+            let there = seen.to_parent(&space(x));
+            let numbers = there.position.iter().chain(there.covariance.iter());
+            numbers.copied().collect()
+        }),
+        row("pixel ray", &|x| {
+            let camera = CameraIntrinsics {
+                width: 640,
+                height: 480,
+                focal: [l(525.3), l(524.7)],
+                centre: [l(319.5), l(239.5)],
+            };
+            let at = l(100.0) * x;
+            camera.ray(at, at * share).as_slice().to_vec()
         }),
     ]
 }

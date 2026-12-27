@@ -24,6 +24,7 @@ Every crate, the app and the Python package follow these rules, decided on 26 De
 | Gravity | 9.81 m/s², one constant in `core` |
 | Accelerometer | Reads what a real one does: +9.81 along z when it stands still |
 | Pixels | Row 0 is the top row. A whole number is the middle of a pixel |
+| Depth | Along the way the camera looks, its x axis, and not along the pixel's ray |
 
 ## Rotations and motion
 
@@ -47,3 +48,4 @@ Every crate, the app and the Python package follow these rules, decided on 26 De
 | Spread | `deviation` is a standard deviation, `covariance` holds variances |
 | Grids | Cell 0 is at the lowest corner. A NumPy array is `[y, x]`, with the lowest y in row 0 |
 | Joints | In the order of the robot's model |
+| Beams | In the order they were taken. The last is taken at the scan's own time |

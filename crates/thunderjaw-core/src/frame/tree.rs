@@ -1,7 +1,6 @@
 //! Where every frame of a robot and its world is.
 
 use super::FrameId;
-use crate::error::finite;
 use crate::{Error, Float, Result, Transform3};
 use alloc::collections::BTreeMap;
 use alloc::string::String;
@@ -91,7 +90,7 @@ impl<T: Float> FrameTree<T> {
                 false => Error::FrameNameClash { frame },
             });
         }
-        all_finite(&parent_to_child)?;
+        parent_to_child.check_finite()?;
         self.places.insert(frame, self.frames.len());
         self.frames.push(Frame {
             name: name.into(),
@@ -111,7 +110,7 @@ impl<T: Float> FrameTree<T> {
             return Err(Error::WorldIsFixed);
         }
         let place = self.place(frame)?;
-        all_finite(&parent_to_child)?;
+        parent_to_child.check_finite()?;
         self.frames[place].parent_to_child = parent_to_child;
         Ok(())
     }
@@ -185,11 +184,6 @@ impl<T: Float> Default for FrameTree<T> {
     fn default() -> Self {
         Self::new()
     }
-}
-
-fn all_finite<T: Float>(pose: &Transform3<T>) -> Result<()> {
-    finite("rotation", pose.rotation.coords.as_slice())?;
-    finite("translation", pose.translation.as_slice())
 }
 
 #[cfg(test)]

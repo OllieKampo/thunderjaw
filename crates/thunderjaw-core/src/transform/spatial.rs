@@ -2,7 +2,8 @@
 
 #[cfg(feature = "serde")]
 use super::stored;
-use crate::{Float, Matrix, Point3, Rotation, Transform2, Twist3, Vector3};
+use crate::error::finite;
+use crate::{Float, Matrix, Point3, Result, Rotation, Transform2, Twist3, Vector3};
 use core::ops::Mul;
 use nalgebra::Quaternion;
 
@@ -48,6 +49,12 @@ pub struct Transform3<T: Float = f64> {
 }
 
 impl<T: Float> Transform3<T> {
+    /// Refuses NaN and infinity, and says where it was.
+    pub(crate) fn check_finite(&self) -> Result<()> {
+        finite("rotation", self.rotation.coords.as_slice())?;
+        finite("translation", self.translation.as_slice())
+    }
+
     /// The pose of a frame at this place in its parent, turned like this.
     pub fn new(rotation: Rotation<T>, translation: Vector3<T>) -> Self {
         Self {
