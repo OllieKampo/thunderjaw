@@ -64,6 +64,7 @@ Nothing.
 - 2026-12-27: in the trial code a place that is NaN could make that walk go on for ever, in a world that still gives a clearance there. Hence criterion 3.
 - 2026-12-27: a map that does not know its clearance refuses every robot with a radius above zero, as in the trial code. "Cannot say" must not become "free".
 - 2026-12-27: whole sizes and not halves, and a capsule's height counts its round ends, as in the agreed sketch. MuJoCo's files hold halves, so its loader converts them.
+- 2026-12-27: the walk adds 1/50 of the radius to each step, where it took the larger of the two before. The bound on the overlap holds for that too, and it asks for the clearance 6.6 times on average and not 7.7 (200,000 ways in the plane, seed 1).
 
 ## Tried and dropped
 

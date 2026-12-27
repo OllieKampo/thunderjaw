@@ -107,19 +107,20 @@ pub trait Occupancy<const D: usize, T: Float = f64> {
     /// width. A radius below zero never fits.
     fn is_sweep_free(&self, from: &Point<T, D>, to: &Point<T, D>, radius: T) -> bool {
         let long = (to - from).norm();
-        let makes_sense = long.is_finite() && radius.is_finite() && radius >= T::zero();
+        let makes_sense = long.is_finite() && radius >= T::zero();
         if !makes_sense || !self.is_segment_free(from, to) {
             return false;
         }
         if radius == T::zero() {
             return true;
         }
-        // Between two places that both have room, a step apart, the robot
-        // overlaps an obstacle by step² / 8 radius at the most: the obstacle
-        // is no nearer than the radius to either, and so no nearer than
-        // √(radius² - step²/4) to the middle. The second part keeps an `f32`
-        // going, in which a short step on a long way would be rounded away.
-        let least = (radius * T::lit(0.02)).larger(long * T::lit(1e-6));
+        // Nothing is nearer than the radius and the room there is, so the
+        // robot may go on by the room, and it goes on by a little more. Then
+        // it overlaps an obstacle by little² / 8 radius at the most: in the
+        // last half of that little the place ahead keeps the obstacle away,
+        // and before it the place behind does. The second part keeps an
+        // `f32` going, in which a short step on a long way is rounded away.
+        let little = (radius * T::lit(0.02)).larger(long * T::lit(1e-6));
         let mut along = T::zero();
         loop {
             let at = match along < long {
@@ -133,7 +134,7 @@ pub trait Occupancy<const D: usize, T: Float = f64> {
             if along >= long {
                 return true;
             }
-            along += room.larger(least);
+            along += room + little;
         }
     }
 

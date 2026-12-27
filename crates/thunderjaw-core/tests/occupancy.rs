@@ -1,5 +1,6 @@
 //! The questions about free space, on worlds whose answers are known.
 
+use std::cell::Cell;
 use std::sync::Arc;
 use thunderjaw_core::{CellState, Float, Occupancy, Point, Point2, Rng, Vector, Vector2};
 
@@ -73,8 +74,13 @@ impl<const D: usize, T: Float> Occupancy<D, T> for Discs<D, T> {
     }
 }
 
-/// The same world, which also knows how far away the discs are.
-struct Measured<'a, const D: usize, T: Float>(&'a Discs<D, T>);
+/// The same world, which also knows how far away the discs are, and counts
+/// how often it is asked for that.
+struct Measured<'a, const D: usize, T: Float>(&'a Discs<D, T>, Cell<u64>);
+
+fn measured<const D: usize, T: Float>(discs: &Discs<D, T>) -> Measured<'_, D, T> {
+    Measured(discs, Cell::new(0))
+}
 
 impl<const D: usize, T: Float> Occupancy<D, T> for Measured<'_, D, T> {
     fn is_free(&self, point: &Point<T, D>) -> bool {
@@ -84,6 +90,7 @@ impl<const D: usize, T: Float> Occupancy<D, T> for Measured<'_, D, T> {
         self.0.is_segment_free(from, to)
     }
     fn clearance(&self, point: &Point<T, D>) -> Option<T> {
+        self.1.set(self.1.get() + 1);
         let far = |(middle, radius): &Disc<D, T>| (point - middle).norm() - *radius;
         let nearest = self.0.0.iter().map(far).fold(T::INFINITY, T::smaller);
         Some(nearest.larger(T::zero()))
@@ -124,6 +131,8 @@ fn a_map_that_knows_only_what_is_free_answers_everything() {
             let hit = world.first_hit(&from, &to);
             assert_eq!(hit.is_none(), world.is_segment_free(&from, &to));
             let Some(hit) = hit else { continue };
+            // It is past the edge and not before it.
+            assert!(!world.is_segment_free(&from, &hit));
             if !free {
                 assert_eq!(hit, from);
                 starts += 1;
@@ -152,11 +161,11 @@ fn a_map_that_knows_only_what_is_free_answers_everything() {
 
 /// Asks whether robots can go along this many ways, and compares each answer
 /// with the truth. Half of the robots pass within 2 mm of touching something.
-/// Gives how many could go, and by what share of its radius the worst of
-/// them overlapped an obstacle.
-fn sweep<const D: usize, T: Float>(ways: u64) -> (u64, f64) {
+/// Gives how many could go, by what share of its radius the worst of them
+/// overlapped an obstacle, and how often the clearance was asked for.
+fn sweep<const D: usize, T: Float>(ways: u64) -> (u64, f64, u64) {
     let mut rng = Rng::new(1);
-    let (mut free, mut worst) = (0, 0.0);
+    let (mut free, mut worst, mut asked) = (0, 0.0, 0);
     let mut discs = Discs::<D, T>::some(&mut rng);
     for i in 0..ways {
         if i % 100 == 0 {
@@ -170,7 +179,8 @@ fn sweep<const D: usize, T: Float>(ways: u64) -> (u64, f64) {
         }
         let radius = T::lit(radius);
         let room = near - radius.to_f64();
-        match Measured(&discs).is_sweep_free(&from, &to, radius) {
+        let world = measured(&discs);
+        match world.is_sweep_free(&from, &to, radius) {
             true => {
                 free += 1;
                 worst = (-room / radius.to_f64()).larger(worst);
@@ -178,8 +188,9 @@ fn sweep<const D: usize, T: Float>(ways: u64) -> (u64, f64) {
             // The last digits of the clearance may take away as much.
             false => assert!(room <= 200.0 * T::default_epsilon().to_f64(), "{room} m"),
         }
+        asked += world.1.get();
     }
-    (free, worst)
+    (free, worst, asked)
 }
 
 #[test]
@@ -190,8 +201,10 @@ fn a_robot_with_a_width_goes_only_where_it_fits() {
         sweep::<3, f32>(4000),
         sweep::<3, f64>(4000),
     ];
-    for (free, worst) in found {
+    for (free, worst, asked) in found {
         assert!(free > 2000, "{free}");
+        // Seven times for each way, so it does not creep.
+        assert!(asked < 4000 * 7, "{asked}");
         assert!(worst < 1.0 / 20_000.0, "1/{}", 1.0 / worst);
     }
 }
@@ -203,24 +216,47 @@ fn a_map_that_cannot_say_how_far_has_no_room_for_a_width() {
     assert!(empty.is_sweep_free(&from, &to, 0.0));
     assert!(!empty.is_sweep_free(&from, &to, 0.1));
     // It does say so here, and there is nothing around.
-    assert!(Measured(&empty).is_sweep_free(&from, &to, 0.1));
+    assert!(measured(&empty).is_sweep_free(&from, &to, 0.1));
 
     let post = Discs(vec![(Point2::new(0.5, 0.2), 0.0)]);
-    let fits = |from, to, radius| Measured(&post).is_sweep_free(from, to, radius);
+    let fits = |from, to, radius| measured(&post).is_sweep_free(from, to, radius);
     assert!(fits(&from, &to, 0.199) && !fits(&from, &to, 0.201));
     // Standing still, and touching.
     assert!(fits(&from, &from, 0.5) && !fits(&from, &from, 0.6));
     assert!(fits(&to, &from, 0.0) && !fits(&to, &from, -0.0001));
     let (left, above) = (Point2::new(0.0, 0.2), Point2::new(0.5, 1.0));
     assert!(!fits(&left, &left, 0.5) && !fits(&above, &above, 0.8));
+}
 
-    // A robot 2 cm wide cannot step over a wire on a way of 100 km, where the
-    // walk takes steps longer than itself.
-    let far = Point2::new(100_000.0, 0.0);
-    for at in 1..100 {
-        let wire = Discs(vec![(Point2::new(f64::from(at) * 973.1, 0.0), 0.001)]);
-        assert!(!Measured(&wire).is_sweep_free(&from, &far, 0.01));
+#[test]
+fn a_long_way_is_walked_to_its_end() {
+    fn check<T: Float>() {
+        let place = |x, y| Point2::new(T::lit(x), T::lit(y));
+        let disc = |x: f64, y, radius| Discs(vec![(place(x, y), T::lit(radius))]);
+        let start = place(0.0, 0.0);
+        for at in 1..100 {
+            // A robot 10 cm wide on a way of 1 km cannot step over a post,
+            // be it a hundredth of a millimetre too near.
+            let post = disc(f64::from(at) * 9.731, 0.04999, 0.0);
+            let goes = |radius| {
+                let radius = T::lit(radius);
+                measured(&post).is_sweep_free(&start, &place(1000.0, 0.0), radius)
+            };
+            assert!(goes(0.04998) && !goes(0.05));
+            // One 2 cm wide cannot step over a wire on a way of 100 km, where
+            // its steps are longer than itself.
+            let wire = disc(f64::from(at) * 973.1, 0.0, 0.01);
+            let end = place(100_000.0, 0.0);
+            assert!(!measured(&wire).is_sweep_free(&start, &end, T::lit(0.01)));
+        }
+        // Far out an `f32` moves on by 8 mm at the least, and this robot
+        // passes by a hair.
+        let wall = disc(99_990.0, 1.0, 0.9);
+        let end = place(100_000.0, 0.0);
+        assert!(measured(&wall).is_sweep_free(&start, &end, T::lit(0.0995)));
     }
+    check::<f32>();
+    check::<f64>();
 }
 
 /// A world that calls every place free and far from everything, also one that
