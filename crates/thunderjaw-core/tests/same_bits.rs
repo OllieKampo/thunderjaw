@@ -59,7 +59,7 @@ const STORED: &[(&str, u64, u64)] = &[
     ("draw happens", 0x4c08bacac13f6927, 0x4c08bacac13f6927),
     ("draw poisson", 0xd4d1d769c16a78a2, 0xd4d1d769c16a78a2),
     ("draw gaussian", 0x697a3e5b29f1f91e, 0x014e51521dd04ac6),
-    ("draw sample", 0x0767c61661a62209, 0xc813c2a4d5e2e18a),
+    ("draw sample", 0x7639354bbdca12fe, 0xf1afbfa51f1d4dd3),
 ];
 
 const HELP: &str = "\
