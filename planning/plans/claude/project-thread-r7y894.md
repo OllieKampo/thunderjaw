@@ -38,7 +38,7 @@
 
 - [x] `fix(core): keep a covariance one in every frame`: step 1
 - [x] `feat(core): add the motion data`: steps 2 and 3
-- [ ] `feat(core): add the small readings`: step 4
+- [x] `feat(core): add the small readings`: step 4
 - [ ] `feat(core): add scans and depth images`: step 5
 - [ ] `feat(core): add point clouds and joints`: step 6
 - [ ] `docs: record the core crate's shared data`: step 7
@@ -52,7 +52,7 @@
 
 ## Next step
 
-The third commit point: step 4.
+The fourth commit point: step 5, with the two rows in `tests/same_bits.rs`.
 
 ## In progress
 

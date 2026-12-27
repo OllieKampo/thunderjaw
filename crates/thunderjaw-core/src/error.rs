@@ -190,6 +190,20 @@ pub(crate) fn finite<T: Float>(part: &'static str, numbers: &[T]) -> Result<()> 
     }
 }
 
+/// Refuses what is not finite or is below zero, and says where it was.
+pub(crate) fn zero_or_more<T: Float>(part: &'static str, numbers: &[T]) -> Result<()> {
+    finite(part, numbers)?;
+    match numbers.iter().position(|&value| value < T::zero()) {
+        None => Ok(()),
+        Some(place) => Err(Error::OutOfRange {
+            part,
+            place: place + 1,
+            value: numbers[place].to_f64(),
+            valid: "zero or more",
+        }),
+    }
+}
+
 /// Refuses NaN and infinity in a list of points, vectors or poses, and says
 /// which of them it was in.
 #[cfg(feature = "alloc")]

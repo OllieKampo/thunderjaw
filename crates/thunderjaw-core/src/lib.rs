@@ -39,6 +39,7 @@ mod transform;
 pub use angles::{Angles, angle_between, wrap_angle};
 #[cfg(feature = "alloc")]
 pub use data::Path;
+pub use data::{Detection, ImuNoise, ImuSample, PositionFix, TrackId, TrackedObject};
 pub use data::{Odometry, VelocityCommand};
 pub use error::{Error, Result};
 #[cfg(feature = "alloc")]

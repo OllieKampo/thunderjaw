@@ -1,7 +1,7 @@
 //! The shared data as it is read from a file or a message, before anything
 //! can use it.
 
-use crate::{Error, Float, Matrix, Result, Transform3, Twist3};
+use crate::{Error, Float, Matrix, Point3, Result, TrackId, Transform3, Twist3, Vector3};
 #[cfg(feature = "alloc")]
 use alloc::vec::Vec;
 use serde::Deserialize;
@@ -50,6 +50,34 @@ checked_when_read! {
         up: T,
         #[serde(default)]
         turn: T,
+    }
+
+    ImuSample {
+        angular_velocity: Vector3<T>,
+        acceleration: Vector3<T>,
+    }
+
+    ImuNoise {
+        density: T,
+        bias_walk: T,
+        start_bias: T,
+    }
+
+    PositionFix {
+        position: Point3<T>,
+        covariance: Matrix<T, 3, 3>,
+    }
+
+    Detection {
+        position: Point3<T>,
+        covariance: Matrix<T, 3, 3>,
+    }
+
+    TrackedObject {
+        id: TrackId,
+        position: Point3<T>,
+        velocity: Vector3<T>,
+        covariance: Matrix<T, 6, 6>,
     }
 }
 

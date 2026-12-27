@@ -5,8 +5,9 @@
 
 use serde::{Serialize, de::DeserializeOwned};
 use std::fmt::Debug;
-use thunderjaw_core::VelocityCommand;
+use thunderjaw_core::{Detection, ImuNoise, ImuSample, PositionFix, TrackId, TrackedObject};
 use thunderjaw_core::{Float, Matrix, Odometry, Path, Rotation, Transform3, Twist3, Vector3};
+use thunderjaw_core::{Point3, VelocityCommand};
 
 fn read<V: DeserializeOwned>(text: &str) -> Result<V, String> {
     toml::from_str(text).map_err(|error| error.message().to_owned())
@@ -107,6 +108,101 @@ fn motion_comes_back() {
     let mut way = path(Some(vec![0.1, 0.2, 0.3]));
     way.poses = vec![level; 3];
     assert_casts!(way, Path);
+}
+
+fn imu<T: Float>() -> ImuSample<T> {
+    ImuSample {
+        angular_velocity: Vector3::new(untidy(0.1), untidy(-0.2), T::zero()),
+        acceleration: Vector3::new(untidy(0.0), untidy(0.3), untidy(9.8)),
+    }
+}
+
+fn noise<T: Float>() -> ImuNoise<T> {
+    ImuNoise {
+        density: untidy(1e-3),
+        bias_walk: T::zero(),
+        start_bias: untidy(1e-2),
+    }
+}
+
+fn fix<T: Float>() -> PositionFix<T> {
+    PositionFix {
+        position: Point3::new(untidy(100.0), untidy(-20.0), untidy(3.0)),
+        covariance: covariance(),
+    }
+}
+
+fn detection<T: Float>() -> Detection<T> {
+    Detection {
+        position: Point3::new(untidy(4.0), untidy(-1.0), untidy(0.5)),
+        covariance: covariance(),
+    }
+}
+
+fn object<T: Float>() -> TrackedObject<T> {
+    TrackedObject {
+        id: TrackId(u32::MAX),
+        position: Point3::new(untidy(4.0), untidy(-1.0), T::zero()),
+        velocity: Vector3::new(untidy(-1.0), untidy(0.5), T::zero()),
+        covariance: covariance(),
+    }
+}
+
+#[test]
+fn small_readings_come_back() {
+    fn check<T: Float>() {
+        comes_back(&imu::<T>());
+        comes_back(&noise::<T>());
+        comes_back(&fix::<T>());
+        comes_back(&detection::<T>());
+        let text = comes_back(&object::<T>());
+        assert!(text.starts_with("id = 4294967295\n"), "{text}");
+        // As a detection from another frame is, too.
+        comes_back(&detection::<T>().to_parent(&pose()));
+    }
+    check::<f32>();
+    check::<f64>();
+    assert_casts!(imu(), ImuSample);
+    assert_casts!(noise(), ImuNoise);
+    assert_casts!(fix(), PositionFix);
+    assert_casts!(detection(), Detection);
+    assert_casts!(object(), TrackedObject);
+}
+
+#[test]
+fn small_readings_are_checked_as_they_are_read() {
+    fn check<T: Float>() {
+        let found = refused::<ImuNoise<T>>("density = 0.1\nbias_walk = -1\nstart_bias = 0");
+        assert_eq!(
+            found,
+            "number 1 of `bias_walk` is -1, and must be zero or more"
+        );
+        let found = refused::<ImuNoise<T>>("density = 0.1\nbias_walk = 1");
+        assert!(found.starts_with("missing field `start_bias`"), "{found}");
+        let found =
+            refused::<ImuSample<T>>("angular_velocity = [0, 0, 0]\nacceleration = [0, nan, 0]");
+        assert!(
+            found.starts_with("number 2 of `acceleration` is NaN,"),
+            "{found}"
+        );
+        // The covariance is written column after column.
+        let bad = "position = [1, 2, 3]\ncovariance = [1, 0, 0, 0.5, 1, 0, 0, 0, 1]";
+        for found in [refused::<PositionFix<T>>(bad), refused::<Detection<T>>(bad)] {
+            assert!(
+                found.contains("which 0.5 at row 1, column 2 breaks"),
+                "{found}"
+            );
+        }
+        let text = toml::to_string(&object::<T>()).unwrap();
+        let bad = text.replace("velocity = [", "velocity = [inf, 0, 0] # ");
+        let found = refused::<TrackedObject<T>>(&bad);
+        assert!(
+            found.starts_with("number 1 of `velocity` is inf,"),
+            "{found}"
+        );
+    }
+    check::<f32>();
+    check::<f64>();
 }
 
 #[test]
