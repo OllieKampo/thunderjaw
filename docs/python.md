@@ -1,6 +1,6 @@
 # Python
 
-Thunderjaw ships a Python package, `thunderjaw`, so that people who work in Python can use the algorithms and the simulator without writing Rust. It is a layer of bindings over the Rust crates, built with PyO3 and maturin as aloy is, and it holds no algorithms of its own.
+Thunderjaw ships a Python package, `thunderjaw`, so that people who work in Python can use the algorithms and the simulator without writing Rust. It is a layer of bindings over the Rust crates, built with PyO3 and maturin, and it holds no algorithms of its own.
 
 ## Decided
 
@@ -8,7 +8,7 @@ These were decided on 14 December 2026:
 
 - **Most features are reachable from Python.** The condition is that this does not lower the quality of Thunderjaw as a whole. Building scenarios and adding assets to the simulation are included.
 - **The bindings sit apart from the crates.** They live in their own crates under `python/`. No published crate depends on PyO3, so the crates keep their `no_std` and `wasm32` builds.
-- **The package follows aloy's patterns.** Imports read `thunderjaw.<area>`, the compiled module is private and named `_core`, large arrays reach NumPy without a copy, type stubs ship in the wheel, and every type is safe on free-threaded Python.
+- **The package has one pattern throughout.** Imports read `thunderjaw.<area>`, the compiled module is private and named `_core`, large arrays reach NumPy without a copy, type stubs ship in the wheel, and every type is safe on free-threaded Python.
 
 The rest of this section is a proposal. The five choices it raised were settled on the same day, and each is marked where it appears and listed in the [decisions](../planning/README.md#the-records).
 
@@ -26,9 +26,9 @@ A feature that cannot be bound inside these rules stays Rust-only, and the packa
 
 ## What each module offers
 
-**Decided (14 December 2026).** The package is one distribution with one compiled module, `thunderjaw._core`, and one sub-package per area, the gym included. aloy ships a distribution per area, which suits packages that share nothing. Thunderjaw's areas pass each other the same transforms, clouds and paths, and PyO3 classes are not shared between separately compiled modules.
+**Decided (14 December 2026).** The package is one distribution with one compiled module, `thunderjaw._core`, and one sub-package per area, the gym included. A distribution per area would suit packages that share nothing, but Thunderjaw's areas pass each other the same transforms, clouds and paths, and PyO3 classes are not shared between separately compiled modules.
 
-Decided (23 December 2026). In Python, Thunderjaw accepts an aloy transform wherever it takes one of its own, and neither package depends on the other. How it does so is a proposal. The bindings recognise a transform by the matrix it can give, not by its class, so they never import aloy. The value becomes a Thunderjaw transform on the way in, and a matrix that is not a rotation and a shift is refused with a `ValueError`. Transforms can also be built from a matrix by hand, and they already give theirs, which carries them to aloy. The exact method to look for is settled with Python track step 1, because aloy's geometry package is designed but has no code yet. No release waits for it.
+Decided (27 December 2026). A function that takes a transform takes one of Thunderjaw's own, and the earlier plan to take another library's as well is dropped. A transform can be built from a 4×4 matrix and gives its own, which carries it to and from other libraries. A matrix that is not a rotation and a shift is refused with a `ValueError`.
 
 As proposed, the training dependencies of the RSL-RL adapter are an optional extra of that one distribution.
 
@@ -65,7 +65,7 @@ Levels 1 and 2 keep every goal of this design. Level 3 has three costs: a call i
 
 ## How the bindings are built
 
-The bindings follow aloy's rules, adjusted where Thunderjaw differs:
+The bindings follow these rules:
 
 - **Python sees concrete types.** Where a Rust API is generic, the binding crate picks the instances it exposes, such as a planner in 2D and in 3D.
 - **Immutable values give views, and mutable objects give copies.** A point cloud or a path is frozen in Python, so NumPy can view its memory safely. A map that is still being updated hands out a snapshot.
@@ -78,10 +78,10 @@ The bindings follow aloy's rules, adjusted where Thunderjaw differs:
 
 | Concern | Proposal |
 | --- | --- |
-| Build | [maturin](https://crates.io/crates/maturin) 1.16 as the build backend, with [PyO3](https://crates.io/crates/pyo3) 0.30 and the [numpy](https://crates.io/crates/numpy) crate 0.30. aloy uses the same PyO3 |
+| Build | [maturin](https://crates.io/crates/maturin) 1.16 as the build backend, with [PyO3](https://crates.io/crates/pyo3) 0.30 and the [numpy](https://crates.io/crates/numpy) crate 0.30 |
 | Python | 3.12 and later, with free-threaded builds a first-class target |
-| Wheels | Three kinds per platform, as in aloy: abi3 for GIL builds from 3.12, cp314t for free-threaded 3.14, and abi3t built on 3.15 |
-| NumPy | NumPy 2 is a required dependency. aloy never requires it, but arrays are the natural form of clouds, maps and batches |
+| Wheels | Three kinds per platform: abi3 for GIL builds from 3.12, cp314t for free-threaded 3.14, and abi3t built on 3.15 |
+| NumPy | NumPy 2 is a required dependency, because arrays are the natural form of clouds, maps and batches |
 | Environment | uv, with the Python checks added to the workspace's one check command |
 | Checks | pytest, doctests, mypy in strict mode, stubtest against the compiled module, the full suite on free-threaded interpreters, and the parity test of rule 4 |
 
@@ -118,7 +118,6 @@ python/
 - **Generics are bound at fixed types.** Each planner is one Python class that takes any world: the simulator's world, a map type, or an occupancy array from NumPy as a `CellMap`. The number of coordinates in the start chooses between 2D and 3D.
 - **Traits become base classes.** `Tracker`, `MotionModel`, `MeasurementModel` and `Sensor` each have a Python base class. A subclass is wrapped in a Rust adapter that calls back into Python on each step.
 - **Views are tied to their owner.** A NumPy view holds a reference to the frozen object it came from, so the memory outlives the array.
-- **Transforms from aloy are accepted.** Decided (23 December 2026): any argument that takes a Thunderjaw transform also takes an aloy one, and neither package depends on the other. A proposal: convert.rs reads the matrix the object gives and builds the Thunderjaw transform from it, in one place that every area shares.
 
 The sketch below shows the three levels of adding to a simulation from Python. Names and signatures are a starting point.
 
@@ -132,7 +131,7 @@ The Python package grows beside phases 2 to 4, one step per release. It was deci
 
 | Step | Ships with | Python gains | Gate |
 | --- | --- | --- | --- |
-| 1\. Packaging and core | 0.5.0 | The binding crate and the maturin build under `python/`; `thunderjaw.core` with NumPy views, taking an aloy transform wherever it takes its own (decided 23 December 2026); stubs written from the Rust code, one file per area (decided 25 December 2026), and their checks; all three wheel kinds built in CI | The wheel installs and imports on GIL and free-threaded interpreters, a point cloud reaches NumPy without a copy, and `stubtest` passes |
+| 1\. Packaging and core | 0.5.0 | The binding crate and the maturin build under `python/`; `thunderjaw.core` with NumPy views; stubs written from the Rust code, one file per area (decided 25 December 2026), and their checks; all three wheel kinds built in CI | The wheel installs and imports on GIL and free-threaded interpreters, a point cloud reaches NumPy without a copy, and `stubtest` passes |
 | 2\. Navigation and scenarios | 0.6.0 | `sim`, `filters`, `tracking`, `planning`, `control` and `nav`; scenarios built, saved and run from Python; controllers and filter models written as Python classes, on the run-time-sized filters that the filters crate gains in this release; experiments run from Python through thunderjaw.lab, with objectives written as Python functions; the first release on PyPI | The 0.4.0 gate scenario is built and run from a Python script, and its log matches the Rust run with the same seed |
 | 3\. Models and terrain | 0.7.0 | `dynamics`; robot models loaded or built in code; terrain from height arrays; sensors and kinematic robots written as Python classes | The quadruped's model loads and stands from Python, and the run matches the Rust one |
 | 4\. Training | 0.8.0 | `gym`, with the RSL-RL adapter | The 0.8.0 gate, which already trains from Python |

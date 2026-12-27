@@ -31,7 +31,7 @@ The simulator and the algorithm crates never import each other, so everything th
 
 | Type | Holds | Produced by | Consumed by |
 | --- | --- | --- | --- |
-| `Transform2`, `Transform3` | A rigid transform, named and shaped like aloy's | All | All |
+| `Transform2`, `Transform3` | A rigid transform, named for the step it takes | All | All |
 | `Stamped<T>` | A value with its time and frame | All | All |
 | `Odometry` | Pose and twist | `sim`, `slam` | `filters`, `control` |
 | `ImuSample` | Angular velocity and linear acceleration | `sim` | `filters` |
@@ -52,7 +52,7 @@ The simulator and the algorithm crates never import each other, so everything th
 | `Path` | An ordered list of poses, with an optional speed at each | `planning` | `control` |
 | `Shape`, `Solid` | A box, a ball, a post or a post with round ends, and where it is | Worlds, robots and model files | `sim`, `dynamics` |
 
-**Decided (22 December 2026).** Transforms are named as in aloy, so `world_to_body` is the step from the world to the body. Shared poses and positions are always 3D, and planar algorithms flatten them. `Occupancy` takes its dimension and number type as parameters. A `Path` can carry a speed at each pose. There is one `Gaussian<N>`, in `core`, and the filters use it. Frames are checked only in `Framed` and `FrameTree`, by an id hashed from the frame's name. `Command` can carry joint targets from 0.6.0. Python sees `f64` everywhere except the gym's `f32` arrays. nalgebra's own switch fixes one software maths library on every platform.
+**Decided (22 December 2026).** A transform is named for its step, so `world_to_body` is the step from the world to the body. Shared poses and positions are always 3D, and planar algorithms flatten them. `Occupancy` takes its dimension and number type as parameters. A `Path` can carry a speed at each pose. There is one `Gaussian<N>`, in `core`, and the filters use it. Frames are checked only in `Framed` and `FrameTree`, by an id hashed from the frame's name. `Command` can carry joint targets from 0.6.0. Python sees `f64` everywhere except the gym's `f32` arrays. nalgebra's own switch fixes one software maths library on every platform.
 
 Six traits carry the connections between crates. Signatures are simplified.
 

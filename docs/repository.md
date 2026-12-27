@@ -80,7 +80,7 @@ No algorithm crate depends on the simulator, and only the gym crate, and the sim
 | `thunderjaw-core` | None | `nalgebra`, `rand_chacha` | Yes | Yes |
 | `thunderjaw-filters` | `core` | `nalgebra` | Yes | Yes |
 | `thunderjaw-tracking` | `core`, `filters` | `nalgebra` | No | Yes |
-| `thunderjaw-cloud` | `core` | `nalgebra`, `aloy-geometry-core`, `aloy-structures-core` | No | Yes |
+| `thunderjaw-cloud` | `core` | `nalgebra` | No | Yes |
 | `thunderjaw-mapping` | `core` | `nalgebra` | No | Yes |
 | `thunderjaw-slam` | `core`, `filters`, `cloud`, `mapping` | `nalgebra` | No | Yes |
 | `thunderjaw-planning` | `core` | `nalgebra` | No | Yes |
@@ -93,7 +93,7 @@ No algorithm crate depends on the simulator, and only the gym crate, and the sim
 | `thunderjaw-lab` | `core`, and `sim` behind a feature | `nalgebra`, `serde`, `serde_json`, `toml` | No | Yes |
 | `thunderjaw` | All, one feature each | None | Follows the features on | Follows the features on |
 
-The `wasm32` column is the target, not a result. For `cloud`, `sim` and `dynamics` it depends on aloy's point index, `parry3d` and the model readers building there, which is one of the dependency checks listed in the [overview](overview.md#open-questions).
+The `wasm32` column is the target, not a result. For `sim` and `dynamics` it depends on `parry3d` and the model readers building there, which is one of the dependency checks listed in the [overview](overview.md#open-questions).
 
 `serde` is left out of the table because every crate offers it as an optional feature.
 
@@ -128,6 +128,6 @@ The binding crate under `python/` is left out of the table because it is not pub
 | Rust | 2024 edition, stable toolchain only. The published crates support Rust 1.89 and later, raised only in a new release and only when something needed asks for more (decided 26 December 2026) |
 | Names | Check that `thunderjaw` and the `thunderjaw-*` names are free on crates.io and the Python package name is free on PyPI, and reserve them before the first release. Checked 21 December 2026: all free. Checked again on 25 December 2026: still all free. crates.io does not allow a crate that only holds a name, so `thunderjaw` and `thunderjaw-core` are held from 0.1.0 and each other name once its crate is published (decided 26 December 2026). |
 | Python package | One distribution named thunderjaw with its own version, released to PyPI from CI by trusted publishing; the binding crate is never published to crates.io |
-| Python versions | 3.12 and later, with free-threaded builds a first-class target, as in aloy |
+| Python versions | 3.12 and later, with free-threaded builds a first-class target |
 
 **Decided (22 December 2026).** Until its builds are signed the app has no updater, and it shows a link when a new version is out. The macOS builds carry an ad hoc signature from 0.4.0, which Macs with Apple silicon need before they will run an app; this is not the Developer ID signing that comes before 1.0.0. The route for signing the Windows builds is chosen when signing work starts, before 1.0.0, because prices and rules may have changed by then. Whether the app updates itself once its builds are signed is not decided.
