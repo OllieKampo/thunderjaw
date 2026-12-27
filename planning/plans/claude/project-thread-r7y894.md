@@ -36,7 +36,7 @@
 
 ## Commit points
 
-- [ ] `feat(core): add the questions about free space`: step 1
+- [x] `feat(core): add the questions about free space`: step 1
 - [ ] `feat(core): add shapes and solids`: step 2
 - [ ] `test(core): hold the conventions page to tests`: step 3
 - [ ] `docs: record free space and shapes`: step 4
@@ -50,7 +50,7 @@
 
 ## Next step
 
-The first commit point: `src/occupancy.rs`.
+The second commit point: `src/shape.rs`.
 
 ## In progress
 

@@ -21,6 +21,8 @@
 //!   and `PointCloud` are what its sensors give, and a [`TrackedObject`] is
 //!   what a tracker makes of them. `JointState` and `JointCommand` are about
 //!   its joints. Each has a `validate` that says what is wrong with a value.
+//! - [`Occupancy`] is what planners ask a world or a map: whether a place or
+//!   a way is free, and how far it is to the nearest obstacle.
 //! - [`Error`] says why something was refused.
 //!
 //! It builds without the standard library when the `std` feature is off,
@@ -39,6 +41,7 @@ mod error;
 mod frame;
 mod math;
 mod noise;
+mod occupancy;
 mod time;
 mod transform;
 
@@ -56,6 +59,7 @@ pub use math::{Float, GRAVITY, Matrix, Point, Point2, Point3, Rotation, Vector, 
 /// from, so that a user's own code has the same version.
 pub use nalgebra;
 pub use noise::{Gaussian, Rng};
+pub use occupancy::{CellState, Occupancy};
 pub use time::{Duration, Time};
 pub use transform::{Transform2, Transform3, Twist2, Twist3};
 
