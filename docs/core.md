@@ -7,8 +7,8 @@ Release 0.1.0. The crate holds types and no algorithms, but four of its parts ca
 Types only, with no algorithms. `PointCloud` and the other growable types need `alloc`; everything else works without it.
 
 ```text
-math.rs          Float (the number every crate is generic over), vector and matrix aliases over nalgebra, angle wrapping
-angles.rs        Angles: which numbers of a vector are angles; filters and control both use it
+math.rs          Float (the number every crate is generic over), vector and matrix aliases over nalgebra
+angles.rs        Wrapping an angle, the turn between two, and Angles: which numbers of a vector are angles; filters and control both use it
 transform.rs     Transform2, Transform3
 frame.rs         FrameTree (transform between any two named frames), FrameId, Stamped<T>
 time.rs          Time, Duration (nanosecond counts)
@@ -146,6 +146,8 @@ Every type and algorithm is generic over one trait, `Float`, and `f64` is the de
 pub trait Float: nalgebra::RealField + Copy + Default + private::Sealed {
     fn lit(value: f64) -> Self;  // a constant written in the source, such as T::lit(0.5)
     fn to_f64(self) -> f64;
+    fn larger(self, other: Self) -> Self;  // in place of max, which may return either zero
+    fn smaller(self, other: Self) -> Self;
     const INFINITY: Self;  // what a sensor reports when nothing was hit
     const BITS: u32;  // binary digits: 24 or 53
 }
@@ -153,6 +155,7 @@ pub trait Float: nalgebra::RealField + Copy + Default + private::Sealed {
 
 - **Decided (26 December 2026).** Only `f32` and `f64` implement it. It can therefore gain a method without breaking anyone, and both types are tested everywhere. Opening it to other types later, such as dual numbers for exact derivatives, would break nobody.
 - **Where the two types meet (decided 26 December 2026).** An algorithm stays in one type from start to end, and nothing converts on its own. Every shared type has a `cast`, used only at an edge: the simulator's world, which is always `f64`, the gym's `f32` arrays, the [frames sent to the app](app.md#how-an-app-is-built), and files and messages in another program's format.
+- **nalgebra comes along (decided 26 December 2026).** The crate passes on the nalgebra it uses, as `thunderjaw_core::nalgebra`, so a user's own code has the version that our functions take.
 - **The catch of a default type.** `Transform3::from_translation(2.0, 1.0, 0.5)` is `f64` with nothing said, but a bare `Transform3::identity()` does not compile until something fixes its type, so examples write `Transform3::<f64>::identity()`.
 
 ## The velocity command (`VelocityCommand`)
@@ -203,16 +206,18 @@ Every random draw in Thunderjaw comes from a generator the caller hands in, so a
 - **How it works.** `Rng` wraps one named generator algorithm from the `rand` family. A scalar Gaussian is drawn directly. A multivariate Gaussian is drawn as the mean plus the Cholesky factor of the covariance times a vector of unit normals.
 - **Streams.** A child generator is derived from a parent seed and an index, so each sensor and each training environment owns a stream that does not depend on the order in which the others are stepped.
 - **Decided (19 December 2026).** The generator is ChaCha8, fixed by name and never taken from `rand`'s default, because `rand` does not promise that its default generator stays the same between versions. ChaCha8's output is defined by a published algorithm, so a seed means the same run on every version and platform.
-- **Limits.** The same seed gives the same result on the same build, and on every platform as the next section says. How Thunderjaw's own draws are made from ChaCha8 is a proposal, settled when 0.2.0 starts.
+- **Limits.** The same seed gives the same result on the same build, and on every platform as the next section says. How Thunderjaw's own draws are made from ChaCha8 is a proposal, settled in 0.1.0 before the generator is built.
 - **Follows.** Box and Muller (1958) or the ziggurat method of Marsaglia and Tsang (2000) for the normal draw, whichever the chosen `rand` distribution uses.
 
 ## The same result on every platform
 
-The same source and the pinned toolchain give the same result on x86-64, aarch64 and wasm32. This covers every crate that computes, which is all but `link` (decided 22 and 26 December 2026). Rust leaves the precision of `sin`, `exp` and their kind open, so four rules keep the promise.
+The same source and the pinned toolchain give the same result on x86-64, aarch64 and wasm32. This covers every crate that computes, which is all but `link` (decided 22 and 26 December 2026). Rust leaves the precision of `sin`, `exp` and their kind open, so six rules keep the promise.
 
 - **One maths library.** nalgebra is built with `libm-force`, so every function called on a `T: Float` comes from the `libm` crate on every target. parry3d has a switch of its own for the same.
-- **No platform maths.** `x.sin()` on a plain `f64` goes to the platform's library. Clippy refuses it and its kind (`disallowed-methods`). Square roots and rounding are exact everywhere and stay allowed.
-- **No fast matrix kernels.** nalgebra's `std` feature brings matrix products that choose their instructions by processor. No build of ours turns it on.
+- **No platform maths.** `x.sin()` on a plain `f64` goes to the platform's library. Clippy refuses it and its kind (`clippy.toml` lists them). Square roots and rounding are exact everywhere and stay allowed.
+- **No `max` or `min` of floats (decided 26 December 2026).** Of zero and minus zero, Rust lets them return either: `max(0.0, -0.0)` gave -0 on x86-64 and 0 on aarch64, and an `atan2` after it turned that into a whole turn. `larger` and `smaller` on `Float` put minus zero first. Clippy refuses the others, those of nalgebra's `RealField` and `Matrix` included.
+- **No fast matrix kernels.** nalgebra's `std` feature brings matrix products that choose their instructions by processor. No build of ours turns it on, and `just rules` checks that none does.
+- **Stored results.** A test in `core` holds each maths function to the bits it gave when they were stored, in both types. CI runs it on Linux, macOS and Windows, so on Intel and on ARM.
 - **A run to compare.** Each covered crate has a run whose result CI compares across the platforms, from 0.2.0. A NaN is compared as a NaN and not by its bits, which Rust leaves open.
 
 What it costs, measured with the trial code on 26 December 2026. One run of each on an Intel Xeon at 2.1 GHz with Rust 1.101.0 and nalgebra 0.35.0, compared with each platform's own maths and the kernels on:

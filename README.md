@@ -8,11 +8,11 @@ writing Rust.
 
 > **Status: early.** Nothing is released yet. The workspace, the checks
 > and the development workflow are in place, and
-> [`thunderjaw-core`](crates/thunderjaw-core/) is an empty crate. The
-> design is in [`docs/`](docs/README.md), and the twelve releases that
-> lead to 1.0.0 are in [`planning/`](planning/README.md). The
-> [API sketches](docs/sketches/README.md) try the planned API in code, and
-> [Views of the app](docs/views.md) draws each view.
+> [`thunderjaw-core`](crates/thunderjaw-core/), the first crate, is being
+> built. The design is in [`docs/`](docs/README.md), and the twelve
+> releases that lead to 1.0.0 are in [`planning/`](planning/README.md).
+> The [API sketches](docs/sketches/README.md) try the planned API in code,
+> and [Views of the app](docs/views.md) draws each view.
 
 ## Developing
 
@@ -21,7 +21,8 @@ You need [Rust](https://rustup.rs), [uv](https://docs.astral.sh/uv/) and
 `rust-toolchain.toml`.
 
 ```sh
-just check    # everything CI checks
+just check    # what CI checks on every system
+just oldest   # the tests on the oldest Rust version we support
 just status   # the branch, its plan and the open milestones
 ```
 

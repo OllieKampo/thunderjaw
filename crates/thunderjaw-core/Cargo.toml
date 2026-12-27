@@ -4,6 +4,7 @@ description = "The shared types every Thunderjaw crate builds on."
 readme = "README.md"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
@@ -13,7 +14,10 @@ publish = false
 [features]
 default = ["std"]
 std = ["alloc"]
-alloc = []
+alloc = ["nalgebra/alloc"]
+
+[dependencies]
+nalgebra.workspace = true
 
 [lints]
 workspace = true

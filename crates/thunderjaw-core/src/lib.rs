@@ -1,7 +1,12 @@
 //! The shared types every Thunderjaw crate builds on. Types only, no
 //! algorithms.
 //!
-//! The crate is empty so far: its first types arrive with release 0.1.0.
+//! - [`Float`] is the number every type is generic over, `f32` or `f64`.
+//! - [`Vector`], [`Matrix`], [`Point`] and [`Rotation`] are nalgebra's
+//!   types, under the names the rest of Thunderjaw uses.
+//! - [`wrap_angle`], [`angle_between`] and [`Angles`] keep angles in
+//!   (-π, π], in radians.
+//!
 //! It builds without the standard library when the `std` feature is off,
 //! and without an allocator when `alloc` is off too.
 #![no_std]
@@ -10,3 +15,17 @@
 extern crate alloc;
 #[cfg(feature = "std")]
 extern crate std;
+
+mod angles;
+mod math;
+
+pub use angles::{Angles, angle_between, wrap_angle};
+pub use math::{Float, GRAVITY, Matrix, Point, Point2, Point3, Rotation, Vector, Vector2, Vector3};
+/// The nalgebra that Thunderjaw's functions take their vectors and matrices
+/// from, so that a user's own code has the same version.
+pub use nalgebra;
+
+/// Runs the README's example as a test.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

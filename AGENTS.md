@@ -14,14 +14,15 @@ before changing the crate. A folder with rules of its own has its own
 
 | Command | Does |
 | --- | --- |
-| `just check` | Everything CI checks. A change is done when this passes |
+| `just check` | Everything CI checks but `just oldest`. A change is done when this passes |
+| `just oldest` | Tests on the oldest supported Rust |
 | `just test core` | One crate's tests |
 | `just fmt` | Formats the Rust |
 | `just targets` | Builds for a Cortex-M4F without the standard library, and for the browser |
 | `just rules` | Checks the word limits, the records, the crates and the links |
 | `just status` | The branch, its plan and the open milestones |
 
-Without `just`, as in a cloud session: `uvx --from rust-just just check`.
+Without `just`, as in cloud sessions: `uvx --from rust-just just check`.
 
 ## Where things live
 
@@ -38,8 +39,8 @@ Without `just`, as in a cloud session: `uvx --from rust-just just check`.
 - `tools/`: the scripts behind the `just` recipes.
 - `.claude/`: the skills, the agents and the hooks of this workflow.
 
-The app, the demos, the scenarios and the Python package get their
-folders, and a line here, when they are built.
+The app, demos, scenarios and Python package get a folder, and a line
+here, when built.
 
 ## Rules no tool checks
 
@@ -97,5 +98,5 @@ folders, and a line here, when they are built.
   bug found while doing something else becomes an issue, and the branch
   at hand carries on.
 
-Follow a skill whether or not your tool loads skills: each is a short
-Markdown file in `.claude/skills/<name>/SKILL.md`.
+Follow a skill even if your tool does not load skills: each is
+`.claude/skills/<name>/SKILL.md`.

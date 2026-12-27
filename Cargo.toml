@@ -12,9 +12,20 @@ exclude = ["sketches"]
 # `just rules` refuses a crate with a version of its own.
 version = "0.1.0"
 edition = "2024"
+# The oldest Rust the published crates support, which `just oldest` tests.
+# Raising it is a decision for planning/decisions/project.md, and users read
+# about it in the changelog.
+rust-version = "1.89"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/OllieKampo/thunderjaw"
 authors = ["Ollie Kampo"]
+
+[workspace.dependencies]
+# Every result is the same on every platform, so both choices matter.
+# libm-force takes sin, exp and the rest from the libm crate everywhere.
+# Without the default features, "std" is off: it brings matrix kernels that
+# pick their instructions by processor. `just rules` holds both.
+nalgebra = { version = "0.35", default-features = false, features = ["libm-force"] }
 
 [workspace.lints.rust]
 missing_docs = "warn"

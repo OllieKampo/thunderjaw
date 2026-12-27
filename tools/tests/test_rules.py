@@ -95,6 +95,7 @@ None.
 CRATE = """[package]
 name = "thunderjaw-core"
 version.workspace = true
+rust-version.workspace = true
 publish = false
 
 [lints]
@@ -301,8 +302,12 @@ class Crates(Repository):
         self.assertEqual(rules.check_crates(self.root), [])
 
     def test_a_version_of_its_own_is_refused(self) -> None:
-        self.crate(CRATE.replace("version.workspace = true", 'version = "0.2.0"'))
-        self.assert_problem(rules.check_crates(self.root), "version.workspace = true")
+        self.crate(CRATE.replace("\nversion.workspace = true", '\nversion = "0.2.0"'))
+        self.assert_problem(rules.check_crates(self.root), "(version.workspace = true)")
+
+    def test_an_oldest_rust_version_of_its_own_is_refused(self) -> None:
+        self.crate(CRATE.replace("rust-version.workspace = true\n", ""))
+        self.assert_problem(rules.check_crates(self.root), "rust-version.workspace")
 
     def test_a_crate_needs_a_row_in_the_dependency_table(self) -> None:
         self.crate(CRATE.replace("thunderjaw-core", "thunderjaw-new"), "thunderjaw-new")
@@ -329,6 +334,38 @@ class Crates(Repository):
         problems = rules.check_crates(self.root)
         self.assert_problem(problems, "exact copy of the root LICENSE-MIT")
         self.assert_problem(problems, "has no keywords")
+
+
+class SameEverywhere(unittest.TestCase):
+    def problems(self, *features: str) -> list[str]:
+        """Check a build with one crate beside nalgebra, which has these."""
+        return rules.check_same_everywhere(
+            {
+                "packages": [
+                    {"id": "core", "name": "thunderjaw-core", "version": "0.1.0"},
+                    {"id": "maths", "name": "nalgebra", "version": "0.35.0"},
+                ],
+                "resolve": {
+                    "nodes": [
+                        {"id": "core", "features": ["std"]},
+                        {"id": "maths", "features": list(features)},
+                    ]
+                },
+            }
+        )
+
+    def test_one_maths_library_and_no_kernels_pass(self) -> None:
+        self.assertEqual(self.problems("alloc", "libm-force"), [])
+
+    def test_the_kernels_are_refused(self) -> None:
+        problems = self.problems("libm-force", "std")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("feature std of nalgebra 0.35.0", problems[0])
+
+    def test_the_platform_s_maths_is_refused(self) -> None:
+        problems = self.problems("alloc")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("without libm-force", problems[0])
 
 
 class Links(Repository):
