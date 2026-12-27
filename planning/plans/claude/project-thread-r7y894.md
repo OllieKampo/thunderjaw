@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-r7y894`
 
-**Status:** Draft
+**Status:** Agreed 2026-12-27
 
 **Part of:** phase 3 of the [core crate's roadmap](../../roadmaps/core.md), for G8 of [0.1.0](../../milestones/0.1.md)
 
@@ -57,7 +57,7 @@ The core page says how each draw is made, step by step. The README, the changelo
 
 ## Next step
 
-Refine the plan with the developer.
+Step 1, the error type.
 
 ## In progress
 
@@ -65,6 +65,7 @@ Nothing.
 
 ## Decisions
 
+- 2026-12-27: the developer agreed the plan, chose our own draws with the ziggurat over Box and Muller and over the `rand` crates, and asked for the pull request to be opened once the branch is reviewed.
 - 2026-12-27: the ziggurat was tried on a billion draws. Mean -3.5e-5, variance 1.00004, skew sum -2e-4 and fourth moment 3.0001 were all within 1.7 standard errors, and chi-squared over 1,000 bins was 940 where 999 ± 45 is expected.
 - 2026-12-27: 98.5% of its draws use one word, one multiplication and one comparison. The others compare with an exponential, and only 0.03% return a logarithm. So a new version of `libm` can hardly change a stored draw. With Box and Muller each draw is a logarithm and a cosine.
 - 2026-12-27: speeds of one `f64` normal draw on an Intel Xeon at 2.8 GHz: Box and Muller 36.5 ns, this ziggurat 8.1 ns, `rand_distr` 6.5 ns. A child takes 56 ns. The root of a 6 by 6 covariance takes 246 ns, and of a 15 by 15 one 1.8 µs, against 3.7 µs in the trial code.
@@ -78,6 +79,5 @@ Nothing.
 
 ## Open questions
 
-- How are the draws made from ChaCha8? Recommended: our own conversions with the ziggurat, as in step 3. The others are Box and Muller in our own code, which is simpler and four times slower, and `rand` with `rand_distr`, whose values may change.
 - Assumption: normal numbers are drawn in `f64` for both types, which on a microcontroller without `f64` hardware is slow. No crate draws noise there.
 - Assumption: a covariance may have no variance in some direction, such as sideways for wheels that cannot slide.
