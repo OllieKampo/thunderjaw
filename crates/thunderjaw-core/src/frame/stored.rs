@@ -4,7 +4,7 @@
 
 use super::{FrameId, FrameTree};
 use crate::transform::stored;
-use crate::{Float, Result, Transform3};
+use crate::{Error, Float, Result, Transform3};
 use alloc::{format, string::String, vec::Vec};
 use serde::{Deserialize, Serialize, Serializer};
 
@@ -43,9 +43,15 @@ impl<T: Float> TryFrom<Vec<Read<T>>> for FrameTree<T> {
         let mut tree = Self::new();
         for frame in frames {
             let (parent, name) = (frame.parent, frame.name);
-            Transform3::try_from(frame.parent_to_child)
-                .and_then(|pose| tree.add(FrameId::named(&parent), &name, pose))
-                .map_err(|why| format!("frame `{name}`, which hangs from `{parent}`: {why}"))?;
+            // `add` only sees the parent's number, which another frame may
+            // have. Here the name is known as well.
+            let id = FrameId::named(&parent);
+            let added = match tree.name(id) {
+                Some(other) if other != parent => Err(Error::FrameNameClash { frame: id }),
+                _ => Transform3::try_from(frame.parent_to_child)
+                    .and_then(|pose| tree.add(id, &name, pose)),
+            };
+            added.map_err(|why| format!("frame `{name}`, which hangs from `{parent}`: {why}"))?;
         }
         Ok(tree)
     }

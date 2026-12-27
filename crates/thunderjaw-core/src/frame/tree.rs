@@ -167,6 +167,13 @@ impl<T: Float> FrameTree<T> {
         }
     }
 
+    /// The name of a frame, if one with its number is in the tree.
+    #[cfg(feature = "serde")]
+    pub(super) fn name(&self, frame: FrameId) -> Option<&str> {
+        let place = self.places.get(&frame)?;
+        Some(&self.frames[*place].name)
+    }
+
     fn place(&self, frame: FrameId) -> Result<usize> {
         let place = self.places.get(&frame).copied();
         place.ok_or(Error::UnknownFrame { frame })

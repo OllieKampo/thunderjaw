@@ -68,7 +68,7 @@ pub enum Error {
         /// The one that was added.
         frame: FrameId,
     },
-    /// A frame was added whose name has the same number as another name.
+    /// A frame's name has the same number as another name in the tree.
     FrameNameClash {
         /// The number that both have.
         frame: FrameId,
@@ -122,8 +122,8 @@ impl fmt::Display for Error {
             ),
             Self::FrameNameClash { frame } => write!(
                 f,
-                "every frame's name needs a number of its own, and this one and another in the \
-                 tree both have {}, so one needs another name",
+                "every frame's name needs a number of its own, and two names here have the \
+                 same one, {}, so one of them has to change",
                 frame.as_u32()
             ),
             Self::WorldIsFixed => write!(

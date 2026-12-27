@@ -340,6 +340,15 @@ fn a_frame_tree_is_a_list_of_names_and_is_checked() {
                 "frame `world`, which hangs from `world`: ",
                 "is there already",
             ),
+            // The parent is missing, and another frame has its number.
+            (
+                &[
+                    ("world", "rover17/front_right_foot", "0.0"),
+                    ("rover1116/rear_right_calf", "claw", "0.0"),
+                ],
+                "frame `claw`, which hangs from `rover1116/rear_right_calf`: ",
+                "two names here have the same one, 383784447",
+            ),
             (
                 &[("world", "rover", "nan")],
                 "frame `rover`, which hangs from `world`: ",
