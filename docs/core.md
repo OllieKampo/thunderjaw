@@ -1,6 +1,6 @@
 # thunderjaw-core
 
-Release 0.1.0. The crate holds types and no algorithms, but four of its parts carry mathematics that every other crate inherits. The data types and the `Occupancy` trait are listed on the crate pages.
+Release 0.1.0. The crate holds types and no algorithms, but four of its parts carry mathematics that every other crate inherits. The data types have a section of their own, and the `Occupancy` trait is described with the other traits.
 
 ## Modules
 
@@ -15,7 +15,7 @@ time.rs          Time, Duration (nanosecond counts)
 noise.rs         Rng (seeded ChaCha8), Gaussian<N>: mean and covariance, also the filters' state; sampling helpers
 data/
 ├── motion.rs    Odometry, VelocityCommand (forward, sideways, up, turn rate; shared by trackers, local planner and gym), Path
-├── sensing.rs   ImuSample, ImuNoise, PositionFix, Detection, TrackedObject and TrackId, LaserScan, DepthImage, PointCloud, RangeBearing (0.3.0)
+├── sensing.rs   ImuSample, ImuNoise, PositionFix, Detection, TrackedObject and TrackId, LaserScan, CameraIntrinsics, DepthImage, PointCloud, RangeBearing (0.3.0)
 ├── joints.rs    JointState, JointCommand, FootContacts (0.6.0)
 ├── command.rs   Command (0.2.0); here so link needs only core (decided)
 ├── telemetry.rs Telemetry, Activity, GroundTruth (0.11.0); here for the same reason
@@ -35,13 +35,14 @@ The simulator and the algorithm crates never import each other, so everything th
 | `Stamped<T>` | A value with its time and frame | All | All |
 | `Odometry` | Pose and twist | `sim`, `slam` | `filters`, `control` |
 | `ImuSample` | Angular velocity and linear acceleration | `sim` | `filters` |
+| `ImuNoise` | How noisy a gyroscope or an accelerometer is | A robot's settings | `sim`, `filters` |
 | `PositionFix` | A position with its covariance | `sim` | `filters` |
 | `Detection` | A measured target position with its covariance | `sim`, `cloud` | `tracking` |
 | `TrackedObject` | A followed target's id, position and velocity, with their covariance | `tracking` | `planning`, `nav` |
 | `LaserScan` | Ranges at even angular steps | `sim` | `mapping`, `slam` |
-| `DepthImage` | Ranges on a camera's pixel grid, with the camera's intrinsics | `sim` | `cloud` |
+| `DepthImage` | The depth at each pixel, with the camera's `CameraIntrinsics` | `sim` | `cloud` |
 | `RangeBearing` | Range and bearing to a known landmark, with their noise (0.3.0) | `sim` | `filters` |
-| `PointCloud` | Points with optional normals and intensity | `sim`, `cloud` | `cloud`, `mapping`, `slam` |
+| `PointCloud` | Points with optional normals, intensities and ages, and where the sensor was | `sim`, `cloud` | `cloud`, `mapping`, `slam` |
 | `JointState` | Joint positions, velocities and efforts | `sim` | `control`, `gym` |
 | `JointCommand` | Joint targets or torques | `control`, `gym` | `sim` |
 | `FootContacts` | Which feet touch the ground, with each contact force (0.6.0) | `sim` | `dynamics`, `gym` |
@@ -174,6 +175,19 @@ What a robot's body is asked to do. The path trackers, the dynamic window planne
 - **What the sender sees.** Nothing says that a command was slowed. It shows in the odometry.
 - **How long it holds.** Until the next command. One that is not finite is refused, and the robot carries on with the one before.
 
+## The shared data (`data/`)
+
+Plain values with public fields, in the units, frames and orders of the [conventions](conventions.md). A type that holds a list needs `alloc`, and the others build without it.
+
+- **Checks (decided 27 December 2026).** The fields are public, so a value that a program made may hold anything. `validate` says what is wrong with one: the part, the place in it, what is there and what is valid. A function that needs a sound value calls it first, and a stored value goes through it as it is read. It refuses a number that is not finite, a matrix that is no covariance, lists that do not have one entry for each point, pixel, pose or joint, and a noise, a sweep or a focal length that makes no sense.
+- **Ranges (decided 27 December 2026).** A range is a distance from the shortest to the longest that the sensor can measure, or one of three values: infinity where nothing was hit, minus infinity where it was too near, and NaN where the reading was lost. Any other number is refused. Many drivers give 0 for a lost beam, and that would be a wall at the sensor. A depth image has no limits, so its depths only have to be above zero.
+- **Scans.** A beam has an `angle`, positive anticlockwise from the sensor's x axis, and an `age`, how long before the scan's own time it was taken. The last beam is taken at that time.
+- **Cameras.** `ray` gives where something is that a pixel shows at a depth of one metre, in the camera's frame. A depth is measured along the camera's x axis and not along the ray, so a flat wall straight ahead has one depth.
+- **To another frame.** `to_parent` moves a `Detection` with its covariance, and a `PointCloud` with its normals and the place it was seen from. It counts the pose as certain. A cloud goes by a matrix, which took a third of the time of the quaternion or less for 100,000 points.
+- **Joints.** A `JointState` leaves its velocities or its efforts empty where they were not measured. A `JointCommand` can be matched without a last arm for the rest, so a driver that does not know a new kind does not compile.
+- **Stored.** By the names of the fields. In a format that people can read, the three values of a range are the texts `"Infinity"`, `"-Infinity"` and `"NaN"`, as Protocol Buffers write them in JSON. JSON has no such numbers, and `serde_json` would make all three `null` without an error. TOML's own `inf` and `nan` are read as well. Where a part may be left out, a name that is not known is refused, for a misspelt one would count as left out.
+- **What comes later.** Methods that only one crate needs come with that crate: a path through places with its length and duration (0.4.0), picking points of a cloud (0.9.0), and a camera from its angle of view (0.9.0).
+
 ## Rigid transforms (`Transform2`, `Transform3`, `Twist2`, `Twist3`)
 
 A transform is a rotation and a translation: the pose of a body, or the change from one frame to another.
@@ -218,7 +232,7 @@ Every random draw in Thunderjaw comes from a generator the caller hands in, so a
 - **Streams.** A child generator is derived from a parent seed and an index, so each sensor and each training environment owns a stream that does not depend on the order in which the others are stepped.
 - **Decided (19 December 2026).** The generator is ChaCha8, fixed by name and never taken from `rand`'s default, because `rand` does not promise that its default generator stays the same between versions. ChaCha8's output is defined by a published algorithm, so a seed means the same run on every version and platform.
 - **Decided (27 December 2026).** The draws are made from ChaCha8 by Thunderjaw's own code, as below, and not by `rand` and `rand_distr`, whose values may change in a minor release. The normal draw is a ziggurat, which was four times as fast in a trial as the method of Box and Muller. It hardly depends on the maths library, for 98.5% of its draws use none of its functions.
-- **What is a covariance.** It is symmetric and gives no direction a negative variance, to within the rounding of an `f32` beside its largest variance, in both types. So a belief keeps being one when it changes its type, or goes to another frame and back. In `f32` that holds for frames some tens of metres away. From about 100 metres on, turning the heading's variance into one of place and back costs more digits than that, so such a belief belongs in `f64`. A direction may have no variance, such as sideways for wheels that cannot slide. Anything else, and any number that is not finite, is refused with the place that shows it, by `sample` and when a `Gaussian` is read from a file.
+- **What is a covariance.** It is symmetric and gives no direction a negative variance, to within the rounding of an `f32` beside its largest variance, in both types. So a belief keeps being one when it changes its type or goes to another frame. In `f32` that held for every one of 100,000 poses taken to a frame up to 1 km away. The way there and back again turns the heading's variance into one of place and takes it out again, which costs digits: at 10 metres 4 in 100,000 were refused, and at 30 metres 8 in 100. Such a belief belongs in `f64`. A direction may have no variance, such as sideways for wheels that cannot slide. Anything else, and any number that is not finite, is refused with the place that shows it, by `sample` and when a `Gaussian` is read from a file.
 - **Limits.** The same seed gives the same result on the same build, and on every platform as the next section says. After 0.1.0 a change to a draw changes what every seed means, so it needs a decision and a line in the changelog.
 
 How each draw is made. A test holds them to a second program, in Python, written from this section alone.

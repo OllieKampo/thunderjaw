@@ -41,7 +41,7 @@
 - [x] `feat(core): add the small readings`: step 4
 - [x] `feat(core): add scans and depth images`: step 5
 - [x] `feat(core): add point clouds and joints`: step 6
-- [ ] `docs: record the core crate's shared data`: step 7
+- [x] `docs: record the core crate's shared data`: step 7
 
 ## Checks
 
@@ -52,7 +52,7 @@
 
 ## Next step
 
-The last commit point: step 7.
+The `finish-branch` skill.
 
 ## In progress
 

@@ -15,6 +15,12 @@
 //! - [`FrameId`] is a frame's name as a number. [`Stamped`] says when and in
 //!   which frame a value was measured, and [`Framed`] which two frames a
 //!   transform joins. `FrameTree` gives the step between any two frames.
+//! - [`Odometry`] and [`VelocityCommand`] say how a robot moves and how it
+//!   should. `Path` is where it should go.
+//! - [`ImuSample`], [`PositionFix`], [`Detection`], `LaserScan`, `DepthImage`
+//!   and `PointCloud` are what its sensors give, and a [`TrackedObject`] is
+//!   what a tracker makes of them. `JointState` and `JointCommand` are about
+//!   its joints. Each has a `validate` that says what is wrong with a value.
 //! - [`Error`] says why something was refused.
 //!
 //! It builds without the standard library when the `std` feature is off,
