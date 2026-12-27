@@ -212,28 +212,19 @@ def root(covariance, epsilon):
     left = [row.copy() for row in covariance]
     columns = [[0.0] * size for _ in every]
     taken = set()
-    small = {i for i in every if variances[i] <= 8 * size * 2**-23 * largest}
-    for group in (set(every) - small, small):
-        waiting = {i for i in group if variances[i] > 0}
-        while waiting:
-            shares = {i: left[i][i] / variances[i] for i in waiting}
-            least = max(shares.values()) / math.pi
-            near = [
-                i
-                for i in sorted(waiting)
-                if shares[i] > 8 * size * epsilon and shares[i] >= least
-            ]
-            if not near:
-                break
-            step = near[0]
-            deviation = math.sqrt(left[step][step])
-            column = [0.0 if i in taken else left[i][step] / deviation for i in every]
-            waiting.remove(step)
-            taken.add(step)
-            if group is small and any(
-                column[i] ** 2 > left[i][i] + limit for i in every
-            ):
-                continue
+    while True:
+        has = {
+            i: left[i][i]
+            for i in every
+            if i not in taken and left[i][i] > max(0.0, 8 * size * epsilon * variances[i])
+        }
+        if not has:
+            break
+        step = min(i for i in has if has[i] >= max(has.values()) / math.pi)
+        deviation = math.sqrt(has[step])
+        column = [0.0 if i in taken else left[i][step] / deviation for i in every]
+        taken.add(step)
+        if all(column[i] ** 2 <= left[i][i] + limit for i in every):
             columns[step] = column
             left = [[left[i][j] - column[i] * column[j] for j in every] for i in every]
     return columns if only_rounding(lambda i, j: left[i][j]) else None
@@ -258,12 +249,12 @@ LIMITS = [1, 2, 10, 1000, *[2**62] * 6, *[2**63 + 1] * 6, 2**64 - 1]
 MEANS = [0.0, 0.5, 3.0, 20.0, 1234.5]
 CHANCES = [0.0, 0.1, 0.25, 0.5, 0.5, 0.5, 0.75, 1.0]
 NORMALS = 20_000
-# The second number has 0.51, 0.36, 0.3184 and 0.3182 of what the third has left,
-# around the 1/π = 0.3183 where a step takes the third before it. In the two
-# after them it is the first over again, but for what an f32 rounds.
+# The first number has 0.75, 0.31832, 0.3183 and 0.1 of what the third has, around
+# the 1/π = 0.31831 where a step takes the third before it. In the two after them
+# the second is the first over again, but for what an f32 rounds.
 COVARIANCES = [
-    [[1.0, together, 0.0], [together, 1.0, 0.5], [0.0, 0.5, 4.0]]
-    for together in [0.7, 0.8, 0.8256, 0.8257]
+    [[first, 0.5, 0.2], [0.5, 2.0, 0.3], [0.2, 0.3, 4.0]]
+    for first in [3.0, 1.27328, 1.2732, 0.4]
 ]
 COVARIANCES += [
     [[1.0, 1.0, 0.0], [1.0, 1.0 + off, 0.0], [0.0, 0.0, 4.0]]
@@ -271,12 +262,18 @@ COVARIANCES += [
 ]
 # What a turn into another frame and back leaves of a number without variance,
 # in an f64, in an f32, and in an f32 where it is a number that explains too
-# much of the next. Then a number that has little variance, but does have it.
+# much of the next. Then a number that has little variance, but does have it,
+# and a line that was turned in an f32 until it hardly goes along the first.
 COVARIANCES += [
     [[0.04, 0.0, 0.0], [0.0, -5e-19, 0.0], [0.0, 0.0, 0.01]],
     [[-1e-9, 2e-9, 0.0], [2e-9, 0.04, 1e-9], [0.0, 1e-9, 0.01]],
     [[1e-12, 1e-7, 0.0], [1e-7, 0.0, 0.0], [0.0, 0.0, 1.0]],
     [[1e-8, 0.0, 5e-5], [0.0, 0.04, 0.0], [5e-5, 0.0, 1.0]],
+    [
+        [0.00013924, 0.05015002, -0.02426787],
+        [0.05015002, 18.0625, -8.740549],
+        [-0.02426787, -8.740549, 4.229604],
+    ],
 ]
 
 

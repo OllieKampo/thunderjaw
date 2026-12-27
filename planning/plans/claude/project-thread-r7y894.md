@@ -36,7 +36,7 @@
 
 ## Commit points
 
-- [ ] `fix(core): keep a covariance one in every frame`: step 1
+- [x] `fix(core): keep a covariance one in every frame`: step 1
 - [ ] `feat(core): add the motion data`: steps 2 and 3
 - [ ] `feat(core): add the small readings`: step 4
 - [ ] `feat(core): add scans and depth images`: step 5
@@ -52,7 +52,7 @@
 
 ## Next step
 
-The first commit point: the covariance check.
+The second commit point: steps 2 and 3.
 
 ## In progress
 

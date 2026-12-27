@@ -98,19 +98,17 @@ fn root<const N: usize, T: Float>(covariance: &Matrix<T, N, N>) -> Result<Matrix
 ///
 /// Which number a step takes is chosen for two ends:
 ///
-/// - Rounding does harm where a step takes a number with little of its
-///   variance left while others have much. So it takes one whose share left
-///   is near the largest.
+/// - A column is divided by the deviation that its number has left, so a
+///   number with little left blows up the rounding of the others. The step
+///   takes one that has nearly the most.
 /// - The same belief in `f32` and in `f64` gives the same noise. So it takes
-///   the first such number, and not the one that has the largest share. Two
-///   can be equal but for the last bit, and that bit must not choose. How
-///   near is 1/π of the largest, for a share is hardly ever that, where half
-///   or a third of another is as common as an equal one.
+///   the first such number, and not the one that has the most. Two can be
+///   equal but for the last bit, and that bit must not choose. How near is
+///   1/π of the most, for a number hardly ever has that, where half or a
+///   third of another's is as common as an equal variance.
 ///
-/// A covariance that was turned into another frame and back has rounding
-/// where a number had no variance. It is small beside the largest variance,
-/// but not beside that number's own. Such numbers therefore come last, when
-/// they can no longer explain anything of the others by mistake.
+/// A number whose column would explain more of another than there is has only
+/// rounding left, or shows that this is no covariance. It explains nothing.
 fn root_within<const N: usize, T: Float>(
     covariance: &Matrix<T, N, N>,
     epsilon: T,
@@ -120,55 +118,57 @@ fn root_within<const N: usize, T: Float>(
     let largest = covariance.diagonal().fold(zero, T::larger);
     // The most that may be left over anywhere.
     let limit = T::lit(4.0) * rounding * largest;
-    let only_rounding = |off: &Matrix<T, N, N>| {
-        let mut places = (0..N).flat_map(|row| (0..N).map(move |column| (row, column)));
-        match places.find(|&at| off[at].abs() > limit) {
-            None => Ok(()),
-            Some((row, column)) => Err(Error::NotACovariance {
-                row: row + 1,
-                column: column + 1,
-                value: covariance[(row, column)].to_f64(),
-            }),
-        }
+    let places = || (0..N).flat_map(|row| (0..N).map(move |column| (row, column)));
+    let refused = |(row, column)| Error::NotACovariance {
+        row: row + 1,
+        column: column + 1,
+        value: covariance[(row, column)].to_f64(),
     };
-    only_rounding(&(covariance - covariance.transpose()))?;
+    let lopsided = covariance - covariance.transpose();
+    if let Some(at) = places().find(|&at| lopsided[at].abs() > limit) {
+        return Err(refused(at));
+    }
 
-    // The same in both types, so that they take the numbers in one order.
-    let small = T::lit(f64::from(f32::EPSILON) * 8.0 * N as f64) * largest;
     let mut root = Matrix::<T, N, N>::zeros();
     // What the columns so far leave unexplained, and of which numbers.
     let mut left = *covariance;
     let mut waits = [true; N];
-    for is_small in [false, true] {
-        for _ in 0..N {
-            // The share of its variance that a number has left.
-            let share = |i: usize| {
-                let whole = covariance[(i, i)];
-                let counts = waits[i] && whole > zero && (whole <= small) == is_small;
-                if counts { left[(i, i)] / whole } else { zero }
-            };
-            let most = (0..N).map(share).fold(zero, T::larger);
-            let enough = T::frac_1_pi() * most;
-            let next = (0..N).find(|&i| share(i) > rounding && share(i) >= enough);
-            let Some(next) = next else { break };
-            // Those taken before have nothing left to explain.
-            let deviation = left[(next, next)].sqrt();
-            let column = Vector::<T, N>::from_fn(|i, _| match waits[i] {
-                true => left[(i, next)] / deviation,
-                false => zero,
-            });
-            waits[next] = false;
-            // One of the last that would explain more of another than there is
-            // has only rounding, and explains nothing.
-            let fits = |i| column[i] * column[i] <= left[(i, i)] + limit;
-            if !is_small || (0..N).all(fits) {
-                left -= column * column.transpose();
-                root.set_column(next, &column);
-            }
+    for _ in 0..N {
+        // The variance that a number has left, or zero if that is rounding.
+        let has = |i: usize| match waits[i] && left[(i, i)] > rounding * covariance[(i, i)] {
+            true => left[(i, i)],
+            false => zero,
+        };
+        let most = (0..N).map(has).fold(zero, T::larger);
+        let enough = T::frac_1_pi() * most;
+        let Some(next) = (0..N).find(|&i| has(i) > zero && has(i) >= enough) else {
+            break;
+        };
+        // Those taken before have nothing left to explain.
+        let deviation = left[(next, next)].sqrt();
+        let column = Vector::<T, N>::from_fn(|i, _| match waits[i] {
+            true => left[(i, next)] / deviation,
+            false => zero,
+        });
+        waits[next] = false;
+        if (0..N).all(|i| column[i] * column[i] <= left[(i, i)] + limit) {
+            left -= column * column.transpose();
+            root.set_column(next, &column);
         }
     }
-    only_rounding(&left)?;
-    Ok(root)
+
+    let over = |at: &(usize, usize)| left[*at].abs() > limit;
+    let Some(first) = places().find(over) else {
+        return Ok(root);
+    };
+    // The first place that shows it: a variance below zero, or two numbers
+    // that go together more than each goes at all.
+    let shows = |&(row, column): &(usize, usize)| {
+        let deviation = |i| left[(i, i)].larger(zero).sqrt();
+        left[(row, column)].abs() > deviation(row) * deviation(column)
+    };
+    let at = places().filter(over).find(shows).unwrap_or(first);
+    Err(refused(at))
 }
 
 /// A Gaussian as it is read, before anything can use it.
@@ -237,11 +237,12 @@ mod tests {
                 });
                 let covariance = part * part.transpose();
                 let variances = covariance.diagonal().map(|value| value.to_f64());
-                // Numbers with next to nothing beside the largest come last,
-                // and can lose a hundredth of their variance in an `f32`.
+                // The check lets this much pass. Numbers with next to nothing
+                // beside the largest can lose a hundredth of their variance
+                // in an `f32`.
                 let largest = variances.fold(0.0, f64::larger);
                 let limit = match variances.iter().all(|&value| value > 1e-4 * largest) {
-                    true => 20.0 * N as f64,
+                    true => 64.0 * N as f64,
                     false => 2e5,
                 };
                 let most = off(&covariance);
@@ -265,7 +266,7 @@ mod tests {
             // Two numbers that always move together, one twice as far.
             let together = Matrix2::new(l(1.0), l(2.0), l(2.0), l(4.0));
             let found = root(&together).unwrap();
-            assert_eq!(found, Matrix2::new(l(1.0), l(0.0), l(2.0), l(0.0)));
+            assert_eq!(found, Matrix2::new(l(0.0), l(1.0), l(0.0), l(2.0)));
             // Wheels that cannot slide sideways, and a robot that is certain.
             let wheels = Matrix3::from_diagonal(&Vector3::new(l(0.04), l(0.0), l(0.01)));
             assert_eq!(off_or_zero(&wheels), l(0.0));
@@ -293,10 +294,10 @@ mod tests {
                 ([-1.0, 0.0, 0.0, 1.0], (1, 1)),
                 ([1.0, 0.0, 0.0, -1e-5], (2, 2)),
                 // They go together more than each goes at all.
-                ([1.0, 1.01, 1.01, 1.0], (2, 2)),
-                ([1.0, 1.00001, 1.00001, 1.0], (2, 2)),
-                ([1.0, 0.1, 0.1, 0.0], (2, 2)),
-                ([0.0, 0.1, 0.1, 1.0], (1, 1)),
+                ([1.0, 1.01, 1.01, 1.0], (1, 2)),
+                ([1.0, 1.00001, 1.00001, 1.0], (1, 2)),
+                ([1.0, 0.1, 0.1, 0.0], (1, 2)),
+                ([0.0, 0.1, 0.1, 1.0], (1, 2)),
                 // Not symmetric.
                 ([1.0, 0.5, 0.4, 1.0], (1, 2)),
                 ([1.0, 0.0, 0.001, 1.0], (1, 2)),
@@ -392,6 +393,45 @@ mod tests {
             let single = [there.adjoint(), there.inverse().adjoint()];
             assert_survives([x, y, z, 0.0, 0.0, turn], adjoints, single);
         }
+    }
+
+    #[test]
+    fn a_covariance_may_be_turned() {
+        /// Turns `N / 3` places about an axis, each with this many directions
+        /// that have variance and deviations from 1 mm to 30 m.
+        fn turned<const N: usize, T: Float>(rng: &mut Rng, ways: usize) -> Matrix<T, N, N> {
+            let deviations = [(); N].map(|()| [1e-3, 1.0, 30.0][rng.below(3) as usize]);
+            let part = Matrix::<T, N, N>::from_fn(|row, column| match column < ways {
+                true => rng.gaussian(T::zero(), T::lit(deviations[row])),
+                false => T::zero(),
+            });
+            let mut any = || rng.gaussian(T::zero(), T::lit(2.0));
+            let turn = Rotation::from_scaled_axis(Vector3::new(any(), any(), any()));
+            let turn = turn.to_rotation_matrix();
+            let turn = Matrix::<T, N, N>::from_fn(|row, column| match row / 3 == column / 3 {
+                true => turn[(row % 3, column % 3)],
+                false => T::zero(),
+            });
+            turn * part * part.transpose() * turn.transpose()
+        }
+        fn check<const N: usize, T: Float>() {
+            let mut rng = Rng::new(9);
+            for i in 0..12_000 {
+                // One direction is the hardest, for whatever a number has
+                // left is then rounding.
+                let ways = [1, 1 + i % N][i % 2];
+                let covariance = turned::<N, T>(&mut rng, ways);
+                let mean = Vector::zeros();
+                let belief = Gaussian { mean, covariance };
+                for refused in [belief.root().err(), belief.cast::<f64>().root().err()] {
+                    assert_eq!(refused, None, "{covariance}");
+                }
+            }
+        }
+        check::<3, f32>();
+        check::<6, f32>();
+        check::<3, f64>();
+        check::<6, f64>();
     }
 
     #[test]

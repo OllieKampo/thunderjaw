@@ -372,14 +372,14 @@ fn samples_have_the_mean_and_the_covariance_asked_for() {
 #[test]
 fn a_gaussian_takes_a_normal_draw_for_each_number() {
     // With a covariance whose root is plain to see.
-    let root = Matrix::<f64, 2, 2>::new(0.5, 0.0, -0.25, 1.0);
+    let root = Matrix::<f64, 2, 2>::new(1.0, 0.0, -0.25, 0.5);
     let mean = Vector::<f64, 2>::new(1.0, 2.0);
     let covariance = root * root.transpose();
     let (mut rng, mut same) = (Rng::new(13), Rng::new(13));
     for _ in 0..100 {
         let found = Gaussian { mean, covariance }.sample(&mut rng).unwrap();
         let (a, b) = (same.gaussian(0.0, 1.0), same.gaussian(0.0, 1.0));
-        let wanted = Vector::<f64, 2>::new(1.0 + 0.5 * a, 2.0 - 0.25 * a + b);
+        let wanted = Vector::<f64, 2>::new(1.0 + a, 2.0 - 0.25 * a + 0.5 * b);
         assert!((found - wanted).norm() < 1e-14);
     }
 }
