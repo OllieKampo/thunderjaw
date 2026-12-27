@@ -44,7 +44,8 @@ docs:
 targets:
     cargo build -p thunderjaw-core --no-default-features --target thumbv7em-none-eabihf
     cargo build -p thunderjaw-core --no-default-features --features serde --target thumbv7em-none-eabihf
-    cargo build -p thunderjaw-core --target wasm32-unknown-unknown
+    cargo build -p thunderjaw --no-default-features --target thumbv7em-none-eabihf
+    cargo build -p thunderjaw --target wasm32-unknown-unknown
 
 # Check the repository's own rules: word limits, records, crates, links.
 rules:

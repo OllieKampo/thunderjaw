@@ -335,6 +335,25 @@ class Crates(Repository):
         self.assert_problem(problems, "exact copy of the root LICENSE-MIT")
         self.assert_problem(problems, "has no keywords")
 
+    def shared(self, core: str) -> list[str]:
+        self.write(
+            "Cargo.toml",
+            '[workspace.package]\nversion = "0.2.0"\n\n[workspace.dependencies]\n'
+            f'nalgebra = "0.35"\nthunderjaw-core = {core}\n',
+        )
+        return rules.check_shared_version(self.root)
+
+    def test_a_crate_shared_at_the_workspace_version_passes(self) -> None:
+        self.assertEqual(self.shared('{ path = "core", version = "0.2.0" }'), [])
+        self.assertEqual(self.shared('"0.2.0"'), [])
+
+    def test_a_crate_shared_at_another_version_is_refused(self) -> None:
+        for core in ('{ path = "core", version = "0.1.0" }', '"0.1.0"'):
+            self.assert_problem(self.shared(core), "thunderjaw-core 0.1.0", "0.2.0")
+
+    def test_a_crate_shared_without_a_version_is_refused(self) -> None:
+        self.assert_problem(self.shared('{ path = "core" }'), "of any version")
+
 
 class SameEverywhere(unittest.TestCase):
     def problems(self, *features: str) -> list[str]:

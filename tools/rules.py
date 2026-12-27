@@ -45,6 +45,7 @@ CHANGELOG_INTERNAL_WORDS = 500
 # examples. A crate's row is added in the branch that adds the crate, from
 # the dependency table in the design.
 ALLOWED_CRATES: dict[str, set[str]] = {
+    "thunderjaw": {"thunderjaw-core"},
     "thunderjaw-core": set(),
 }
 
@@ -388,6 +389,29 @@ def check_crates(root: Path) -> list[str]:
     return problems
 
 
+def check_shared_version(root: Path) -> list[str]:
+    """Hold our own crates in the root manifest to the workspace's version.
+
+    Without a path, as on crates.io, that number is all that picks the crate.
+    """
+    path = root / "Cargo.toml"
+    if not path.is_file():
+        return []
+    workspace = tomllib.loads(read(path)).get("workspace", {})
+    version = workspace.get("package", {}).get("version")
+    problems = []
+    for crate, wanted in workspace.get("dependencies", {}).items():
+        if not crate.startswith("thunderjaw"):
+            continue
+        asked = wanted.get("version") if isinstance(wanted, dict) else wanted
+        if asked != version:
+            problems.append(
+                f"Cargo.toml asks for {crate} {asked or 'of any version'}, and the "
+                f"workspace is at {version}; write version = \"{version}\" there too"
+            )
+    return problems
+
+
 def cargo_metadata(root: Path) -> dict:
     """Return what cargo would build, with every feature of the workspace on."""
     command = ["cargo", "metadata", "--format-version=1", "--all-features", "--locked"]
@@ -540,6 +564,7 @@ def check_repository(root: Path) -> list[str]:
         + check_decisions(root)
         + check_changelogs(root)
         + check_crates(root)
+        + check_shared_version(root)
         + check_links(root)
         + check_private_names(root)
     )

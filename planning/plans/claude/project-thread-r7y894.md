@@ -33,7 +33,7 @@
 
 ## Commit points
 
-- [ ] `feat(umbrella): add the umbrella crate`: step 1
+- [x] `feat(umbrella): add the umbrella crate`: step 1
 - [ ] `build: pack both crates for crates.io in CI`: step 2
 - [ ] `docs: say how a release is published`: steps 3 and 4
 
@@ -48,7 +48,7 @@
 
 ## Next step
 
-The first commit point: `crates/thunderjaw`.
+The second commit point: packing.
 
 ## In progress
 
