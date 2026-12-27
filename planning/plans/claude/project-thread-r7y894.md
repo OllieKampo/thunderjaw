@@ -39,12 +39,12 @@
 5. **The Gaussian.** `Gaussian<N, T>`: `mean`, `covariance`, `sample`, `cast`, `is_finite`. Its root is Cholesky's with the largest share first, which allows no variance in some direction. Reading a stored one checks it.
 6. **Stored bits.** Rows in `tests/same_bits.rs` for each kind of draw.
 
-The core page says how each draw is made, step by step. The README, the changelog, the decision and 0.1.0's *To settle* line change with the code.
+The core page gives each draw step by step. The README, changelog, decision and 0.1.0's *To settle* line change with the code.
 
 ## Commit points
 
 - [x] `feat(core): add the error type`: step 1
-- [ ] `feat(core): add time in whole nanoseconds`: step 2
+- [x] `feat(core): add time in whole nanoseconds`: step 2
 - [ ] `feat(core): add the seeded generator`: steps 3 and 4
 - [ ] `feat(core): add the Gaussian`: step 5
 - [ ] `test(core): hold the draws to stored bits`: step 6
@@ -57,7 +57,7 @@ The core page says how each draw is made, step by step. The README, the changelo
 
 ## Next step
 
-Step 2, `src/time.rs`: `Time` and `Duration`.
+Steps 3 and 4: `src/noise.rs` with the generator, `tests/draws/make.py` with the layers and the expected draws.
 
 ## In progress
 

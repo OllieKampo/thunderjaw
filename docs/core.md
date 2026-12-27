@@ -197,9 +197,12 @@ A transform can carry the two frames it joins, and every measurement carries its
 
 ## Time (`Time`, `Duration`)
 
-Simulation time is a signed 64-bit count of nanoseconds, which covers about 292 years.
+Simulation time is a signed 64-bit count of nanoseconds, which covers about 292 years either way.
 
-- **Why integers.** A fixed step added a million times lands on exactly the same instant on every machine, which floating-point seconds do not guarantee. Sensor rates divide the clock without drift.
+- **Why integers.** A fixed step added a million times lands on exactly the same instant on every machine, which floating-point seconds do not guarantee. Sensor rates divide the clock without drift, once each is rounded to a whole nanosecond.
+- **At the end of the range** a sum stays where it is. It neither wraps round nor stops the program.
+- **Seconds** are for equations, text files and Python. The nearest `f64` gives the nanosecond back for any time under 97 days. A binary file holds the nanoseconds.
+- **What is refused.** Seconds that are not finite or out of range: `try_from_secs` and a stored time give an error, and `from_secs`, for a length written in a program, panics.
 - **Limits.** No crate reads the wall clock. Real-time pacing belongs to the app.
 
 ## Seeded noise (`Rng`, `Gaussian`)

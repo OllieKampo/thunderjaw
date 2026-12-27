@@ -23,6 +23,7 @@ nalgebra.workspace = true
 serde = { workspace = true, optional = true }
 
 [dev-dependencies]
+serde_test.workspace = true
 toml.workspace = true
 
 [lints]

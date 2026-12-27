@@ -36,6 +36,11 @@ pub enum Error {
         /// How long they are.
         length: f64,
     },
+    /// A number of seconds is not finite, or more than 292 years either way.
+    NotATime {
+        /// What it is.
+        seconds: f64,
+    },
 }
 
 impl fmt::Display for Error {
@@ -51,6 +56,11 @@ impl fmt::Display for Error {
                 f,
                 "a rotation is a quaternion (x, y, z, w) whose length is within {OFF_LENGTH} \
                  of 1, and this one's is {length}"
+            ),
+            Self::NotATime { seconds } => write!(
+                f,
+                "a time is a finite number of seconds, at most 9223372036.854775 either way, \
+                 and this one is {seconds}"
             ),
         }
     }

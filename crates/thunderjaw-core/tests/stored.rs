@@ -2,8 +2,10 @@
 //! is the format of the scenario files, and it can hold NaN and infinity.
 #![cfg(feature = "serde")]
 
-use serde::{Serialize, de::DeserializeOwned};
-use thunderjaw_core::{Float, Rotation, Transform2, Transform3, Twist2, Twist3, Vector3};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_test::{Configure, Token, assert_tokens};
+use thunderjaw_core::Vector3;
+use thunderjaw_core::{Duration, Float, Rotation, Time, Transform2, Transform3, Twist2, Twist3};
 
 fn read<V: DeserializeOwned>(text: &str) -> Result<V, String> {
     toml::from_str(text).map_err(|error| error.message().to_owned())
@@ -164,4 +166,46 @@ fn a_number_that_is_not_finite_is_refused_wherever_it_is() {
     assert!(read::<Twist2<f64>>(text).is_ok());
     let refused = read::<Twist2<f32>>(text).expect_err("f32 cannot hold it");
     assert!(refused.contains("is inf"), "{refused}");
+}
+
+/// Times as a scenario file has them. TOML has no number on its own.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+struct Times {
+    at: Time,
+    every: Duration,
+}
+
+#[test]
+fn times_are_seconds_in_text_and_nanoseconds_in_a_binary_file() {
+    let (at, every) = (Time::from_nanos(1_250_000_001), Duration::from_millis(-2));
+    let text = comes_back(Times { at, every });
+    assert_eq!(text, "at = 1.250000001\nevery = -0.002\n");
+    assert_tokens(&at.readable(), &[Token::F64(1.250_000_001)]);
+    assert_tokens(&every.readable(), &[Token::F64(-0.002)]);
+    // Past 97 days only the binary form still holds every nanosecond.
+    for nanos in [1_250_000_001, i64::MIN, i64::MAX] {
+        assert_tokens(&Time::from_nanos(nanos).compact(), &[Token::I64(nanos)]);
+        let length = Duration::from_nanos(nanos);
+        assert_tokens(&length.compact(), &[Token::I64(nanos)]);
+    }
+    // Whole seconds need no point when they are written by hand.
+    let hand: Times = read("at = 3\nevery = 0.1").expect("both are times");
+    assert_eq!(hand.at - Time::ZERO, Duration::from_millis(3000));
+    assert_eq!(hand.every, Duration::from_hz(10));
+}
+
+#[test]
+fn a_number_of_seconds_that_is_no_time_is_refused() {
+    for bad in ["nan", "inf", "-inf", "1e10", "-1e10"] {
+        for text in [
+            format!("at = {bad}\nevery = 0.1"),
+            format!("at = 0.0\nevery = {bad}"),
+        ] {
+            let refused = read::<Times>(&text).expect_err("it is no time");
+            assert!(
+                refused.starts_with("a time is a finite number"),
+                "{refused}"
+            );
+        }
+    }
 }

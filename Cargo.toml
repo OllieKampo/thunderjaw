@@ -27,6 +27,7 @@ authors = ["Ollie Kampo"]
 # pick their instructions by processor. `just rules` holds both.
 nalgebra = { version = "0.35", default-features = false, features = ["libm-force"] }
 serde = { version = "1", default-features = false, features = ["derive"] }
+serde_test = "1"
 toml = "1.2"
 
 [workspace.lints.rust]
