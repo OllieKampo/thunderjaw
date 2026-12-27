@@ -10,7 +10,8 @@
 //!   in space and in the plane.
 //! - [`Twist3`] and [`Twist2`] are small motions of a frame, or velocities.
 //! - [`Time`] and [`Duration`] count whole nanoseconds.
-//! - [`Rng`] makes every random draw from a seed.
+//! - [`Rng`] makes every random draw from a seed, and a [`Gaussian`] is a
+//!   belief about several numbers, which can be drawn from.
 //! - [`Error`] says why something was refused.
 //!
 //! It builds without the standard library when the `std` feature is off,
@@ -36,7 +37,7 @@ pub use math::{Float, GRAVITY, Matrix, Point, Point2, Point3, Rotation, Vector, 
 /// The nalgebra that Thunderjaw's functions take their vectors and matrices
 /// from, so that a user's own code has the same version.
 pub use nalgebra;
-pub use noise::Rng;
+pub use noise::{Gaussian, Rng};
 pub use time::{Duration, Time};
 pub use transform::{Transform2, Transform3, Twist2, Twist3};
 

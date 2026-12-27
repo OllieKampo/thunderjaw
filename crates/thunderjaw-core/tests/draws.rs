@@ -5,7 +5,7 @@ mod draw_table;
 
 use draw_table::{DRAWS, Draws};
 use thunderjaw_core::nalgebra::{self, RealField};
-use thunderjaw_core::{Float, Rng};
+use thunderjaw_core::{Float, Gaussian, Matrix, Rng, Vector};
 
 /// The generator that a row is about.
 fn generator(row: &Draws) -> Rng {
@@ -296,6 +296,67 @@ fn every_order_is_as_likely() {
     rng.shuffle::<u8>(&mut []);
     rng.shuffle(&mut ['a']);
     assert_eq!(rng.uniform::<f64>(), before.uniform::<f64>());
+}
+
+#[test]
+fn samples_have_the_mean_and_the_covariance_asked_for() {
+    fn check<T: Float>() {
+        let mut rng = Rng::new(12);
+        // Two that go together, one that has no variance, and one that always
+        // does the opposite of the first.
+        #[rustfmt::skip]
+        let covariance = Matrix::from_row_slice(&[
+            0.04, 0.01, 0.0, -0.04,
+            0.01, 0.09, 0.0, -0.01,
+            0.0, 0.0, 0.0, 0.0,
+            -0.04, -0.01, 0.0, 0.04,
+        ]);
+        let mean = Vector::<f64, 4>::new(1.0, -2.0, 0.1, 0.0);
+        let belief = Gaussian { mean, covariance }.cast::<T>();
+        let count = 100_000;
+        let (mut sum, mut squares) = (Vector::zeros(), Matrix::<f64, 4, 4>::zeros());
+        for _ in 0..count {
+            let sample = belief.sample(&mut rng).expect("it is a covariance");
+            assert_eq!(sample[2], T::lit(0.1));
+            assert!((sample[3] - T::one() + sample[0]).abs() < T::lit(1e-6));
+            let off = sample.map(T::to_f64) - mean;
+            sum += off;
+            squares += off * off.transpose();
+        }
+        for i in [0, 1, 3] {
+            assert_average(
+                "mean",
+                sum[i] / count as f64,
+                0.0,
+                covariance[(i, i)],
+                count,
+            );
+            for j in [0, 1, 3] {
+                // The variance of a product of two of them.
+                let both = covariance[(i, i)] * covariance[(j, j)];
+                let spread = both + covariance[(i, j)] * covariance[(i, j)];
+                let found = squares[(i, j)] / count as f64;
+                assert_average("covariance", found, covariance[(i, j)], spread, count);
+            }
+        }
+    }
+    check::<f32>();
+    check::<f64>();
+}
+
+#[test]
+fn a_gaussian_takes_a_normal_draw_for_each_number() {
+    // With a covariance whose root is plain to see.
+    let root = Matrix::<f64, 2, 2>::new(0.5, 0.0, -0.25, 1.0);
+    let mean = Vector::<f64, 2>::new(1.0, 2.0);
+    let covariance = root * root.transpose();
+    let (mut rng, mut same) = (Rng::new(13), Rng::new(13));
+    for _ in 0..100 {
+        let found = Gaussian { mean, covariance }.sample(&mut rng).unwrap();
+        let (a, b) = (same.gaussian(0.0, 1.0), same.gaussian(0.0, 1.0));
+        let wanted = Vector::<f64, 2>::new(1.0 + 0.5 * a, 2.0 - 0.25 * a + b);
+        assert!((found - wanted).norm() < 1e-14);
+    }
 }
 
 #[test]

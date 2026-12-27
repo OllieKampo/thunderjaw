@@ -46,7 +46,7 @@ The core page gives each draw step by step. The README, changelog, decision and 
 - [x] `feat(core): add the error type`: step 1
 - [x] `feat(core): add time in whole nanoseconds`: step 2
 - [x] `feat(core): add the seeded generator`: steps 3 and 4
-- [ ] `feat(core): add the Gaussian`: step 5
+- [x] `feat(core): add the Gaussian`: step 5
 - [ ] `test(core): hold the draws to stored bits`: step 6
 
 ## Checks
@@ -57,7 +57,7 @@ The core page gives each draw step by step. The README, changelog, decision and 
 
 ## Next step
 
-Step 5, `src/noise/gaussian.rs`: `Gaussian`, its root and its check on reading.
+Step 6: a row for each kind of draw in `tests/same_bits.rs`.
 
 ## In progress
 
@@ -74,6 +74,7 @@ Nothing.
 - 2026-12-27: `happens` and `poisson` draw in `f64` for both types too. In `f32` the least number above zero is 6e-8, so a chance of 1e-9 would come true 60 times too often.
 - 2026-12-27: `poisson` takes pieces of 500 and not of 16, which an `f64` allows and which takes fewer draws.
 - 2026-12-27: the sign of a normal draw is looked up in a list of two. As an `if` it took the draw from 7 to 10.6 ns, for the processor guesses wrong half the time.
+- 2026-12-27: the root takes the first number with at least half the largest share left, not the one with the largest. The same 20,000 covariances were as well off. On 20,000 flat discs that face anywhere, the largest share chose another number in `f32` than in `f64` 65 times, which changes all the noise, and this rule never did.
 
 ## Tried and dropped
 

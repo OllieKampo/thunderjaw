@@ -209,10 +209,11 @@ Simulation time is a signed 64-bit count of nanoseconds, which covers about 292 
 
 Every random draw in Thunderjaw comes from a generator the caller hands in, so a seed fixes the whole run.
 
-- **How it works.** `Rng` wraps one named generator, ChaCha8 from the `rand_chacha` crate, and no type of that crate shows. A scalar Gaussian is drawn directly. A multivariate Gaussian is drawn as the mean plus the Cholesky factor of the covariance times a vector of unit normals.
+- **How it works.** `Rng` wraps one named generator, ChaCha8 from the `rand_chacha` crate, and no type of that crate shows. A scalar Gaussian is drawn directly. A `Gaussian` over several numbers is drawn as the mean plus a root of the covariance, by Cholesky's method, times a vector of unit normals.
 - **Streams.** A child generator is derived from a parent seed and an index, so each sensor and each training environment owns a stream that does not depend on the order in which the others are stepped.
 - **Decided (19 December 2026).** The generator is ChaCha8, fixed by name and never taken from `rand`'s default, because `rand` does not promise that its default generator stays the same between versions. ChaCha8's output is defined by a published algorithm, so a seed means the same run on every version and platform.
 - **Decided (27 December 2026).** The draws are made from ChaCha8 by Thunderjaw's own code, as below, and not by `rand` and `rand_distr`, whose values may change in a minor release. The normal draw is a ziggurat, which was four times as fast in a trial as the method of Box and Muller. It hardly depends on the maths library, for 98.5% of its draws use none of its functions.
+- **What is a covariance.** It is symmetric and gives no direction a negative variance, to within the rounding of the type. A direction may have none, such as sideways for wheels that cannot slide. Anything else, and any number that is not finite, is refused with the place that shows it, by `sample` and when a `Gaussian` is read from a file.
 - **Limits.** The same seed gives the same result on the same build, and on every platform as the next section says. After 0.1.0 a change to a draw changes what every seed means, so it needs a decision and a line in the changelog.
 
 How each draw is made. A test holds them to a second program, in Python, written from this section alone.
@@ -228,6 +229,7 @@ How each draw is made. A test holds them to a second program, in Python, written
 | `poisson(mean)` | The mean is cut into pieces of 500 and a last one of what is left. For each, 53-bit `uniform`s are multiplied until the product is at most exp(-piece), and all but the last are counted |
 | `shuffle` | From the last item down to the second, each is swapped with the one at `below(its place + 1)`, where places count from 0 |
 | `gaussian` | mean + deviation × a unit normal, which is drawn in `f64` and rounded to the type |
+| `Gaussian::sample` | mean + root × a list of unit normals, drawn in order. The root has a column for each step of Cholesky's method. A step takes the first number whose variance left, as a share of its variance, is at least half the largest such share |
 
 A unit normal comes from a ziggurat: 256 layers of equal area under exp(-x²/2), with layer 0 at the bottom, which holds the tail. `edge[i]` is how far layer `i` reaches: `edge[1]` is 3.654152885361009, up to `edge[256]`, which is 0. Layer 0 is flat up to `edge[1]`, and `edge[0]` is the area of a layer divided by the height at `edge[1]`.
 

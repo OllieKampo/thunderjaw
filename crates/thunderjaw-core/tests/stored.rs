@@ -4,8 +4,8 @@
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_test::{Configure, Token, assert_tokens};
-use thunderjaw_core::Vector3;
 use thunderjaw_core::{Duration, Float, Rotation, Time, Transform2, Transform3, Twist2, Twist3};
+use thunderjaw_core::{Gaussian, Matrix, Vector, Vector2, Vector3};
 
 fn read<V: DeserializeOwned>(text: &str) -> Result<V, String> {
     toml::from_str(text).map_err(|error| error.message().to_owned())
@@ -208,4 +208,51 @@ fn a_number_of_seconds_that_is_no_time_is_refused() {
             );
         }
     }
+}
+
+#[test]
+fn a_gaussian_is_two_lists_and_is_checked() {
+    fn check<T: Float>() {
+        let l = T::lit;
+        let belief = Gaussian {
+            mean: Vector2::new(l(1.0), l(-2.0)),
+            covariance: Matrix::<T, 2, 2>::new(l(0.25), l(0.125), l(0.125), l(1.0)),
+        };
+        let text = comes_back(belief);
+        assert_eq!(
+            text,
+            "mean = [1.0, -2.0]\ncovariance = [0.25, 0.125, 0.125, 1.0]\n"
+        );
+        // In a direction without variance too, and where a number is none.
+        let part = Vector::<T, 3>::new(l(0.1), l(-0.3), l(0.0));
+        let covariance = part * part.transpose();
+        comes_back(Gaussian {
+            mean: part,
+            covariance,
+        });
+
+        let refused = |mean, covariance| {
+            let text = format!("mean = [{mean}]\ncovariance = [{covariance}]");
+            read::<Gaussian<2, T>>(&text).expect_err("it is no belief")
+        };
+        let found = refused("0.0, nan", "1.0, 0.0, 0.0, 1.0");
+        assert!(found.starts_with("number 2 of `mean` is NaN,"), "{found}");
+        let found = refused("0.0, 0.0", "1.0, 0.0, 0.0, inf");
+        assert!(
+            found.starts_with("number 4 of `covariance` is inf,"),
+            "{found}"
+        );
+        let found = refused("0.0, 0.0", "1.0, 0.0, 0.0, -2.0");
+        assert!(
+            found.contains("which -2 at row 2, column 2 breaks"),
+            "{found}"
+        );
+        let found = refused("0.0, 0.0", "1.0, 0.5, 0.25, 1.0");
+        assert!(
+            found.contains("which 0.25 at row 1, column 2 breaks"),
+            "{found}"
+        );
+    }
+    check::<f32>();
+    check::<f64>();
 }

@@ -2,6 +2,7 @@
 //! check that each goes through before anything can use it.
 
 use super::OFF_LENGTH;
+use crate::error::finite;
 use crate::{Error, Float, Result, Rotation, Vector, Vector2, Vector3};
 use nalgebra::Quaternion;
 use serde::Deserialize;
@@ -35,27 +36,13 @@ pub struct Twist3<T: Float> {
     angular: Vector3<T>,
 }
 
-/// Refuses NaN and infinity, and says where it was.
-fn finite<T: Float, const N: usize>(
-    part: &'static str,
-    numbers: Vector<T, N>,
-) -> Result<Vector<T, N>> {
-    match numbers.iter().position(|value| !value.is_finite()) {
-        None => Ok(numbers),
-        Some(place) => Err(Error::NotFinite {
-            part,
-            place: place + 1,
-            value: numbers[place].to_f64(),
-        }),
-    }
-}
-
 impl<T: Float> TryFrom<Transform2<T>> for super::Transform2<T> {
     type Error = Error;
 
     fn try_from(stored: Transform2<T>) -> Result<Self> {
-        let angle = finite("angle", Vector::<T, 1>::new(stored.angle))?.x;
-        let translation = finite("translation", stored.translation)?;
+        let Transform2 { angle, translation } = stored;
+        finite("angle", &[angle])?;
+        finite("translation", translation.as_slice())?;
         Ok(Self::new(angle, translation.x, translation.y))
     }
 }
@@ -64,8 +51,9 @@ impl<T: Float> TryFrom<Transform3<T>> for super::Transform3<T> {
     type Error = Error;
 
     fn try_from(stored: Transform3<T>) -> Result<Self> {
-        let numbers = finite("rotation", stored.rotation)?;
-        let translation = finite("translation", stored.translation)?;
+        let (numbers, translation) = (stored.rotation, stored.translation);
+        finite("rotation", numbers.as_slice())?;
+        finite("translation", translation.as_slice())?;
         let length = numbers.norm();
         let off = (length - T::one()).abs();
         if off > T::lit(OFF_LENGTH) {
@@ -87,10 +75,10 @@ impl<T: Float> TryFrom<Twist2<T>> for super::Twist2<T> {
     type Error = Error;
 
     fn try_from(stored: Twist2<T>) -> Result<Self> {
-        Ok(Self {
-            linear: finite("linear", stored.linear)?,
-            angular: finite("angular", Vector::<T, 1>::new(stored.angular))?.x,
-        })
+        let Twist2 { linear, angular } = stored;
+        finite("linear", linear.as_slice())?;
+        finite("angular", &[angular])?;
+        Ok(Self { linear, angular })
     }
 }
 
@@ -98,9 +86,9 @@ impl<T: Float> TryFrom<Twist3<T>> for super::Twist3<T> {
     type Error = Error;
 
     fn try_from(stored: Twist3<T>) -> Result<Self> {
-        Ok(Self {
-            linear: finite("linear", stored.linear)?,
-            angular: finite("angular", stored.angular)?,
-        })
+        let Twist3 { linear, angular } = stored;
+        finite("linear", linear.as_slice())?;
+        finite("angular", angular.as_slice())?;
+        Ok(Self { linear, angular })
     }
 }
