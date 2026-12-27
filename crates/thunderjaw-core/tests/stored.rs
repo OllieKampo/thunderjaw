@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_test::{Configure, Token, assert_tokens};
 use thunderjaw_core::{Duration, Float, Rotation, Time, Transform2, Transform3, Twist2, Twist3};
+use thunderjaw_core::{FrameId, FrameTree, Framed, Stamped};
 use thunderjaw_core::{Gaussian, Matrix, Vector, Vector2, Vector3};
 
 fn read<V: DeserializeOwned>(text: &str) -> Result<V, String> {
@@ -269,4 +270,152 @@ fn a_gaussian_is_two_lists_and_is_checked() {
     }
     check::<f32>();
     check::<f64>();
+}
+
+/// A file with a tree in it, for a TOML file is never a bare list.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(bound = "")]
+struct Robots<T: Float> {
+    frames: FrameTree<T>,
+}
+
+#[test]
+fn a_frame_tree_is_a_list_of_names_and_is_checked() {
+    fn check<T: Float>() {
+        let l = T::lit;
+        let mut frames = FrameTree::<T>::new();
+        comes_back(Robots {
+            frames: frames.clone(),
+        });
+        let turn = Rotation::from_euler_angles(l(0.1), l(-0.2), l(0.3));
+        let at = Transform3::new(turn, Vector3::new(l(0.1), l(0.0), l(-0.4)));
+        let rover = frames.add(FrameId::WORLD, "rover", at).unwrap();
+        let mast = frames.add(rover, "rover/mast", at.inverse()).unwrap();
+        frames.add(rover, "rover/lidar", at * at).unwrap();
+        frames.add(mast, "rover/camera", at).unwrap();
+        comes_back(Robots { frames });
+
+        // As a person would write it.
+        let level = "rotation = [0.0, 0.0, 0.0, 1.0]";
+        let file = |frames: &[(&str, &str, &str)]| {
+            let frames = frames.iter().map(|(parent, name, height)| {
+                format!(
+                    "[[frames]]\nparent = \"{parent}\"\nname = \"{name}\"\n\
+                     parent_to_child = {{ {level}, translation = [2.0, 0.0, {height}] }}\n"
+                )
+            });
+            frames.collect::<String>()
+        };
+        let good = file(&[("world", "rover", "0.0"), ("rover", "rover/lidar", "0.5")]);
+        let read_back = read::<Robots<T>>(&good).unwrap().frames;
+        let lidar = FrameId::named("rover/lidar");
+        let world_to_lidar = read_back.between(FrameId::WORLD, lidar).unwrap();
+        let wanted = Transform3::from_translation(l(4.0), l(0.0), l(0.5));
+        assert_eq!(world_to_lidar, wanted);
+
+        for (frames, starts, contains) in [
+            (
+                &[("rovr", "rover/lidar", "0.0")][..],
+                "frame `rover/lidar`, which hangs from `rovr`: ",
+                "added to the tree before it is used",
+            ),
+            (
+                &[("world", "rover", "0.0"), ("world", "rover", "1.0")],
+                "frame `rover`, which hangs from `world`: ",
+                "is there already",
+            ),
+            // Two that hang from each other, and one from itself.
+            (
+                &[("b", "a", "0.0"), ("a", "b", "0.0")],
+                "frame `a`, which hangs from `b`: ",
+                "added to the tree before it is used",
+            ),
+            (
+                &[("a", "a", "0.0")],
+                "frame `a`, which hangs from `a`: ",
+                "added to the tree before it is used",
+            ),
+            (
+                &[("world", "world", "0.0")],
+                "frame `world`, which hangs from `world`: ",
+                "is there already",
+            ),
+            // The parent is missing, and another frame has its number.
+            (
+                &[
+                    ("world", "rover17/front_right_foot", "0.0"),
+                    ("rover1116/rear_right_calf", "claw", "0.0"),
+                ],
+                "frame `claw`, which hangs from `rover1116/rear_right_calf`: ",
+                "two names here have the same one, 383784447",
+            ),
+            (
+                &[("world", "rover", "nan")],
+                "frame `rover`, which hangs from `world`: ",
+                "number 3 of `translation` is NaN",
+            ),
+        ] {
+            let found = read::<Robots<T>>(&file(frames)).expect_err("it is no tree");
+            assert!(
+                found.starts_with(starts) && found.contains(contains),
+                "{found}"
+            );
+        }
+    }
+    check::<f32>();
+    check::<f64>();
+}
+
+#[test]
+fn a_stamp_and_two_frames_come_back() {
+    let frame = FrameId::named("rover/lidar");
+    let transform = Transform3::<f64>::from_translation(1.0, 2.0, 0.5);
+    let text = comes_back(Stamped {
+        time: Time::ZERO + Duration::from_millis(1500),
+        frame,
+        value: transform,
+    });
+    let number = frame.as_u32();
+    let head = format!("time = 1.5\nframe = {number}\n");
+    assert!(text.starts_with(&head), "{text}");
+    comes_back(Framed {
+        parent: FrameId::WORLD,
+        child: frame,
+        transform,
+    });
+    comes_back(Framed {
+        parent: FrameId::WORLD,
+        child: frame,
+        transform: Transform2::new(0.5_f32, 1.0, 2.0),
+    });
+}
+
+#[test]
+fn a_binary_format_is_told_how_many_frames_come() {
+    let mut frames = FrameTree::<f64>::new();
+    assert_tokens(&frames, &[Token::Seq { len: Some(0) }, Token::SeqEnd]);
+
+    let at = Transform3::from_translation(1.0, 2.0, 3.0);
+    frames.add(FrameId::WORLD, "rover", at).unwrap();
+    let tuple = |numbers: &[f64]| {
+        let len = numbers.len();
+        let mut tokens = vec![Token::Tuple { len }];
+        tokens.extend(numbers.iter().map(|&number| Token::F64(number)));
+        tokens.push(Token::TupleEnd);
+        tokens
+    };
+    let field = Token::Str;
+    let start = |name, len| Token::Struct { name, len };
+    let tokens = [
+        vec![Token::Seq { len: Some(1) }, start("Frame", 3)],
+        vec![field("parent"), field("world")],
+        vec![field("name"), field("rover")],
+        vec![field("parent_to_child"), start("Transform3", 2)],
+        vec![field("rotation")],
+        tuple(&[0.0, 0.0, 0.0, 1.0]),
+        vec![field("translation")],
+        tuple(&[1.0, 2.0, 3.0]),
+        vec![Token::StructEnd, Token::StructEnd, Token::SeqEnd],
+    ];
+    assert_tokens(&frames, &tokens.concat());
 }
