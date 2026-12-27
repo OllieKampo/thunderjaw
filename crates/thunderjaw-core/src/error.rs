@@ -74,7 +74,7 @@ impl fmt::Display for Error {
             ),
             Self::NotATime { seconds } => write!(
                 f,
-                "a time is a finite number of seconds, at most 9223372036.854775 either way, \
+                "a time is a finite number of seconds, at most 9223372036.854776 either way, \
                  and this one is {seconds}"
             ),
         }

@@ -74,10 +74,14 @@ impl Duration {
     ///
     /// # Panics
     ///
-    /// If `hz` is zero.
+    /// If `hz` is zero, or more than a billion, whose step would round to
+    /// nothing.
     pub const fn from_hz(hz: u32) -> Self {
-        assert!(hz > 0, "a rate must be at least 1 Hz, and this one is 0");
         let hz = hz as i64;
+        assert!(
+            hz >= 1 && hz <= NANOS_IN_A_SECOND,
+            "a rate must be from 1 Hz to 1 GHz"
+        );
         Self((NANOS_IN_A_SECOND + hz / 2) / hz)
     }
 
@@ -99,17 +103,18 @@ impl Duration {
     /// This many seconds, to the nearest nanosecond. Refuses a number that is
     /// not finite, or more than 292 years either way.
     pub fn try_from_secs(secs: f64) -> Result<Self> {
+        // The end of the range as it is written, which is a little beyond it.
+        const LAST: f64 = i64::MAX as f64 / 1e9;
+        if !(-LAST..=LAST).contains(&secs) {
+            return Err(Error::NotATime { seconds: secs });
+        }
         // The whole seconds and the rest are each exact, so the only error is
         // that of `secs` itself. `secs * 1e9` would add another as large,
-        // which costs a nanosecond now and then from 26 days on.
+        // which costs some lengths a nanosecond from 48 days on.
         let whole = secs as i64;
         let rest = ComplexField::round((secs - whole as f64) * 1e9) as i64;
-        whole
-            .checked_mul(NANOS_IN_A_SECOND)
-            .and_then(|nanos| nanos.checked_add(rest))
-            .filter(|_| secs.is_finite())
-            .map(Self)
-            .ok_or(Error::NotATime { seconds: secs })
+        let nanos = whole.saturating_mul(NANOS_IN_A_SECOND);
+        Ok(Self(nanos.saturating_add(rest)))
     }
 
     /// How many nanoseconds it is.
@@ -319,10 +324,10 @@ mod tests {
 
     #[test]
     fn what_is_no_time_is_refused() {
-        // The last number under 2^63 nanoseconds, and the first over it.
-        let last = 9_223_372_036.854_774_f64;
-        assert!(Duration::try_from_secs(last).is_ok());
-        assert!(Duration::try_from_secs(-last).is_ok());
+        // The number that the end of the range is written as, and the next.
+        let last = 9_223_372_036.854_776_f64;
+        assert_eq!(Duration::try_from_secs(last), Ok(Duration(i64::MAX)));
+        assert_eq!(Duration::try_from_secs(-last), Ok(Duration(i64::MIN)));
         for secs in [last.next_up(), 1e300, f64::INFINITY] {
             for secs in [secs, -secs] {
                 let refused = Duration::try_from_secs(secs);
@@ -339,9 +344,16 @@ mod tests {
     }
 
     #[test]
-    #[should_panic = "at least 1 Hz"]
+    #[should_panic = "from 1 Hz to 1 GHz"]
     fn a_rate_of_zero_has_no_step() {
         Duration::from_hz(0);
+    }
+
+    #[test]
+    #[should_panic = "from 1 Hz to 1 GHz"]
+    fn a_rate_whose_step_is_nothing_is_none() {
+        assert_eq!(Duration::from_hz(1_000_000_000), Duration(1));
+        Duration::from_hz(1_000_000_001);
     }
 
     #[test]

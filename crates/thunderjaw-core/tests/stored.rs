@@ -188,6 +188,15 @@ fn times_are_seconds_in_text_and_nanoseconds_in_a_binary_file() {
         let length = Duration::from_nanos(nanos);
         assert_tokens(&length.compact(), &[Token::I64(nanos)]);
     }
+    // Even the last instant there is, which is how to say never.
+    for nanos in [i64::MIN, i64::MIN + 1, i64::MAX - 1, i64::MAX] {
+        let (at, every) = (Time::from_nanos(nanos), Duration::from_nanos(nanos));
+        let text = toml::to_string(&Times { at, every }).expect("it can be written");
+        // So far out, a number of seconds is a microsecond from the next.
+        let end = if nanos > 0 { i64::MAX } else { i64::MIN };
+        let (at, every) = (Time::from_nanos(end), Duration::from_nanos(end));
+        assert_eq!(read(&text), Ok(Times { at, every }));
+    }
     // Whole seconds need no point when they are written by hand.
     let hand: Times = read("at = 3\nevery = 0.1").expect("both are times");
     assert_eq!(hand.at - Time::ZERO, Duration::from_millis(3000));
