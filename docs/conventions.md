@@ -1,6 +1,6 @@
 # Conventions
 
-Every crate, the app and the Python package follow these rules, decided on 26 December 2026. They are covered by tests from 0.1.0 on. A type that differs says so in its docs.
+Every crate, the app and the Python package follow these rules, decided on 26 December 2026. They are covered by tests from 0.1.0 on: `tests/conventions.rs` in `core` has one for each row, or the release whose crate can first break it. A type that differs says so in its docs.
 
 ## Frames
 
@@ -13,6 +13,7 @@ Every crate, the app and the Python package follow these rules, decided on 26 De
 | Body, on legs | The base link, as the model file places it |
 | Names | `world`, then the robot's name, then `robot/sensor`, such as `rover/lidar` |
 | Transforms | `a_to_b` is the pose of b in a. Chains read left to right: `world_to_lidar = world_to_body * body_to_lidar` |
+| Shapes | Centred on their own origin and upright along z. Sizes are whole and not halves, and a capsule's height counts its round ends |
 | Readings | In the sensor's own frame. Odometry is given in the frame where the robot started, and a GPS fix in `world` |
 
 ## Units

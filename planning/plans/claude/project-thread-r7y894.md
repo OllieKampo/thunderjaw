@@ -38,7 +38,7 @@
 
 - [x] `feat(core): add the questions about free space`: step 1
 - [x] `feat(core): add shapes and solids`: step 2
-- [ ] `test(core): hold the conventions page to tests`: step 3
+- [x] `test(core): hold the conventions page to tests`: step 3
 - [ ] `docs: record free space and shapes`: step 4
 
 ## Checks
@@ -50,7 +50,7 @@
 
 ## Next step
 
-The third commit point: `tests/conventions.rs`.
+The last commit point: the records.
 
 ## In progress
 
