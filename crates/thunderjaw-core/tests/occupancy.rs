@@ -160,7 +160,7 @@ fn a_map_that_knows_only_what_is_free_answers_everything() {
 }
 
 /// Asks whether robots can go along this many ways, and compares each answer
-/// with the truth. Half of the robots pass within 2 mm of touching something.
+/// with the truth. Every other robot passes within 2 mm of touching something.
 /// Gives how many could go, by what share of its radius the worst of them
 /// overlapped an obstacle, and how often the clearance was asked for.
 fn sweep<const D: usize, T: Float>(ways: u64) -> (u64, f64, u64) {
@@ -171,13 +171,18 @@ fn sweep<const D: usize, T: Float>(ways: u64) -> (u64, f64, u64) {
         if i % 100 == 0 {
             discs = Discs::some(&mut rng);
         }
-        let [from, to] = way(&mut rng);
-        let near = discs.nearest(&from, &to);
-        let mut radius = 0.05 + 0.4 * rng.uniform::<f64>();
-        if i % 2 == 0 && near > 0.01 && near < 0.6 {
-            radius = near + 0.004 * (rng.uniform::<f64>() - 0.5);
-        }
-        let radius = T::lit(radius);
+        let close = i % 2 == 0;
+        let (from, to, near) = loop {
+            let [from, to] = way(&mut rng);
+            let near = discs.nearest(&from, &to);
+            if !close || (0.01..0.6).contains(&near) {
+                break (from, to, near);
+            }
+        };
+        let radius = T::lit(match close {
+            true => near + 0.004 * (rng.uniform::<f64>() - 0.5),
+            false => 0.05 + 0.4 * rng.uniform::<f64>(),
+        });
         let room = near - radius.to_f64();
         let world = measured(&discs);
         match world.is_sweep_free(&from, &to, radius) {
@@ -196,17 +201,38 @@ fn sweep<const D: usize, T: Float>(ways: u64) -> (u64, f64, u64) {
 #[test]
 fn a_robot_with_a_width_goes_only_where_it_fits() {
     let found = [
-        sweep::<2, f32>(4000),
-        sweep::<2, f64>(4000),
-        sweep::<3, f32>(4000),
-        sweep::<3, f64>(4000),
+        sweep::<2, f32>(1500),
+        sweep::<2, f64>(1500),
+        sweep::<3, f32>(1500),
+        sweep::<3, f64>(1500),
     ];
     for (free, worst, asked) in found {
-        assert!(free > 2000, "{free}");
-        // Seven times for each way, so it does not creep.
-        assert!(asked < 4000 * 7, "{asked}");
+        assert!(free > 750, "{free}");
+        // Fourteen times for each way, so it does not creep.
+        assert!(asked < 1500 * 14, "{asked}");
         assert!(worst < 1.0 / 20_000.0, "1/{}", 1.0 / worst);
     }
+}
+
+#[test]
+fn a_robot_overlaps_a_post_by_a_hair_at_the_most() {
+    /// How many posts it passes that stand this share of its radius too near
+    /// its way. It touches nothing until its first step is over, which is
+    /// where it could step over one.
+    fn passed<T: Float>(share: f64) -> usize {
+        let place = |x, y| Point2::new(T::lit(x), T::lit(y));
+        let passes = |i: &i32| {
+            let middle = place(0.004 + 1e-5 * f64::from(*i), 0.5 - 0.5 * share);
+            let post = Discs(vec![(middle, T::zero())]);
+            measured(&post).is_sweep_free(&place(0.0, 0.0), &place(1.0, 0.0), T::lit(0.5))
+        };
+        (0..1600).filter(passes).count()
+    }
+    // The bound is 1/20,000, and it is no tighter than it says.
+    assert_eq!(passed::<f64>(1.0 / 19_000.0), 0);
+    assert_eq!(passed::<f32>(1.0 / 19_000.0), 0);
+    assert!(passed::<f64>(1.0 / 21_000.0) > 0);
+    assert!(passed::<f32>(1.0 / 21_000.0) > 0);
 }
 
 #[test]

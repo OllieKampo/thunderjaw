@@ -9,7 +9,8 @@ use crate::{Float, Result, Rotation, Transform3, Vector3};
 /// z.
 ///
 /// Sizes are from side to side, in metres. MuJoCo's model files hold half of
-/// that.
+/// that for a box and for the height of a cylinder. For a capsule they hold
+/// half of its straight part, without the round ends. A radius is the same.
 ///
 /// It can be matched without a last arm for the rest, so that code which
 /// does not know a new shape does not compile, and cannot pass over it.
