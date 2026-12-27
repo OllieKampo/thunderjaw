@@ -47,7 +47,7 @@ The core page gives each draw step by step. The README, changelog, decision and 
 - [x] `feat(core): add time in whole nanoseconds`: step 2
 - [x] `feat(core): add the seeded generator`: steps 3 and 4
 - [x] `feat(core): add the Gaussian`: step 5
-- [ ] `test(core): hold the draws to stored bits`: step 6
+- [x] `test(core): hold the draws to stored bits`: step 6
 
 ## Checks
 
@@ -57,7 +57,7 @@ The core page gives each draw step by step. The README, changelog, decision and 
 
 ## Next step
 
-Step 6: a row for each kind of draw in `tests/same_bits.rs`.
+All five commit points are done. Finish the branch with the `finish-branch` skill: records, description, review, pull request.
 
 ## In progress
 

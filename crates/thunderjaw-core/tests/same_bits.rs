@@ -1,11 +1,11 @@
-//! The maths functions and the transforms give the same result on every
-//! platform, to the last bit. CI runs this on Linux, macOS and Windows, on Intel and on ARM.
+//! The maths functions, the transforms and the random draws give the same
+//! result on every platform, to the last bit. CI runs this on Linux, macOS and Windows, on Intel and on ARM.
 //!
 //! Each function runs over a thousand numbers. The bits of its results are
 //! folded into one number, which is compared with the one stored here.
 
-use thunderjaw_core::{Float, Matrix, Rotation, Transform2, Transform3, Twist2, Twist3};
-use thunderjaw_core::{Vector3, wrap_angle};
+use thunderjaw_core::{Float, Gaussian, Matrix, Rng, Rotation, Vector, Vector3, wrap_angle};
+use thunderjaw_core::{Transform2, Transform3, Twist2, Twist3};
 
 /// What each function gave when it was stored, in `f32` and in `f64`.
 #[rustfmt::skip]
@@ -54,6 +54,12 @@ const STORED: &[(&str, u64, u64)] = &[
     ("plane product", 0x08064138d774a19f, 0xad7cc6b041c013f3),
     ("plane interpolate", 0xa9855197747c437a, 0xe579e877f589f5af),
     ("plane to space", 0x116bf546619989cf, 0x51e48af6830f801c),
+    ("draw uniform", 0x2ee5819252247510, 0x7f15dad356b2a4a8),
+    ("draw below", 0x431bf5244c97b216, 0x431bf5244c97b216),
+    ("draw happens", 0x4c08bacac13f6927, 0x4c08bacac13f6927),
+    ("draw poisson", 0xd4d1d769c16a78a2, 0xd4d1d769c16a78a2),
+    ("draw gaussian", 0x697a3e5b29f1f91e, 0x014e51521dd04ac6),
+    ("draw sample", 0x0767c61661a62209, 0xc813c2a4d5e2e18a),
 ];
 
 const HELP: &str = "\
@@ -157,6 +163,7 @@ fn results<T: Float>() -> Vec<(&'static str, u64)> {
             .collect(),
     );
     all.extend(steps::<T>());
+    all.extend(draws::<T>());
     all
 }
 
@@ -204,6 +211,44 @@ fn steps<T: Float>() -> Vec<(&'static str, u64)> {
             of_plane(plane(x).interpolate(&plane(other * x), share))
         }),
         row("plane to space", &|x| of_space(plane(x).to_spatial(x))),
+    ]
+}
+
+/// Each kind of random draw, from a child of one seed.
+fn draws<T: Float>() -> Vec<(&'static str, u64)> {
+    let l = T::lit;
+    let row = |name, index, count, draw: &dyn Fn(&mut Rng) -> T| {
+        let mut rng = Rng::new(2026).child(index);
+        (name, fold(name, (0..count).map(|_| draw(&mut rng))))
+    };
+    // Six numbers that go together in four ways, so two ways have no variance.
+    let part = Matrix::<T, 6, 4>::from_fn(|row, column| {
+        (l(0.7) * l(row as f64) * l(1.0 + column as f64)).cos() * l(0.1)
+    });
+    let belief = Gaussian {
+        mean: Vector::<T, 6>::from_fn(|row, _| l(row as f64)),
+        covariance: part * part.transpose(),
+    };
+    let mut rng = Rng::new(2026).child(5);
+    let samples = (0..1000).flat_map(|_| {
+        let sample = belief.sample(&mut rng).expect("it is a covariance");
+        <[T; 6]>::from(sample)
+    });
+    vec![
+        row("draw uniform", 0, 1000, &|rng| rng.uniform()),
+        // Both types hold every whole number below 2^24.
+        row("draw below", 1, 1000, &|rng| l(rng.below(1 << 24) as f64)),
+        row("draw happens", 2, 1000, &|rng| {
+            l(f64::from(u8::from(rng.happens(l(0.3)))))
+        }),
+        row("draw poisson", 3, 1000, &|rng| {
+            l(f64::from(rng.poisson(l(7.5))))
+        }),
+        // Enough for every layer and some thirty draws in the tail.
+        row("draw gaussian", 4, 100_000, &|rng| {
+            rng.gaussian(l(0.1), l(3.0))
+        }),
+        ("draw sample", fold("draw sample", samples)),
     ]
 }
 
