@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-r7y894`
 
-**Status:** Draft
+**Status:** Agreed 2026-12-27
 
 **Part of:** phase 4 of the [core crate's roadmap](../../roadmaps/core.md), for G7 and G10 of [0.1.0](../../milestones/0.1.md)
 
@@ -53,7 +53,7 @@
 
 ## Next step
 
-The plan waits for the developer's agreement. Then the first commit point.
+The first commit point: `src/frame.rs` with `FrameId`, `Stamped` and `Framed`, and their errors.
 
 ## In progress
 
