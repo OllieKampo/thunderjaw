@@ -1,6 +1,7 @@
 //! Transforms in the plane, for robots that stay on the floor.
 
-use crate::{Float, Point2, Rotation, Transform3, Vector2, Vector3, wrap_angle};
+use crate::{Float, Matrix, Point2, Rotation, Transform3, Twist2, Vector2, Vector3};
+use crate::{angle_between, wrap_angle};
 use core::ops::Mul;
 use nalgebra::Quaternion;
 
@@ -79,6 +80,90 @@ impl<T: Float> Transform2<T> {
         let (sin, cos) = self.angle.sin_cos();
         let (x, y) = (direction.x, direction.y);
         Vector2::new(cos * x + sin * y, cos * y - sin * x)
+    }
+
+    /// The pose this fraction of the way to another one: 0 is this one, 1
+    /// the other. It turns evenly, the shorter way round, and moves in a straight
+    /// line. Two poses exactly half a turn apart have no shorter way, and
+    /// it then turns anticlockwise.
+    pub fn interpolate(&self, to: &Self, fraction: T) -> Self {
+        let place = self.translation.lerp(&to.translation, fraction);
+        let turn = angle_between(self.angle, to.angle) * fraction;
+        Self::new(self.angle + turn, place.x, place.y)
+    }
+
+    /// Where a frame ends that starts at the origin and makes this motion,
+    /// turning evenly while it moves. It then follows a circle.
+    ///
+    /// Equations (156) and (158) of Solà, Deray and Atchuthan, "A micro
+    /// Lie theory for state estimation in robotics" (2018).
+    pub fn exp(motion: &Twist2<T>) -> Self {
+        let half = motion.angular * T::lit(0.5);
+        let (sin, cos) = half.sin_cos();
+        // sin(x)/x, which is 1 at zero.
+        let ratio = if half == T::zero() {
+            T::one()
+        } else {
+            sin / half
+        };
+        let (along, across) = (ratio * cos, ratio * sin);
+        let (x, y) = (motion.linear.x, motion.linear.y);
+        Self::new(
+            motion.angular,
+            along * x - across * y,
+            across * x + along * y,
+        )
+    }
+
+    /// The motion that ends here when it starts at the origin, the shorter
+    /// way round. It undoes [`exp`](Self::exp) for a turn within (-π, π].
+    ///
+    /// Equation (157) of Solà and others, with its matrix inverted.
+    pub fn log(&self) -> Twist2<T> {
+        let half = self.angle * T::lit(0.5);
+        let (sin, cos) = half.sin_cos();
+        // x/tan(x), which is 1 at zero.
+        let along = if half == T::zero() {
+            T::one()
+        } else {
+            half * cos / sin
+        };
+        let (x, y) = (self.translation.x, self.translation.y);
+        Twist2 {
+            linear: Vector2::new(along * x + half * y, along * y - half * x),
+            angular: self.angle,
+        }
+    }
+
+    /// This pose after a small motion, given in its own frame.
+    pub fn plus(&self, motion: &Twist2<T>) -> Self {
+        *self * Self::exp(motion)
+    }
+
+    /// The motion that takes another pose to this one, given in the frame of
+    /// the other: `from.plus(&to.minus(&from))` is `to`.
+    pub fn minus(&self, from: &Self) -> Twist2<T> {
+        // The two places are subtracted before they are turned. Far from the
+        // origin, `from.inverse() * *self` would lose the digits of a small
+        // difference.
+        let place = from.direction_to_child(self.translation - from.translation);
+        Self::new(self.angle - from.angle, place.x, place.y).log()
+    }
+
+    /// The matrix that takes a twist given in the child frame to the same
+    /// motion given in the parent frame. With `a` for the matrix, a
+    /// covariance goes the same way as `a * covariance * a.transpose()`.
+    ///
+    /// Equation (159) of Solà and others.
+    pub fn adjoint(&self) -> Matrix<T, 3, 3> {
+        let (sin, cos) = self.angle.sin_cos();
+        let (x, y) = (self.translation.x, self.translation.y);
+        let (zero, one) = (T::zero(), T::one());
+        Matrix::<T, 3, 3>::new(
+            cos, -sin, y, //
+            sin, cos, -x, //
+            zero, zero, one,
+        )
     }
 
     /// The same pose in space: level, and at this height in metres.
@@ -176,6 +261,68 @@ mod tests {
             assert_eq!(Transform2::default(), none);
             assert_eq!(none.inverse(), none);
             assert_eq!((none * pose, pose * none), (pose, pose));
+        }
+        check::<f32>();
+        check::<f64>();
+    }
+
+    #[test]
+    fn a_motion_that_turns_follows_a_circle() {
+        fn check<T: Float>() {
+            // A circle with a radius of 1 m, a quarter and a half of it.
+            let (quarter, half) = (T::frac_pi_2(), T::pi());
+            let (zero, one, two) = (T::zero(), T::one(), T::lit(2.0));
+            for (turn, x, y) in [
+                (quarter, one, one),
+                (-quarter, one, -one),
+                (half, zero, two),
+            ] {
+                let motion = Twist2 {
+                    linear: Vector2::new(turn.abs(), zero),
+                    angular: turn,
+                };
+                let end = Transform2::exp(&motion);
+                assert_eq!(end.angle, turn);
+                assert!(units((end.translation - Vector2::new(x, y)).norm()) < 8.0);
+                let back = Transform2::new(turn, x, y).log();
+                assert!(units((back.to_vector() - motion.to_vector()).norm()) < 8.0);
+            }
+        }
+        check::<f32>();
+        check::<f64>();
+    }
+
+    #[test]
+    fn a_small_motion_is_in_the_frame_that_moves() {
+        fn check<T: Float>() {
+            let l = T::lit;
+            let ahead = Twist2::from_vector(&Vector3::new(l(1.0), l(0.0), l(0.0)));
+            // Facing left, a step ahead goes along y.
+            let from = Transform2::new(T::frac_pi_2(), l(3.0), l(4.0));
+            let to = from.plus(&ahead);
+            assert!(units((to.translation - Vector2::new(l(3.0), l(5.0))).norm()) < 8.0);
+            let step = to.minus(&from);
+            assert!(units((step.to_vector() - ahead.to_vector()).norm()) < 8.0);
+        }
+        check::<f32>();
+        check::<f64>();
+    }
+
+    #[test]
+    fn half_way_is_the_shorter_way_round() {
+        fn check<T: Float>() {
+            let l = T::lit;
+            let between = |a: f64, b: f64| {
+                let (a, b) = (l(a), l(b));
+                let (from, to) = (Transform2::new(a, a, b), Transform2::new(b, b, a));
+                let half = from.interpolate(&to, l(0.5));
+                let middle = Vector2::new(l(0.5), l(0.5)) * (a + b);
+                assert!(units((half.translation - middle).norm()) < 8.0);
+                half.angle
+            };
+            assert!(units((between(0.2, 1.0) - l(0.6)).abs()) < 8.0);
+            // From left of straight back to right of it, through the back.
+            assert!(between(3.0, -2.9).abs() > l(3.0));
         }
         check::<f32>();
         check::<f64>();

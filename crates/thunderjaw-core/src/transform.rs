@@ -1,10 +1,23 @@
-//! Rigid transforms, in the plane and in space.
+//! Rigid transforms and small motions, in the plane and in space.
+//!
+//! The steps between the two follow Solà, Deray and Atchuthan, "A micro Lie
+//! theory for state estimation in robotics" (2018, arXiv:1812.01537v9),
+//! appendices B to D. A small motion is given in the frame that moves: the
+//! right-plus and right-minus of that paper, its equations (25) and (26).
+//!
+//! Written as in the paper, `1 - cos(angle)` loses every digit of a small
+//! turn. Here the formulas use the sine and cosine of *half* the angle, by
+//! `1 - cos(angle) = 2 sin²(angle/2)` and `sin(angle) = 2 sin(angle/2)
+//! cos(angle/2)`. Nothing then cancels but in a term that is itself small,
+//! so no turn needs a series, and only a turn of zero is a case of its own.
 
 mod planar;
 mod spatial;
+mod twist;
 
 pub use planar::Transform2;
 pub use spatial::Transform3;
+pub use twist::{Twist2, Twist3};
 
 #[cfg(test)]
 mod tests {

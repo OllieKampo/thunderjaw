@@ -1,6 +1,6 @@
 //! Transforms in space.
 
-use crate::{Float, Point3, Rotation, Transform2, Vector3};
+use crate::{Float, Matrix, Point3, Rotation, Transform2, Twist3, Vector3};
 use core::ops::Mul;
 use nalgebra::Quaternion;
 
@@ -86,6 +86,101 @@ impl<T: Float> Transform3<T> {
         self.rotation.inverse() * direction
     }
 
+    /// The pose this fraction of the way to another one: 0 is this one, 1
+    /// the other. It turns evenly about one axis, the shorter way round, and
+    /// moves in a straight line. Two poses exactly half a turn apart have no
+    /// shorter way, and it then takes either.
+    pub fn interpolate(&self, to: &Self, fraction: T) -> Self {
+        let place = self.translation.lerp(&to.translation, fraction);
+        let between = self.rotation.inverse() * to.rotation;
+        // This is slerp. Its usual form finds the angle from its cosine, and
+        // two f32 rotations 1e-3 rad apart can then count as the same one.
+        let rotation = match HalfTurn::of_rotation(&between) {
+            Some(turn) => {
+                let part = HalfTurn::new(turn.axis, turn.angle * fraction);
+                chain(&self.rotation, &part.rotation())
+            }
+            None => self.rotation,
+        };
+        Self::new(rotation, place)
+    }
+
+    /// Where a frame ends that starts at the origin and makes this motion,
+    /// turning evenly while it moves. It then follows a circle or a screw.
+    ///
+    /// Equations (172) and (174) of Solà, Deray and Atchuthan, "A micro
+    /// Lie theory for state estimation in robotics" (2018).
+    pub fn exp(motion: &Twist3<T>) -> Self {
+        let Some(turn) = HalfTurn::of_vector(&motion.angular) else {
+            // The cosine is 1 and the sine is the angle, both to the last bit.
+            let half = motion.angular * T::lit(0.5);
+            let rotation = Quaternion::from_parts(T::one(), half);
+            return Self::new(Rotation::new_unchecked(rotation), motion.linear);
+        };
+        let ratio = turn.sin / turn.angle;
+        let across = turn.axis.cross(&motion.linear);
+        let inward = turn.axis.cross(&across);
+        Self::new(
+            turn.rotation(),
+            motion.linear + across * (ratio * turn.sin) + inward * (T::one() - ratio * turn.cos),
+        )
+    }
+
+    /// The motion that ends here when it starts at the origin, the shorter
+    /// way round. It undoes [`exp`](Self::exp) for a turn under π. At exactly
+    /// half a turn both ways are as short, and it gives either.
+    ///
+    /// Equations (146) and (173) of Solà and others.
+    pub fn log(&self) -> Twist3<T> {
+        let Some(turn) = HalfTurn::of_rotation(&self.rotation) else {
+            let (cos, half) = (self.rotation.w, self.rotation.imag());
+            return Twist3 {
+                linear: self.translation,
+                angular: half * (T::lit(2.0) * cos.signum()),
+            };
+        };
+        let across = turn.axis.cross(&self.translation);
+        let inward = turn.axis.cross(&across);
+        let along = turn.angle * turn.cos / turn.sin;
+        Twist3 {
+            linear: self.translation - across * turn.angle + inward * (T::one() - along),
+            angular: turn.axis * (T::lit(2.0) * turn.angle),
+        }
+    }
+
+    /// This pose after a small motion, given in its own frame. Everything
+    /// that corrects a pose, such as a filter or scan matching, adds its
+    /// correction with this.
+    pub fn plus(&self, motion: &Twist3<T>) -> Self {
+        *self * Self::exp(motion)
+    }
+
+    /// The motion that takes another pose to this one, given in the frame of
+    /// the other: `from.plus(&to.minus(&from))` is `to`.
+    pub fn minus(&self, from: &Self) -> Twist3<T> {
+        let back = from.rotation.inverse();
+        // The two places are subtracted before they are turned. Far from the
+        // origin, `from.inverse() * *self` would lose the digits of a small
+        // difference.
+        let place = back * (self.translation - from.translation);
+        Self::new(back * self.rotation, place).log()
+    }
+
+    /// The matrix that takes a twist given in the child frame to the same
+    /// motion given in the parent frame. With `a` for the matrix, a
+    /// covariance goes the same way as `a * covariance * a.transpose()`.
+    ///
+    /// Equation (175) of Solà and others.
+    pub fn adjoint(&self) -> Matrix<T, 6, 6> {
+        let rotation = self.rotation.to_rotation_matrix().into_inner();
+        let lever = self.translation.cross_matrix() * rotation;
+        let mut adjoint = Matrix::<T, 6, 6>::zeros();
+        adjoint.fixed_view_mut::<3, 3>(0, 0).copy_from(&rotation);
+        adjoint.fixed_view_mut::<3, 3>(0, 3).copy_from(&lever);
+        adjoint.fixed_view_mut::<3, 3>(3, 3).copy_from(&rotation);
+        adjoint
+    }
+
     /// The pose seen from above, for what works in the plane.
     ///
     /// The heading is the way the child's x axis points then. With the nose
@@ -134,6 +229,9 @@ impl<T: Float> Default for Transform3<T> {
 impl<T: Float> Mul for Transform3<T> {
     type Output = Self;
 
+    // Without this it is a call, and copying both poses into it takes as long
+    // as the work: 27 ns against 13.
+    #[inline]
     fn mul(self, next: Self) -> Self {
         Self::new(
             chain(&self.rotation, &next.rotation),
@@ -144,12 +242,62 @@ impl<T: Float> Mul for Transform3<T> {
 
 /// One rotation after another, with its length brought back to 1, so that a
 /// million small steps still end in a rotation.
+#[inline]
 fn chain<T: Float>(first: &Rotation<T>, next: &Rotation<T>) -> Rotation<T> {
     let product = (first * next).into_inner();
     // One step of Newton's method for one over a square root. The length is
     // off by a few roundings, and the step squares that away.
     let correction = T::lit(1.5) - T::lit(0.5) * product.norm_squared();
     Rotation::new_unchecked(product * correction)
+}
+
+/// A turn taken apart: its axis, one long, and half its angle with the sine
+/// and cosine of that half, which are the parts of its quaternion.
+struct HalfTurn<T: Float> {
+    axis: Vector3<T>,
+    angle: T,
+    sin: T,
+    cos: T,
+}
+
+impl<T: Float> HalfTurn<T> {
+    fn new(axis: Vector3<T>, angle: T) -> Self {
+        let (sin, cos) = angle.sin_cos();
+        Self {
+            axis,
+            angle,
+            sin,
+            cos,
+        }
+    }
+
+    /// Of an axis as long as the turn is large. There is none for a turn of
+    /// zero, or for one so small that its square is.
+    fn of_vector(turn: &Vector3<T>) -> Option<Self> {
+        let angle = turn.norm();
+        (angle != T::zero()).then(|| Self::new(turn / angle, angle * T::lit(0.5)))
+    }
+
+    /// Of a rotation, the shorter way round. There is none for a turn of
+    /// zero, or for one so small that its square is.
+    fn of_rotation(rotation: &Rotation<T>) -> Option<Self> {
+        let (mut cos, mut imaginary) = (rotation.w, rotation.imag());
+        if cos < T::zero() {
+            // The same rotation, by the quaternion with the smaller angle.
+            (cos, imaginary) = (-cos, -imaginary);
+        }
+        let sin = imaginary.norm();
+        (sin != T::zero()).then(|| Self {
+            axis: imaginary / sin,
+            angle: sin.atan2(cos),
+            sin,
+            cos,
+        })
+    }
+
+    fn rotation(&self) -> Rotation<T> {
+        Rotation::new_unchecked(Quaternion::from_parts(self.cos, self.axis * self.sin))
+    }
 }
 
 #[cfg(test)]
@@ -324,6 +472,88 @@ mod tests {
                 let off = same.rotation.coords - pose.rotation.coords;
                 assert!(units(off.norm()) < 2.0);
             }
+        }
+        check::<f32>();
+        check::<f64>();
+    }
+
+    #[test]
+    fn a_motion_that_turns_follows_a_circle_or_a_screw() {
+        fn check<T: Float>() {
+            let l = T::lit;
+            let quarter = core::f64::consts::FRAC_PI_2;
+            for axis in 0..3 {
+                // Round a circle of 1 m about the axis, and 3 m along it.
+                let (next, last) = ((axis + 1) % 3, (axis + 2) % 3);
+                let mut motion = Twist3::<T>::zero();
+                motion.linear[next] = l(quarter);
+                motion.linear[axis] = l(3.0);
+                motion.angular[axis] = l(quarter);
+                let mut end = [0.0; 3];
+                (end[axis], end[next], end[last]) = (3.0, 1.0, 1.0);
+
+                let found = Transform3::exp(&motion);
+                assert_near(found.translation, end);
+                let turned = found.rotation.inverse() * self::quarter(axis).rotation;
+                assert!(units(turned.imag().norm()) < 8.0);
+                let back = found.log();
+                assert!(units((back.to_vector() - motion.to_vector()).norm()) < 16.0);
+            }
+        }
+        check::<f32>();
+        check::<f64>();
+    }
+
+    #[test]
+    fn a_small_motion_is_in_the_frame_that_moves() {
+        fn check<T: Float>() {
+            let l = T::lit;
+            let ahead = Twist3::planar(l(1.0), l(0.0), l(0.0));
+            // Facing left, a step ahead goes along y.
+            let from = Transform3::from_translation(l(3.0), l(4.0), l(5.0)) * quarter(2);
+            let to = from.plus(&ahead);
+            assert_near(to.translation, [3.0, 5.0, 5.0]);
+            let step = to.minus(&from);
+            assert!(units((step.to_vector() - ahead.to_vector()).norm()) < 16.0);
+        }
+        check::<f32>();
+        check::<f64>();
+    }
+
+    #[test]
+    fn both_quaternions_of_a_rotation_give_the_same_motion() {
+        fn check<T: Float>() {
+            // The first turn is so small that its square is zero.
+            for turn in [1e-30, 1e-3, 2.0, -3.1] {
+                let motion = Twist3::planar(T::one(), T::zero(), T::lit(turn));
+                let mut end = Transform3::exp(&motion);
+                let back = end.log();
+                end.rotation = Rotation::new_unchecked(-end.rotation.into_inner());
+                assert_eq!(end.log(), back, "for a turn of {turn}");
+                assert_eq!(back.angular.z > T::zero(), turn > 0.0);
+            }
+        }
+        check::<f32>();
+        check::<f64>();
+    }
+
+    #[test]
+    fn half_way_is_the_shorter_way_round() {
+        fn check<T: Float>() {
+            let l = T::lit;
+            let about_z = |angle| Twist3::planar(l(2.0), l(0.0), l(angle));
+            let (from, to) = (
+                Transform3::exp(&about_z(3.0)),
+                Transform3::exp(&about_z(-2.9)),
+            );
+            let half = from.interpolate(&to, l(0.5));
+            let middle = (from.translation + to.translation) * l(0.5);
+            assert!(units((half.translation - middle).norm()) < 8.0);
+            assert!(half.to_planar().angle.abs() > l(3.0));
+            // Exactly half a turn apart, it goes a quarter turn one way.
+            let (none, back) = (Transform3::<T>::identity(), quarter(2) * quarter(2));
+            let half = none.interpolate(&back, l(0.5)).to_planar().angle;
+            assert!(units((half.abs() - T::frac_pi_2()).abs()) < 16.0);
         }
         check::<f32>();
         check::<f64>();

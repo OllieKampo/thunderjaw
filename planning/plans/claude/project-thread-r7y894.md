@@ -40,7 +40,7 @@ The core page, the crate's README and docs, and the changelog change in the comm
 ## Commit points
 
 - [x] `feat(core): add the rigid transforms`: step 1
-- [ ] `feat(core): add small motions and the steps between poses`: steps 2 and 3
+- [x] `feat(core): add small motions and the steps between poses`: steps 2 and 3
 - [ ] `feat(core): store transforms with serde`: step 4
 - [ ] `test(core): hold the transforms to stored bits`: step 5
 
@@ -53,7 +53,7 @@ The core page, the crate's README and docs, and the changelog change in the comm
 
 ## Next step
 
-The second commit point: `exp`, `log`, `plus`, `minus`, `adjoint` and `interpolate` in both files, and `tests/exp_table.py` with the table that `tests/transforms.rs` reads.
+The third commit point: the `serde` feature in `Cargo.toml`, the private trait in `src/math.rs`, and a check of each type on reading.
 
 ## In progress
 
@@ -63,7 +63,10 @@ Nothing.
 
 - 2026-12-27: the developer agreed the plan, and asked for the pull request to be opened once the branch is reviewed.
 - 2026-12-27: the formulas were tried before the plan was written, on 20,000 random motions for each of 27 turns, in both types. In half-angle form the worst error was 8.8 units. The trial code reached 22,000 units in `f64` near a turn of 0.1 rad, where its series stops too early.
-- 2026-12-27: speeds of one call, in `f64`, on an Intel Xeon at 2.8 GHz with Rust 1.101.0, trial code against the new form: `exp` 59 and 24 ns, `log` 77 and 35 ns, `to_planar` 86 and 25 ns, `*` 31 and 13 ns. `interpolate` gets slower, 40 and 88 ns, which is the price of criterion 3.
+- 2026-12-27: speeds of one call, in `f64`, on an Intel Xeon at 2.8 GHz, trial code against the new form: `exp` 59 and 24 ns, `log` 77 and 35 ns, `to_planar` 86 and 25 ns, `*` 31 and 13 ns. `interpolate` gets slower, 40 and 88 ns, which is the price of criterion 3.
+- 2026-12-27: the script and its table are `make.py` and `mod.rs` in `tests/exp_table/`, for cargo takes each file directly in `tests/` for a test of its own. The twists have a file, `twist.rs`.
+- 2026-12-27: `minus` subtracts the two places before it turns them, so a small step far from the origin keeps its digits. Going through `inverse`, as the trial code does, an `f32` step of 0.25 m at 1 km is wrong in its fourth digit.
+- 2026-12-27: `*` is marked `#[inline]`. Without it the compiler makes it a call, and 13 ns become 27.
 - 2026-12-27: the branch keeps the name the session was given, as `AGENTS.md` says.
 
 ## Tried and dropped

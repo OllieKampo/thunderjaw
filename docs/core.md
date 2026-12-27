@@ -9,7 +9,7 @@ Types only, with no algorithms. `PointCloud` and the other growable types need `
 ```text
 math.rs          Float (the number every crate is generic over), vector and matrix aliases over nalgebra
 angles.rs        Wrapping an angle, the turn between two, and Angles: which numbers of a vector are angles; filters and control both use it
-transform.rs     Transform2, Transform3
+transform.rs     Transform2, Transform3, and their small motions Twist2 and Twist3
 frame.rs         FrameTree (transform between any two named frames), FrameId, Stamped<T>
 time.rs          Time, Duration (nanosecond counts)
 noise.rs         Rng (seeded ChaCha8), Gaussian<N>: mean and covariance, also the filters' state; sampling helpers
@@ -174,12 +174,13 @@ What a robot's body is asked to do. The path trackers, the dynamic window planne
 - **What the sender sees.** Nothing says that a command was slowed. It shows in the odometry.
 - **How long it holds.** Until the next command. One that is not finite is refused, and the robot carries on with the one before.
 
-## Rigid transforms (`Transform2`, `Transform3`)
+## Rigid transforms (`Transform2`, `Transform3`, `Twist2`, `Twist3`)
 
 A transform is a rotation and a translation: the pose of a body, or the change from one frame to another.
 
 - **How it works.** `Transform2` holds an angle and a 2D vector. `Transform3` holds a unit quaternion and a 3D vector. Both offer compose, invert, apply to a point, and interpolate (slerp for the rotation, linear for the translation).
-- **Small steps on a pose.** Each has an exponential map and a logarithm map, which turn a pose into a small vector and back. ICP, scan matching, the pose graph and any filter with a pose in its state all need this to add a correction to a pose.
+- **Small steps on a pose.** A twist is a small motion or a velocity, the straight part first. `exp` gives where a motion ends and `log` gives the motion back. `plus` adds a motion to a pose in the pose's own frame, `minus` gives the motion between two poses, and `adjoint` moves a twist or its covariance to the parent frame. ICP, scan matching, the pose graph and any filter with a pose in its state add their corrections with these.
+- **Exact near zero.** The textbook form of `exp` divides `1 - cos(angle)` by the angle, which loses every digit of a small turn, in `f32` long before `f64`. Ours is written in the sine and cosine of half the angle, where nothing cancels. Over turns from 1e-30 rad to just under half a turn, `exp` and `log` stay within 16 roundings of a table summed from the matrix exponential in exact fractions, and `minus` keeps the digits of a small step far from the origin. Slerp follows the same path, for its usual form takes two `f32` rotations 1e-3 rad apart for one.
 - **Seen from above.** `to_planar` keeps the place on the floor and the heading, which is the way the x axis points from above. `to_spatial` goes back, level and at a given height.
 - **Angles.** Helpers wrap an angle into (-π, π\] and take the shortest difference between two angles.
 - **Limits.** A quaternion and its negative are the same rotation, so comparisons go through the rotation, not the raw numbers. Euler angles are offered for input and display only, by nalgebra. A nose that points straight up has no heading, and `to_planar` then gives an arbitrary one. A transform passes NaN on, and `is_finite` finds it.

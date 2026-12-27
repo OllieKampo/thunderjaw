@@ -8,6 +8,7 @@
 //!   (-π, π], in radians.
 //! - [`Transform3`] and [`Transform2`] say where one frame is in another,
 //!   in space and in the plane.
+//! - [`Twist3`] and [`Twist2`] are small motions of a frame, or velocities.
 //!
 //! It builds without the standard library when the `std` feature is off,
 //! and without an allocator when `alloc` is off too.
@@ -27,7 +28,7 @@ pub use math::{Float, GRAVITY, Matrix, Point, Point2, Point3, Rotation, Vector, 
 /// The nalgebra that Thunderjaw's functions take their vectors and matrices
 /// from, so that a user's own code has the same version.
 pub use nalgebra;
-pub use transform::{Transform2, Transform3};
+pub use transform::{Transform2, Transform3, Twist2, Twist3};
 
 /// Runs the README's example as a test.
 #[cfg(doctest)]

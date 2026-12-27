@@ -25,7 +25,7 @@ one can find their way in the next.
 - Every crate takes its version and its lints from the workspace.
 - Every crate is generic over `f32` and `f64`. Test each formula in both:
   a formula that is exact in `f64` can lose every digit in `f32`, and a
-  small-angle formula needs a series branch.
+  small-angle formula needs a form that stays exact near zero.
 - `std` is a default feature in the crates that build `no_std`, and
   `serde` is an optional feature in every crate. Any other feature is
   listed in the crate's design page.
