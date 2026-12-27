@@ -41,7 +41,7 @@ The core page, the crate's README and docs, and the changelog change in the comm
 
 - [x] `feat(core): add the rigid transforms`: step 1
 - [x] `feat(core): add small motions and the steps between poses`: steps 2 and 3
-- [ ] `feat(core): store transforms with serde`: step 4
+- [x] `feat(core): store transforms with serde`: step 4
 - [ ] `test(core): hold the transforms to stored bits`: step 5
 
 ## Checks
@@ -53,7 +53,7 @@ The core page, the crate's README and docs, and the changelog change in the comm
 
 ## Next step
 
-The third commit point: the `serde` feature in `Cargo.toml`, the private trait in `src/math.rs`, and a check of each type on reading.
+The fourth commit point: rows for `*`, `exp`, `log`, `interpolate` and `to_planar` in `tests/same_bits.rs`.
 
 ## In progress
 

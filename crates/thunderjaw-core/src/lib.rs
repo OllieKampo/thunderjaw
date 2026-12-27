@@ -11,7 +11,8 @@
 //! - [`Twist3`] and [`Twist2`] are small motions of a frame, or velocities.
 //!
 //! It builds without the standard library when the `std` feature is off,
-//! and without an allocator when `alloc` is off too.
+//! and without an allocator when `alloc` is off too. The `serde` feature
+//! reads and writes the types that hold data, and refuses what is not valid.
 #![no_std]
 
 #[cfg(feature = "alloc")]

@@ -43,6 +43,7 @@ docs:
 # Build for a Cortex-M4F without the standard library, and for the browser.
 targets:
     cargo build -p thunderjaw-core --no-default-features --target thumbv7em-none-eabihf
+    cargo build -p thunderjaw-core --no-default-features --features serde --target thumbv7em-none-eabihf
     cargo build -p thunderjaw-core --target wasm32-unknown-unknown
 
 # Check the repository's own rules: word limits, records, crates, links.

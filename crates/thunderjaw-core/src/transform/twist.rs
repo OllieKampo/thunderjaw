@@ -1,5 +1,7 @@
 //! Small motions and velocities, in the plane and in space.
 
+#[cfg(feature = "serde")]
+use super::stored;
 use crate::{Float, Vector, Vector2, Vector3};
 use core::ops::Mul;
 
@@ -10,6 +12,11 @@ use core::ops::Mul;
 /// rad/s, and times a number of seconds it is a motion.
 /// [`Transform2::exp`](crate::Transform2::exp) says where a motion ends.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(bound = "", try_from = "stored::Twist2<T>")
+)]
 pub struct Twist2<T: Float = f64> {
     /// The straight part, along the frame's own x and y.
     pub linear: Vector2<T>,
@@ -39,6 +46,11 @@ pub struct Twist2<T: Float = f64> {
 /// assert!((end.translation.y - radius).abs() < 1e-12);
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(bound = "", try_from = "stored::Twist3<T>")
+)]
 pub struct Twist3<T: Float = f64> {
     /// The straight part, along the frame's own axes.
     pub linear: Vector3<T>,

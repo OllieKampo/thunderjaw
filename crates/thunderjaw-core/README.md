@@ -32,4 +32,5 @@ assert!(nalgebra::distance(&seen, &wanted.cast()) < 1e-6);
 ```
 
 It needs Rust 1.89 or later. It builds `no_std` when the `std` feature is
-off, and without an allocator when `alloc` is off too.
+off, and without an allocator when `alloc` is off too. The `serde` feature
+reads and writes its types.

@@ -1,5 +1,7 @@
 //! Transforms in the plane, for robots that stay on the floor.
 
+#[cfg(feature = "serde")]
+use super::stored;
 use crate::{Float, Matrix, Point2, Rotation, Transform3, Twist2, Vector2, Vector3};
 use crate::{angle_between, wrap_angle};
 use core::ops::Mul;
@@ -28,6 +30,11 @@ use nalgebra::Quaternion;
 ///
 /// [`Transform3`] is the same in space, with the same methods.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(bound = "", try_from = "stored::Transform2<T>")
+)]
 pub struct Transform2<T: Float = f64> {
     /// How far the child frame is turned from the parent, in radians,
     /// anticlockwise. It belongs within (-π, π], where every method keeps it.
