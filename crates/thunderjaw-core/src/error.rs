@@ -1,7 +1,7 @@
 //! What can go wrong in this crate, in one type.
 
-use crate::Float;
 use crate::transform::OFF_LENGTH;
+use crate::{Float, FrameId};
 use core::fmt;
 
 /// What a function of this crate gives when it can fail.
@@ -51,6 +51,13 @@ pub enum Error {
         /// What it is.
         seconds: f64,
     },
+    /// Two transforms were chained that do not meet at one frame.
+    FramesDoNotChain {
+        /// Where the first one ends.
+        child: FrameId,
+        /// Where the next one starts.
+        parent: FrameId,
+    },
 }
 
 impl fmt::Display for Error {
@@ -76,6 +83,13 @@ impl fmt::Display for Error {
                 f,
                 "a time is a finite number of seconds, at most 9223372036.854776 either way, \
                  and this one is {seconds}"
+            ),
+            Self::FramesDoNotChain { child, parent } => write!(
+                f,
+                "two transforms chain where the child of the first is the parent of the next, \
+                 and these are frames {} and {}",
+                child.as_u32(),
+                parent.as_u32()
             ),
         }
     }

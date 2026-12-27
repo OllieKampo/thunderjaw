@@ -12,6 +12,9 @@
 //! - [`Time`] and [`Duration`] count whole nanoseconds.
 //! - [`Rng`] makes every random draw from a seed, and a [`Gaussian`] is a
 //!   belief about several numbers, which can be drawn from.
+//! - [`FrameId`] is a frame's name as a number. [`Stamped`] says when and in
+//!   which frame a value was measured, and [`Framed`] which two frames a
+//!   transform joins.
 //! - [`Error`] says why something was refused.
 //!
 //! It builds without the standard library when the `std` feature is off,
@@ -26,6 +29,7 @@ extern crate std;
 
 mod angles;
 mod error;
+mod frame;
 mod math;
 mod noise;
 mod time;
@@ -33,6 +37,7 @@ mod transform;
 
 pub use angles::{Angles, angle_between, wrap_angle};
 pub use error::{Error, Result};
+pub use frame::{FrameId, Framed, Stamped};
 pub use math::{Float, GRAVITY, Matrix, Point, Point2, Point3, Rotation, Vector, Vector2, Vector3};
 /// The nalgebra that Thunderjaw's functions take their vectors and matrices
 /// from, so that a user's own code has the same version.
