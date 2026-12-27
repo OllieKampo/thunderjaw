@@ -9,9 +9,10 @@ simulation, and a Python package offers the same features without
 writing Rust.
 
 > **Status: early.** Nothing is released yet. The workspace, the checks
-> and the development workflow are in place, and
-> [`thunderjaw-core`](crates/thunderjaw-core/), the first crate, is being
-> built. The design is in [`docs/`](docs/README.md), and the twelve
+> and the development workflow are in place. The first crate,
+> [`thunderjaw-core`](crates/thunderjaw-core/), has the types that all of
+> it shares, and [`thunderjaw`](crates/thunderjaw/) passes them on. The
+> design is in [`docs/`](docs/README.md), and the twelve
 > releases that lead to 1.0.0 are in [`planning/`](planning/README.md).
 > The [API sketches](docs/sketches/README.md) try the planned API in code,
 > and [Views of the app](docs/views.md) draws each view.
