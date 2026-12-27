@@ -1,8 +1,5 @@
 <h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/stacked-dark.svg">
-    <img src="docs/logo/stacked-light.svg" alt="Thunderjaw, robotics stack" width="340">
-  </picture>
+  <img src="docs/logo/logo.svg" alt="Thunderjaw, robotics stack" width="380">
 </h1>
 
 A robotics stack written from scratch in Rust: estimation, point clouds,
