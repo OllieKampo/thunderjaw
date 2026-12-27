@@ -5,9 +5,9 @@ Types only, no algorithms.
 
 > **Status: being built.** It has its number type, its names for
 > vectors and matrices, its angle helpers, its transforms, its frames,
-> its clock, its seeded noise and the data that robots and sensors give.
-> Free space and shapes follow before release 0.1.0, the first to
-> publish the crate.
+> its clock, its seeded noise, the data that robots and sensors give, the
+> questions that planners ask about free space, and simple shapes. Release
+> 0.1.0 is the first to publish the crate.
 
 ```rust
 use std::f64::consts::FRAC_PI_2;

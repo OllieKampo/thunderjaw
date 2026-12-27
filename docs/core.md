@@ -1,6 +1,6 @@
 # thunderjaw-core
 
-Release 0.1.0. The crate holds types and no algorithms, but four of its parts carry mathematics that every other crate inherits. The data types have a section of their own, and the `Occupancy` trait is described with the other traits.
+Release 0.1.0. The crate holds types and no algorithms, but four of its parts carry mathematics that every other crate inherits. The data types have a section of their own, and so have free space and shapes. The traits of every crate are listed together below.
 
 ## Modules
 
@@ -50,6 +50,7 @@ The simulator and the algorithm crates never import each other, so everything th
 | `Command` | A velocity, thrust, joint, waypoint, goal or explore command for one robot, or a clock command (0.2.0; joints 0.6.0; explore 0.11.0) | The app's controls, scenario scripts, `link` | `sim`, a real robot's driver |
 | `Telemetry`, `GroundTruth` | Pose, status and sensor data from one robot; true state apart (0.11.0) | `sim`, a real robot's driver | `link`, the app |
 | `Path` | An ordered list of poses, with an optional speed at each | `planning` | `control` |
+| `Shape`, `Solid` | A box, a ball, a post or a post with round ends, and where it is | Worlds, robots and model files | `sim`, `dynamics` |
 
 **Decided (22 December 2026).** Transforms are named as in aloy, so `world_to_body` is the step from the world to the body. Shared poses and positions are always 3D, and planar algorithms flatten them. `Occupancy` takes its dimension and number type as parameters. A `Path` can carry a speed at each pose. There is one `Gaussian<N>`, in `core`, and the filters use it. Frames are checked only in `Framed` and `FrameTree`, by an id hashed from the frame's name. `Command` can carry joint targets from 0.6.0. Python sees `f64` everywhere except the gym's `f32` arrays. nalgebra's own switch fixes one software maths library on every platform.
 
@@ -135,6 +136,8 @@ pub trait Env {
 - **A cost is extra metres per metre.** A cost of 1 makes a metre count as two. It is never negative.
 - **A map that wraps another passes on every question.** One that it forgets falls back to the default without a word, so a test asks a wrapper and what it wraps the same questions.
 
+What a map gets that answers only the first two is under [free space](#free-space-and-shapes-occupancy-shape-solid).
+
 **Decided (22 December 2026).** `Planner::plan` takes a budget and a stop signal and returns a typed outcome. The Navigator can then cap or stop any planner in one way, and can tell a found path from the best so far, a spent budget, a cancelled search, a blocked start, a blocked goal and no path. The types and their names were decided on 23 December 2026: the budget counts nodes and a time limit is one kind of stop, a search that is kept lives in a `Route` beside the planner, and planners take the world as `&dyn Occupancy`. Neither roadmaps nor improving a path in place needs a trait of its own, as decided the same day: a roadmap that has been built is a planner, and RRT\* goes on improving its path through its route.
 
 The measurement model in `thunderjaw-filters` mirrors `MotionModel`.
@@ -187,6 +190,19 @@ Plain values with public fields, in the units, frames and orders of the [convent
 - **Joints.** A `JointState` leaves its velocities or its efforts empty where they were not measured. A `JointCommand` can be matched without a last arm for the rest, so a driver that does not know a new kind does not compile.
 - **Stored.** By the names of the fields. In a format that people can read, the three values of a range are the texts `"Infinity"`, `"-Infinity"` and `"NaN"`, as Protocol Buffers write them in JSON. JSON has no such numbers, and `serde_json` would make all three `null` without an error. TOML's own `inf` and `nan` are read as well. Where a part may be left out, a name that is not known is refused, for a misspelt one would count as left out.
 - **What comes later.** Methods that only one crate needs come with that crate: a path through places with its length and duration (0.4.0), picking points of a cloud (0.9.0), and a camera from its angle of view (0.9.0).
+
+## Free space and shapes (`Occupancy`, `Shape`, `Solid`)
+
+A map answers the first two questions of `Occupancy` itself. The other five have a default, which a map replaces where it knows better or can tell faster.
+
+- **State, clearance and cost.** A place that is not free is occupied, the clearance is not known, and nowhere costs extra.
+- **The first hit.** The way is halved 24 times, between the part that is free and the part that is not. That finds the place to within a ten-millionth of the way, for 26 questions. If the start is blocked, it is the start.
+- **A robot with a width.** `is_sweep_free` asks for the centre line, and then walks along it. At each place the robot may go on by the clearance less its radius, for nothing is nearer than that. Next to a wall this would come to a standstill, so no step is shorter than 1/50 of the radius (decided 27 December 2026).
+- **What the shortest step costs.** Between two places that both have room, a step *s* apart, a robot of radius *r* can overlap an obstacle by *s*²/8*r* at the most, which is 1/20,000 of the radius: 0.015 mm for a robot 60 cm wide. A way that is wide enough is never refused. Of a million ways past discs, half of them within 2 mm of touching, none was refused with room to spare, and the most that a robot overlapped was 1/20,655 of its radius (plane, `f64`, seed 1; `f32` and space do no worse).
+- **What makes no sense.** A place that is not finite is never free, and neither is a way to one. A radius that is not finite or below zero does not fit anywhere.
+- **Pointers.** A reference, a `Box` and an `Arc` to a map pass on all seven questions, so one map can serve several planners.
+- **Shapes.** A `Shape` is a box, a sphere, a cylinder or a capsule, centred on its own origin and upright along z. A `Solid` adds where it is. `block` stands a box on the floor, `extent` says how far a solid reaches along a direction, and `to_parent` places a part of a robot in the world. Sizes are whole, where MuJoCo's files hold halves, so their loader doubles them. A new shape will be a breaking change: every solver then has to say what it does with it.
+- **Limits.** The walk is only as good as the clearance: a map that gives too much lets a robot into a wall. A robot narrower than 1/10,000 of the way's length may overlap by more, for the shortest step is then a millionth of the way. Without a clearance no robot with a width gets through, since "cannot say" must not become "free". Meshes and terrain are not shapes, and belong to the simulator.
 
 ## Rigid transforms (`Transform2`, `Transform3`, `Twist2`, `Twist3`)
 
@@ -281,7 +297,7 @@ The same source and the pinned toolchain give the same result on x86-64, aarch64
 - **No platform maths.** `x.sin()` on a plain `f64` goes to the platform's library. Clippy refuses it and its kind (`clippy.toml` lists them). Square roots and rounding are exact everywhere and stay allowed.
 - **No `max` or `min` of floats (decided 26 December 2026).** Of zero and minus zero, Rust lets them return either: `max(0.0, -0.0)` gave -0 on x86-64 and 0 on aarch64, and an `atan2` after it turned that into a whole turn. `larger` and `smaller` on `Float` put minus zero first. Clippy refuses the others, those of nalgebra's `RealField` and `Matrix` included.
 - **No fast matrix kernels.** nalgebra's `std` feature brings matrix products that choose their instructions by processor. No build of ours turns it on, and `just rules` checks that none does.
-- **Stored results.** A test in `core` holds each maths function, the transforms and the random draws to the bits they gave when they were stored, in both types. CI runs it on Linux, macOS and Windows, so on Intel and on ARM.
+- **Stored results.** A test in `core` holds each maths function, the transforms, the random draws and the answers about free space to the bits they gave when they were stored, in both types. CI runs it on Linux, macOS and Windows, so on Intel and on ARM.
 - **A run to compare.** Each covered crate has a run whose result CI compares across the platforms, from 0.2.0. A NaN is compared as a NaN and not by its bits, which Rust leaves open.
 
 What it costs, measured with the trial code on 26 December 2026. One run of each on an Intel Xeon at 2.1 GHz with Rust 1.101.0 and nalgebra 0.35.0, compared with each platform's own maths and the kernels on:
