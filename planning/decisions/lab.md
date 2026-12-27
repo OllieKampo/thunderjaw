@@ -14,6 +14,6 @@ Entries up to 2026-12-26 were made while the design was written, before this rep
 
 2026-12-19 · Thunderjaw-lab starts in 0.3.0 with the experiment runner, seed sweeps, and grid and random search, first tuning filter noise. It is published with 0.4.0 and grows each release with what that release's demo tuning needs.
 
-2026-12-19 · The benchmarking and tuning tool is its own crate, thunderjaw-lab, depending only on core so that aloy and other projects can use it without the simulator. Simulator scenarios plug in behind a feature.
+2026-12-19 · The benchmarking and tuning tool is its own crate, thunderjaw-lab, depending only on core so that other projects can use it without the simulator. Simulator scenarios plug in behind a feature.
 
 2026-12-18 · Thunderjaw holds a general tool for experimental benchmarking of algorithms and optimisation of their parameters, so that algorithms in Thunderjaw and elsewhere are designed and improved deterministically. Its crate, releases and reach were decided on 19 December 2026 (the entries of that date).

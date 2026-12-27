@@ -4,7 +4,7 @@ Choices that constrain later work, newest first. This file covers the Python pac
 
 Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
 
-2026-12-23 · In Python, Thunderjaw accepts an aloy transform wherever it takes one of its own, and neither package depends on the other.
+2026-12-23 · In Python, Thunderjaw accepts another library's transform wherever it takes one of its own, and neither package depends on the other. Dropped on 27 December 2026 (the entry of that date in [project](project.md)).
 
 2026-12-14 · Controllers, filter models, sensors and kinematic robots can be written as Python classes. They run in a Python process only and never in batched training.
 
@@ -18,4 +18,4 @@ Entries up to 2026-12-26 were made while the design was written, before this rep
 
 2026-12-14 · The bindings live in separate crates under `python/`, and the published crates stay free of Python.
 
-2026-12-14 · Thunderjaw has a Python integration built with PyO3 and maturin, on aloy's patterns.
+2026-12-14 · Thunderjaw has a Python integration built with PyO3 and maturin.

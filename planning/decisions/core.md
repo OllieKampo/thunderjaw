@@ -38,7 +38,7 @@ Entries up to 2026-12-26 were made while the design was written, before this rep
 
 2026-12-26 · The number type is a trait of Thunderjaw's own, `Float`, and only f32 and f64 implement it. It adds to nalgebra's `RealField` what every formula needs: a constant written as f64, infinity, the number of binary digits and the way back to f64. Being sealed, it can gain a method without breaking anyone, and both of its types are tested. The alternatives were the same trait open to other types, and `RealField` by itself. Either would let a user run a model on dual numbers for exact derivatives, which nothing planned needs, because a model without a written Jacobian gets one by small steps. Opening the trait later breaks nobody, and closing it later would. Proposal accepted.
 
-2026-12-22 · The core types take the shape tried in trial code: aloy's transform names, 3D poses everywhere, Occupancy by dimension, speeds on a Path, one Gaussian, frame checks only in Framed and FrameTree, joint targets in Command, f64 in Python, and nalgebra's switch for one maths library.
+2026-12-22 · The core types take the shape tried in trial code: transforms named for the step they take, 3D poses everywhere, Occupancy by dimension, speeds on a Path, one Gaussian, frame checks only in Framed and FrameTree, joint targets in Command, f64 in Python, and nalgebra's switch for one maths library.
 
 2026-12-22 · The shared VelocityCommand also carries an upward speed, zero for ground robots, so the same path trackers can fly the quadrotor. This adds to the 19 December 2026 decision on forward, sideways and turn rate.
 
