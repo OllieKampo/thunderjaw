@@ -4,15 +4,15 @@ A drawing of each view of the app, in the workspace it belongs to. The [app page
 
 Read the drawings as wireframes:
 
-- **A layout is a proposal until its release opens.** The shell's is settled, and its drawing shows it. Where each headline demo runs is decided.
+- **A layout is a proposal until its release opens.** Those of the shell, Scenarios and Replay in 0.2.0 are settled, and their drawings show them. Where each headline demo runs is decided.
 - **The numbers are samples.** Figures on screen are there for layout. A pass threshold in square brackets is not set yet: the Lab views show how thresholds will be measured.
-- **They show the design as it stood on 22 December 2026**, except the shell's, which was drawn again on 28 December. Where a later decision differs from a drawing, the decision holds.
+- **They show the design as it stood on 22 December 2026**, except those three, which were drawn on 28 December. Where a later decision differs from a drawing, the decision holds.
 
 Each drawing is kept twice in [`views/`](views/). The image is what this page shows, in the dark theme, and it is stored with Git LFS. The HTML file beside it is the drawing itself: it opens in a browser from a clone of the repository, its theme button switches to the light theme, and its tabs lead to the other drawings. The HTML files ask Google Fonts for their three typefaces, and fall back to the system's fonts without a connection.
 
 ## Shared shell
 
-Every workspace sits in one shell, so these three views are the same everywhere.
+Every workspace sits in one shell, so these views are the same everywhere.
 
 ### Shell layout
 
@@ -22,9 +22,25 @@ From 0.2.0, as [decided on 28 December 2026](app.md#the-shell). The numbers mark
 
 As HTML: [`shell-layout.html`](views/shell-layout.html)
 
+### Scenarios in 0.2.0
+
+As [decided on 28 December 2026](app.md#scenarios-and-replay): the examples, a folder of the person's own and the recordings, with a preview of what is selected. A file that is refused says why, with the line.
+
+![Scenarios in 0.2.0: a drawing of the view](views/shell-scenarios-0.2.png)
+
+As HTML: [`shell-scenarios-0.2.html`](views/shell-scenarios-0.2.html)
+
+### Replay in 0.2.0
+
+As [decided on 28 December 2026](app.md#scenarios-and-replay): the panels of the World view, with a timeline in the dock and the recording's facts at the right.
+
+![Replay in 0.2.0: a drawing of the view](views/shell-replay-0.2.png)
+
+As HTML: [`shell-replay-0.2.html`](views/shell-replay-0.2.html)
+
 ### Scenario browser
 
-Opens every demo. The four showcase worlds are fixed seeds of the world generator (decided 19 December 2026). Which demos use which world is a guess.
+From 0.4.0, a proposal for what joins Scenarios: the showcase worlds and the world generator. Opens every demo. The four showcase worlds are fixed seeds of the world generator (decided 19 December 2026). Which demos use which world is a guess.
 
 ![Scenario browser: a drawing of the view](views/shell-scenarios.png)
 
@@ -32,7 +48,7 @@ As HTML: [`shell-scenarios.html`](views/shell-scenarios.html)
 
 ### Replay and video export
 
-Replay from 0.2.0, video export from 0.4.0 (decided 19 December 2026). The timeline marks events and pass checks from the scenario script.
+Video export joins Replay in 0.4.0 (decided 19 December 2026). Where its settings go beside Replay's own panels is settled then. The timeline marks events and pass checks from the scenario script.
 
 ![Replay and video export: a drawing of the view](views/shell-replay.png)
 

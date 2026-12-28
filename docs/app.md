@@ -17,7 +17,7 @@ Workspace names are working titles. The app is not a published crate.
 
 **Decided (20 December 2026):** the Views column names each workspace's views. Every workspace also has the shared shell's Scenarios, Replay and Lab views. Each view's layout is a proposal, settled when work on its release starts. [Views of the app](views.md) has a drawing of each one.
 
-**Decided (22 December 2026):** Scenarios, Replay and Lab are fixed tabs in every workspace's top bar. They sit at the right of the workspace's own views, set apart from them by a divider. The alternative, a scenario sheet opened from the scenario name and a replay mode of whichever view is open, was not taken. The divider is a thin line (28 December 2026). What Replay keeps of the workspace it was opened from is a proposal, settled with the layouts of Scenarios and Replay at 0.2.0.
+**Decided (22 December 2026):** Scenarios, Replay and Lab are fixed tabs in every workspace's top bar. They sit at the right of the workspace's own views, set apart from them by a divider. The alternative, a scenario sheet opened from the scenario name and a replay mode of whichever view is open, was not taken. The divider is a thin line (28 December 2026). What Replay keeps of the workspace it was opened from is [below](#scenarios-and-replay).
 
 ### The shell
 
@@ -29,6 +29,17 @@ Workspace names are working titles. The app is not a published crate.
 - **Who drives.** The script drives a robot, or the person does by the arrow keys. Both give the same `Command`, and the log keeps both.
 - **Run headless and compare.** One button runs the scenario again without the window, with the orders that were given, and says whether the two logs match.
 - **Names and numbers.** Frames go by the names of the [conventions](conventions.md), and an angle is shown in radians, as a file has it, with degrees beside it where there is room.
+
+### Scenarios and Replay
+
+**Decided (28 December 2026).** Both have a drawing as they are in 0.2.0: [Scenarios](views.md#scenarios-in-020) and [Replay](views.md#replay-in-020).
+
+- **Replay has the panels of the view it was opened from.** The scene and its layers stay at the left. At the right are the values of what is selected at the moment shown, then the recording: its scenario, seed, version, length and verdict. The timeline in the dock holds the orders, the collisions and the pass conditions.
+- **Replay keeps the camera, the layers and what is selected** from that view. A recording of another scenario keeps only the layers, since its world and its robots are others.
+- **The live run waits.** Opening Replay pauses it, and going back to the view finds it where it was.
+- **A recording can be checked.** Replay runs it again and compares, or compares it with another log, and names the first step where the two part.
+- **Scenarios lists files:** the examples, one folder that the person chooses, and the recordings with their verdicts. A preview shows the world from above, the robots, the script and the pass conditions before anything runs. A file with a mistake is listed with the line and the reason, and a recording that was cut off is marked as one.
+- **Later.** The showcase worlds, the world generator and video export join in 0.4.0.
 
 ### How an app is built
 
