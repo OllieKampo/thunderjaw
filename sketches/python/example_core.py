@@ -2,7 +2,7 @@ import numpy as np
 from math import radians
 from thunderjaw.core import FrameError, FrameTree, PointCloud, Rng, Transform3
 
-# Named as in aloy: a_to_b is the step from frame A to frame B, and chains read left to right.
+# a_to_b is the step from frame A to frame B, and chains read left to right.
 world_to_body = Transform3.from_yaw_pitch_roll(radians(90), 0.0, 0.0, translation=(2.0, 1.0, 0.0))
 body_to_lidar = Transform3.from_translation(0.1, 0.0, 0.4)
 world_to_lidar = world_to_body * body_to_lidar

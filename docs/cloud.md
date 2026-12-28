@@ -20,14 +20,16 @@ Release 0.9.0. The crate is a set of functions over the `PointCloud` type from `
 Functions over the `PointCloud` type from `core`. The crate adds processing, not a second container. Decided (24 December 2026): PointCloud in core keeps where the sensor was, beside its points, normals, intensities and ages, because normals, stray points, clusters and maps all need to know. Settings are plain structs with a method that does the work, such as Voxels, RadiusOutliers, Normals, PlaneFit, Clusters, Icp and ToScan.
 
 ```text
-index.rs         CloudIndex: nearest and radius queries over aloy's point index (decided 24 December 2026)
+index.rs         CloudIndex: a cloud, with nearest and radius queries over it
+tree.rs          the k-d tree underneath, which nothing outside the crate sees (decided 27 December 2026)
 filter/
 ├── voxel.rs     voxel downsampling
 └── outlier.rs   statistical and radius outlier removal
 normals.rs       normal estimation from local neighbourhoods, in space or on a flat scan
 segment/
 ├── plane.rs     RANSAC plane fitting
-└── cluster.rs   Euclidean clustering, on aloy's disjoint set
+├── cluster.rs   Euclidean clustering
+└── groups.rs    the disjoint set underneath (decided 27 December 2026)
 register/
 ├── icp.rs       point-to-point and point-to-plane ICP
 └── result.rs    Registration: transform, fitness, how firmly the surfaces hold it, iterations
@@ -47,8 +49,9 @@ Release 0.9.0. **Decided (19 December 2026):** scan-to-cloud and depth-to-cloud 
 
 ## Nearest-neighbour index (`CloudIndex`)
 
-- **How it works.** A k-d tree from aloy's geometry package, built once per cloud (decided 24 December 2026, in place of `kiddo`). The tree splits space on one axis at a time, so a query visits a number of nodes that grows with the logarithm of the cloud's size.
+- **How it works.** A k-d tree of the crate's own, built once per cloud (decided 27 December 2026). The tree splits space on one axis at a time, so a query visits a number of nodes that grows with the logarithm of the cloud's size.
 - **Limits.** The tree is immutable, so a changed cloud needs a new tree. The index owns its cloud, so the two cannot come apart.
+- **Follows.** Friedman, Bentley and Finkel, "An algorithm for finding best matches in logarithmic expected time" (1977).
 
 ## Voxel downsampling (`filter/voxel.rs`)
 
@@ -83,10 +86,10 @@ Finds the largest plane in a cloud even when most points are not on it.
 
 Groups points that are close to one another.
 
-- **How it works.** Join every point with the points within a distance of it, so a group is every point that can be reached in steps no longer than that distance. The distance grows with range. aloy's disjoint set keeps track of which points belong together (decided 24 December 2026). Groups that are too small are dropped.
+- **How it works.** Join every point with the points within a distance of it, so a group is every point that can be reached in steps no longer than that distance. The distance grows with range. A small disjoint set of the crate's own keeps track of which points belong together (decided 27 December 2026). Groups that are too small are dropped.
 - **What it enables.** With the ground removed, each cluster is one object. Each gives a `Detection`, which connects lidar to the tracker. A lidar sees only the near side of a thing, so the detection lies 0.45 of the seen width behind the points, with a deviation of 0.2 widths that way and 0.1 across (decided 24 December 2026).
 - **Limits.** Two objects closer than the distance merge into one, so people who walk side by side can count as one.
-- **Follows.** Rusu, *Semantic 3D Object Maps for Everyday Manipulation in Human Living Environments* (2009).
+- **Follows.** Rusu, *Semantic 3D Object Maps for Everyday Manipulation in Human Living Environments* (2009); Tarjan, "Efficiency of a good but not linear set union algorithm" (1975) for the disjoint set.
 
 ## ICP (`register/icp.rs`)
 

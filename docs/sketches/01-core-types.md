@@ -57,7 +57,7 @@ nalgebra = { version = "0.35", default-features = false, features = ["libm-force
 
 ## Transforms (`transform.rs`)
 
-Names and meanings follow aloy: `world_to_body` is the step from the parent frame to the child frame, chains read left to right, and points move with `to_parent` and `to_child`. What aloy leaves out on purpose is added here: `exp`, `log`, `plus` and `minus`, which every estimator needs.
+A transform is named for its step: `world_to_body` is the step from the parent frame to the child frame, chains read left to right, and points move with `to_parent` and `to_child`. `exp`, `log`, `plus` and `minus` are there because every estimator needs them.
 
 ```rust
 /// A rigid transform in the plane: the step from a parent frame to a child frame.
@@ -674,7 +674,7 @@ Writing the types out turned up ten choices. C1 was settled on 22 December 2026,
 | \# | Question | In the sketch | The other way |
 | --- | --- | --- | --- |
 | C1 | How does the quadrotor climb? `VelocityCommand` held forward, sideways and turn rate, and it is what the path trackers hand the quadrotor | Decided (22 December 2026): it gains an upward speed, zero for ground robots | A command of its own for the quadrotor, or waiting until 0.5.0 |
-| C2 | Which way does a transform's name read? | As in aloy: `world_to_body` is the step from world to body | The design's simulator page says "body-to-world" for the same transform, so that sentence would change |
+| C2 | Which way does a transform's name read? | As the step it takes: `world_to_body` is the step from world to body | The design's simulator page says "body-to-world" for the same transform, so that sentence would change |
 | C3 | Are shared poses 2D or 3D? | Always 3D, flattened by planar algorithms | A 2D and a 3D version of each type, which catches mix-ups when compiling but doubles the types |
 | C4 | How does `Occupancy` say 2D or 3D? | A size parameter, `Occupancy<2>` or `Occupancy<3>`, so one world can answer both | A point type fixed by each map, as on Crate structures, which reads shorter but lets a world answer only one |
 | C5 | Where do speeds along a path live? | An optional list on `Path`, because `planning` writes them, `control` reads them, and both see only `core` | A separate type in `core` |

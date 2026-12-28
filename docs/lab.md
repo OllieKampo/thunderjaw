@@ -21,7 +21,7 @@ The crate, its dependence on core alone, its releases, its optimisers, its Pytho
 setting.rs       Setting: one value for each parameter, by name; fills a settings type of any crate
 space.rs         Space: named parameters, each continuous, integer, log-scaled or a choice, with bounds
 score.rs         Scores of one run, Goal, Limit, and how a setting's runs become its rank
-objective.rs     Objective trait: a setting and a seed in, scores out; Rust projects such as aloy implement it
+objective.rs     Objective trait: a setting and a seed in, scores out; other Rust projects can implement it
 experiment.rs    Experiment: a space, goals, limits, a search, seeds and a budget, loaded from and saved to TOML
 runner.rs        runs trials in parallel on threads and hands them over in order; Results: best, gain, front
 record.rs        one line of JSON for each run, so a run can be compared, repeated and continued

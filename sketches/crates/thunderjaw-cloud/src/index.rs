@@ -13,7 +13,7 @@ pub struct Near<T: Float = f64> {
 #[derive(Clone, Debug)]
 pub struct CloudIndex<T: Float = f64> {
     cloud: PointCloud<T>,
-    tree: Tree<3, T>, // from aloy, and never seen from outside
+    tree: Tree<3, T>, // never seen from outside
 }
 
 impl<T: Float> CloudIndex<T> {

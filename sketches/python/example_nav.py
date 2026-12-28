@@ -105,7 +105,7 @@ if __name__ == "__main__":
 
     # --- 4. a transform from another library
     class Theirs:
-        """As aloy or anything else may write one."""
+        """As any library may write one."""
 
         def __init__(self, matrix):
             self.matrix = matrix

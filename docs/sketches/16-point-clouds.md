@@ -68,7 +68,7 @@ impl<T: Float> PointCloud<T> {
 
 ```rust
 /// A cloud whose points can be asked for by place.
-pub struct CloudIndex<T: Float = f64> { cloud: PointCloud<T>, tree: Tree<3, T> } // the tree is aloy's
+pub struct CloudIndex<T: Float = f64> { cloud: PointCloud<T>, tree: Tree<3, T> } // never seen from outside
 
 pub struct Near<T: Float = f64> { pub point: u32, pub distance: T }
 
@@ -82,7 +82,7 @@ impl<T: Float> CloudIndex<T> {
 }
 ```
 
-aloy's index has no code yet, so the trial version from the aloy work stands in. Writing against it showed one thing aloy's needs: it may ask nothing of its number type but arithmetic. If it asks for a trait of aloy's own, every function here that takes any `Float` has to name that trait too.
+The tree is a k-d tree of the crate's own, after Friedman, Bentley and Finkel (1977). It asks nothing of its number type but arithmetic. If it asked for a trait of its own, every function here that takes any `Float` would have to name that trait too.
 
 ## Thinning and cleaning (cloud/filter/)
 
@@ -312,11 +312,11 @@ It all compiles, and 31 tests run on it in f64 and f32. With the earlier chunks 
 - **ICP against the same two**, 22,000 points each: off by 0.3 mm in 34 ms. Open3D is off by 0.4 mm in 82 ms with the close reach and by 1.4 mm with the wide one, small_gicp by 0.9 mm at best.
 - **A real room** from Open3D's own example, seen by a depth camera: from the example's guess, 20 cm off, this ends within 2 mm of Open3D's best answer. With the guess another 30 cm and 0.4 rad worse it still does. We tried seven reaches from 5 cm to 1 m on the others: Open3D's point-to-plane found the way from there with none, and small_gicp with one, its own GICP method at 50 cm.
 - **x86-64, ARM and WebAssembly** give the same numbers, bit for bit, for all of it.
+- **The index against kiddo:** 1.4 to 1.9 times as fast on simulated lidar clouds, and level on random points.
 
 **Not checked.**
 
 - A real lidar. All lidar clouds here come from the simulator, whose surfaces are clean and whose noise is even.
-- aloy's real index, which is not written. The stand-in builds for WebAssembly and was about twice as fast as kiddo on lidar clouds.
 - People who walk close together, who may come out as one thing.
 - A robot that leans while it sweeps, on hills.
 
@@ -325,5 +325,7 @@ It all compiles, and 31 tests run on it in f64 and f32. With the earlier chunks 
 - `PointCloud` in core has `seen_from`, `new`, `to_parent`, `select`, `without` and `append`. Tab 1 shows the field.
 - In Python, `Lidar3` takes its rings, beams, range, noise and sweep, and a `PointCloud`, `LaserScan` or `DepthImage` can be made from your own data.
 - A cloud in a log now holds one more field. The fingerprints of logs and sensor readings are new, and a log with clouds from before this chunk no longer loads.
+
+**Changed on 27 December.** The disjoint set that forms the groups is the crate's own, where it came from another crate before. Every number stayed the same.
 
 The source is in the project files under `api-sketches/crates/thunderjaw-cloud`, with `python/example_cloud.py` and `python/check_cloud.py`.

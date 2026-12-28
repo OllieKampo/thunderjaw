@@ -1,7 +1,5 @@
-//! Stands in for the point index of aloy's geometry crate, which has no code yet. The search is
-//! the trial version that was raced against kiddo. It asks for nothing but arithmetic of its
-//! number type, and aloy's has to do the same: a trait of aloy's own would have to be named in
-//! every signature of this crate that is written for any `Float`.
+//! The crate's own point index, a k-d tree that was raced against kiddo. It asks for nothing but
+//! arithmetic of its number type, so it never shows in a signature that is written for any `Float`.
 use std::ops::{Add, Mul, Sub};
 
 const LEAF: usize = 16;

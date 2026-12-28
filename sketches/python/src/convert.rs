@@ -55,7 +55,7 @@ pub fn vector3(from: &ArrayLike<'_>) -> PyResult<Vector3<f64>> {
     }
 }
 
-/// A transform of ours, or one of any library that can tell its 4×4 matrix, such as aloy. It goes by
+/// A transform of ours, or one of any library that can tell its 4×4 matrix. It goes by
 /// the matrix and not by the class, so neither library has to know the other.
 pub struct Placed(pub Transform3<f64>);
 

@@ -329,10 +329,10 @@ The two lines about drift are a robot that stands still while its GPS is 2 m off
 
 Three things are new, and they reach further than this chunk.
 
-**A transform of another library.** It was agreed on 23 December that Python takes an aloy transform wherever it takes its own. Every function now goes through one type for that. It asks for a 4×4 matrix and not for a class, so neither library has to know the other. A matrix that does more than turn and shift is refused. Aloy's geometry has no code yet, so `matrix` is our guess at the name, and it is in one place.
+**A transform of another library.** The sketch lets Python take one wherever it takes its own. Every function goes through one type for that. It asks for a 4×4 matrix and not for a class, so neither library has to know the other. A matrix that does more than turn and shift is refused. The design dropped this on 27 December 2026: a function takes Thunderjaw's own transforms, and one from elsewhere is built from its matrix first.
 
 ```rust
-/// A transform of ours, or one of any library that can tell its 4×4 matrix, such as aloy.
+/// A transform of ours, or one of any library that can tell its 4×4 matrix.
 pub struct Placed(pub Transform3<f64>);
 
 impl<'a, 'py> FromPyObject<'a, 'py> for Placed {
