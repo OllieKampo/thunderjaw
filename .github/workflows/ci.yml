@@ -49,13 +49,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS has a workflow of its own, macos.yml: GitHub is short of Macs,
+        # so a job for one can wait long and never start. ARM is checked here.
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7
       - uses: Swatinem/rust-cache@v2
       # The command a contributor runs, whole, since 0.1.0 promises that it
-      # passes on all three.
+      # passes on Linux, macOS and Windows.
       - run: uvx --from rust-just just check
 
   oldest:
