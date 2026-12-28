@@ -1,4 +1,4 @@
-# ![Thunderjaw, robotics stack](docs/logo/logo.svg)
+# ![Thunderjaw, robotics stack](docs/logo/banner.svg)
 
 A robotics stack written from scratch in Rust: estimation, point clouds,
 mapping, SLAM, planning, control and a simulator that feeds them, all on
