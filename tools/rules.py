@@ -487,15 +487,19 @@ def check_same_everywhere(metadata: dict) -> list[str]:
 
 
 def check_links(root: Path) -> list[str]:
-    """Check that each relative link in a Markdown file leads to a file."""
+    """Check that each relative link leads to a file, and each code block ends.
+
+    A page is code from a block that never ends to its last line, and the
+    links in it are not seen here either.
+    """
     problems = []
     for path in repository_files(root):
         if path.suffix != ".md" or path.name == "TEMPLATE.md":
             continue
-        fenced = False
+        fenced = 0  # the line on which an open code block starts
         for number, line in enumerate(read(path).splitlines(), start=1):
             if line.lstrip().startswith("```"):
-                fenced = not fenced
+                fenced = 0 if fenced else number
             if fenced:
                 continue
             for target in LINK.findall(line):
@@ -508,6 +512,10 @@ def check_links(root: Path) -> list[str]:
                         f"{name(path, root)}:{number} links to {target}, "
                         "which does not exist"
                     )
+        if fenced:
+            problems.append(
+                f"{name(path, root)}:{fenced} opens a code block that never ends"
+            )
     return problems
 
 
