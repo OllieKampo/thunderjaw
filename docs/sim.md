@@ -237,7 +237,29 @@ Release 0.3.0. **Decided (19 December 2026):** a beacon sensor in `sim` gives ra
 
 By default a measurement is delivered in the step it is taken, with no transport delay. Latency matters for control on real robots, and for joints it is modelled in the actuator, not the sensor.
 
-**Decided (22 December 2026):** sensors gain an optional layer of faults, off by default, so that a scenario can make them misbehave as real ones do: readings that arrive late, drift, slip or drop out. Every headline demo is reported with faults off and on. With faults off, each sensor behaves exactly as described above. The details are proposals, settled from 0.2.0 on: a `faults` block of delay, jitter and loss for each sensor in the scenario file; then, as settings of their own sensor, a time for each lidar beam across its sweep, a slowly drifting GPS bias with rare jumps, and wheel slip in the odometry; and delayed readings held in a queue ordered by arrival time, then sensor, then a count, so that a run still repeats exactly. The plumbing lands in 0.2.0 and the fault models are added release by release.
+**Decided (22 December 2026):** sensors gain an optional layer of faults, off by default, so that a scenario can make them misbehave as real ones do: readings that arrive late, drift, slip or drop out. Every headline demo is reported with faults off and on. With faults off, each sensor behaves exactly as described above. The details were settled on 28 December 2026.
+
+**Decided (28 December 2026):** each fault arrives with the release whose algorithms have to cope with it.
+
+| Fault | Where it is set | Release |
+| --- | --- | --- |
+| Late readings: `delay`, and `jitter` on top of it, spread evenly from nothing to its value | `faults`, beside any sensor | 0.2.0 |
+| Lost readings: `loss`, the chance that one never arrives | `faults`, beside any sensor | 0.2.0 |
+| Wheel slip: now and then the wheels count more than the robot moves | `slip` of the wheel odometry | 0.3.0, for the filters |
+| GPS drift: an error that wanders slowly and at times jumps, which the receiver does not report | `drift` of the GPS | 0.3.0, for the filters |
+| The lidar's sweep: each beam has its own time, so a scan bends while the robot moves | `sweep` of the lidar | 0.9.0, with the step in `cloud` that undoes it |
+
+```toml
+[[robots.sensors]]
+name = "lidar"
+hz = 10.0
+sensor = { lidar2 = { beams = 181 } }
+faults = { delay = 0.03, jitter = 0.02, loss = 0.05 }
+```
+
+- **How a run still repeats.** Late readings wait in a queue ordered by arrival time, then sensor, then a count. Each sensor draws its faults from a stream of its own, so switching them off leaves its noise as it was.
+- **What is refused** before the first step: a delay or a jitter below zero, and a loss outside 0 to 1. The trial code took a loss of 5.0 and dropped every reading without a word.
+- **Off with one switch.** A sensor without a `faults` entry has none, and the runner's `--no-faults` turns off those that a file sets.
 
 ## Scenarios, recording and replay
 
