@@ -17,6 +17,7 @@ A design change is agreed with the developer, then written here in the same bran
 | [Demos](demos.md) | The six headline demos, the supporting ones and the rules each follows |
 | [The app](app.md) | The four workspaces, how a view is built, how gates are checked, the colours |
 | [Views of the app](views.md) | A drawing of each view, as an image and as an HTML file |
+| [Logo](logo/README.md) | Each version of the logo and where to use it |
 | [Python](python.md) | What the Python package offers, the rules that keep it from costing the crates anything, and its steps |
 | [Training and testing a gait](gait.md) | What a simulator needs before a walking policy can be trusted in it |
 | [API sketches](sketches/README.md) | Indicative Rust and Python for every part of the planned API, in twenty chunks, with what each chunk's code was checked against |
