@@ -1,6 +1,6 @@
 # Decisions: Project
 
-Choices that constrain later work, newest first. This file covers the project as a whole: scope, releases, versions, the repository, the workflow, CI and the demos. To change one, add a new entry that says what it replaces and why. Do not edit or argue an old one.
+Choices that constrain later work, newest first. This file covers the project as a whole: scope, releases, versions, the name and the demos. How it is developed is in [workflow](workflow.md). To change one, add a new entry that says what it replaces and why. Do not edit or argue an old one.
 
 Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
 
@@ -18,27 +18,11 @@ Entries up to 2026-12-26 were made while the design was written, before this rep
 
 2026-12-26 · 0.1.0 promises its users four things: the checks pass on Linux, macOS and Windows, the design can be read, the app opens on an empty world, and a Rust program can use `thunderjaw-core` for a robot's frames. The three drafts alone, which left the core crate to its own tests, and leaving out the line about the design, were the alternatives. Proposal accepted.
 
-2026-12-26 · The wording of the workflow's skills, agents and templates is settled as written, with five fixes. The session hooks no longer need `just`, `finish-branch` opens a pull request in a way that a cloud session accepts, `AGENTS.md` covers a session without `just` and a branch that a session was given, frames and units are checked by the conventions page, and `plan-branch` says that a plan's commits stay in `main`'s history. A file that trips up real use is corrected in the branch where that happens. Going through each file first, and leaving the item open until the first crate had been built with them, were the alternatives. Proposal accepted.
-
 2026-12-26 · The promise that the same source gives the same result on x86-64, aarch64 and wasm32 covers every crate that computes, which is all but `thunderjaw-link`. Covering only what the 0.4.0 demos use, and only core and the simulator, were the alternatives. The maths library is `libm`, through nalgebra's `libm-force`, as decided on 22 December 2026. nalgebra's fast matrix kernels, which its `std` feature brings, stay off in every build of ours, because they choose instructions by processor and change the last bits. Clippy refuses the platform's own maths functions on a plain f32 or f64. What this costs in speed is on the core page. A user's program that turns nalgebra's `std` on loses the promise for large matrices sized at run time. How the runs are compared is settled with 0.2.0. Proposal accepted.
-
-2026-12-26 · Pull requests are merged with a merge commit and are not squashed, so the commits that were reviewed are the ones that land, and each pull request stays one unit in `main`'s history. Rebase and merge was the alternative. This replaces the squash merge that the workflow started with. The first pull request, which set the repository up, was the last to be squashed.
 
 2026-12-26 · The project keeps the name Thunderjaw. The crate, Python package and npm names were free on 25 December 2026.
 
 2026-12-25 · The headline demos as whole programs: they live in an unpublished demos crate that the app, the command line, CI, the lab and Python all play, a scenario file names its program and that program's settings under [program], a viewer's wall is put into the running simulation and kept in its log, RRT* and PRM take 10,000 samples in the Planner race, the handover between Navigator and gait stays in Errand until a second gait needs it, Errand does without the dynamic window planner and the error-state EKF, it learns its gyroscope's offset itself until 0.10.0 settles whether SLAM should, the yard is a fourth kind of generated place, a demo's thresholds count with sensor faults on as well as off, Fleet's robots are told where they were put down, three of them must be at least 1.5 times as fast as one in the middle of 16 offices, the Explorer looks for openings of 0.8 m in Fleet and 1 m elsewhere, a run that outside programs drive starts when all are there and ends when they have gone, and the Python type stubs are written from the Rust code.
-
-2026-12-24 · When 0.1.0 starts, the whole design moves into the repository's `docs/` and the document it was written in is retired. Moving it a release at a time was the alternative.
-
-2026-12-24 · Thunderjaw is developed in one repository, public from 0.1.0, with the quadruped's policy and robot loop in a small private one. This replaces the private repository with a public mirror, and the plan that 0.1.0 to 0.3.0 stay private. Going public at 0.4.0, which was the proposal, and keeping the mirror were the alternatives.
-
-2026-12-24 · Every workflow file has a size limit that the check enforces: 500 words for a skill or an agent, but 1,200 for the reviewer, 900 for plan-branch and 700 for finish-branch, 10,000 for all standing rules (raised from 8,000 by the developer on 25 December 2026, for the release agents and the longer reviewer), 1,400 for a branch plan.
-
-2026-12-24 · Planning lives in milestone files, feature roadmaps, branch plans and decisions split by area, with one changelog for each release that also holds its gate's measurements. Branch plans are detailed, so a branch that runs longer than expected can be stopped and resumed.
-
-2026-12-24 · A finished branch is reviewed by one general reviewer with a correctness-only brief (chosen on 25 December 2026 in place of another project's branch reviewer). An architect joins when the branch crosses crates, a performance hawk when the branch changes a step loop, a solver, a planner or a benchmark (added on 25 December 2026), and a first-use tester runs before a publishing release. Three more agents run only at a release (added on 25 December 2026): a product owner that checks what was promised to users, an auditor that checks that scripts installed every crate and package on every promised version, and an enthusiast whose ideas are inspiration only. A clerk that checked a branch's records beside the reviewer was added on 24 December 2026 and dropped on 25 December 2026, because such a checker had made many false claims in another project.
-
-2026-12-24 · The workflow has ten skills, each arriving with the release that first needs it, six of them at 0.1.0. plan-branch is a cut-down form of a longer skill, and finish-branch gains steps for the description and for review (both chosen on 25 December 2026).
 
 2026-12-24 · Thunderjaw's point clouds take a nearest-point index, in place of kiddo, and a disjoint set from another library. Whether the general part of the lab moves there is decided later. Moving it now, and sharing nothing, were the alternatives. Changed on 27 December 2026: nothing is shared.
 
@@ -58,13 +42,9 @@ Entries up to 2026-12-26 were made while the design was written, before this rep
 
 2026-12-21 · Nothing beyond the quadruped's ONNX policy and Rust robot loop is proprietary: the development workflow is public, and the crates, apps, Python package and scenarios are all public. Since 24 December 2026 they are in one public repository.
 
-2026-12-21 · The development workflow is one that the developer already used, expanded for Thunderjaw's scope: each release is a milestone that ships when all its goals are done, feature roadmaps are written ahead for large features or when a goal outgrows one branch and always belong to a milestone, each release has one changelog, and milestones can be changed or added.
-
 2026-12-21 · The quadrotor, 3D grid search, the Planning app's 3D view and Drone slalom move from 0.4.0 to 0.5.0, so the first public release is smaller; the 0.4.0 gate adds H1 Planner race passing its scenario and the browser Planner race loading and running.
 
 2026-12-21 · Thunderjaw uses current parry3d, which works in glam types, and mjcf-rs, which fits behind a strict check of our own (24 December 2026); one small module in sim and the MJCF loader in dynamics convert to and from nalgebra, which stays the type everywhere else.
-
-2026-12-21 · CI runs in three tiers: fast gates on each change; MuJoCo, lab-sweep and private-loop gates nightly; policy training and headline video regeneration once per release.
 
 2026-12-21 · The quadruped's MuJoCo model and fitted actuator parameters are public; its ONNX policy and Rust robot loop stay private, their gates run in the private CI from 0.7.0, and public demos that need them ship as videos.
 
