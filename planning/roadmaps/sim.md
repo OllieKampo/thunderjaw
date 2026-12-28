@@ -1,0 +1,36 @@
+# Roadmap: the simulator without a window
+
+**Status:** Planned
+
+**Goal:** G1 to G13, G18 and G19 of [0.2.0](../milestones/0.2.md), and the headless half of its gate
+
+A scenario file runs from the command line, gives a pass or a fail, and leaves a log that repeats on every system. It takes eight branches because the world, the robots, the sensors and the files each need their own tests before the next one stands on them.
+
+## Scope
+
+- **In:** what `thunderjaw-core` still lacks for it, and every part of the [sim page](../../docs/sim.md) that is marked 0.2.0.
+- **Out:**
+  - The app, which has a [roadmap of its own](app.md).
+  - Wheel slip, GPS drift and the lidar's sweep, which wait for the filters (0.3.0) and the clouds (0.9.0).
+  - Goals and waypoints in a script (0.4.0), and the world generator (0.4.0).
+  - Terrain and contact (0.6.0), and moving obstacles (0.9.0).
+  - Publishing `thunderjaw-sim`, which joins crates.io at 0.4.0.
+
+The trial code in `sketches/crates/thunderjaw-sim` has tried these shapes. Each branch takes from it what holds, and adds the errors, the docs and the tests.
+
+## Phases
+
+| Phase | Done when | Branch | PR | Status |
+| --- | --- | --- | --- | --- |
+| 1. What `core` still lacks: `Command`, the test kit for `Occupancy`, random streams that go by name | The kit passes `core`'s own test worlds and catches each of a set of maps that are wrong on purpose. A seed and a name give the stored draws on every system CI checks, and one more stream changes no other. A `Command` comes back unchanged from `cast` and `serde`. | | | Planned |
+| 2. World: solids over `parry3d`, asked in 2D and in 3D | The world passes the kit in `f32` and `f64`. A ray meets each shape where its closed form says. Stored hits come out the same on every system CI checks, WebAssembly included. | | | Planned |
+| 3. Clock and robots: the fixed step, three ways to drive, collisions | Each robot follows its closed-form path. Driven into a wall, each stops and reports one collision. The same orders give the same fingerprint after every step. | | | Planned |
+| 4. Sensors: wheel odometry, IMU, GPS, 2D lidar | Without noise, each gives its closed-form reading. With noise, many readings have the mean and the spread that were set. One more sensor changes no reading of another. | | | Planned |
+| 5. Faults: late and lost readings | Readings come as late as was set, never overtake each other, and go missing at the rate that was set. Switched off, a run is the same as one without faults. | | | Planned |
+| 6. Scenario files, scripts and pass conditions | A scenario comes back unchanged from its file. Each mistake that the sim page lists is refused with its place. The gate's scenario passes, and fails once a wall stands across its route. | | | Planned |
+| 7. Logs and the runner | One command runs a scenario, writes its log and answers pass or fail. The log runs again to the same end. A log that was cut off is said to be one. Two logs that differ are told apart at the right step. | | | Planned |
+| 8. The cross-platform check | G5's check holds in CI. | | | Planned |
+
+Two parts are less certain than the rest. The trial code gave the same bits through `parry3d` on Linux and in WebAssembly, but was never tried on Windows or macOS, and every sensor and collision rests on it: phase 2. The order in which the parts of a step act decides what a log means, and changing it later would change every stored number: phase 3.
+
+From phase 2 on, each branch brings stored results of its own, so phase 8 only adds the two whole runs.
