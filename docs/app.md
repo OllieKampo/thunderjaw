@@ -27,6 +27,7 @@ Workspace names are working titles. The app is not a published crate.
 - **The workspace switcher** is a menu at the left of the top bar. It lists only the workspaces that have a view, so 0.2.0 has the Simulator alone, with a first World view: one world, its robots, their paths and their lidar rays. The view is filled out in 0.6.0.
 - **The tabs.** A workspace's own views come first, then a thin line, then Scenarios and Replay, and from 0.4.0 Lab.
 - **Who drives.** The script drives a robot, or the person does by the arrow keys. Both give the same `Command`, and the log keeps both.
+- **A setting changed during a run** starts the run again with it. The run repeats the orders given by hand and catches up to the same moment, at 0.15 s or less for a minute with one robot in the trial code. What is on screen is therefore always what one scenario and those orders give, and can be saved as such. A sensor's setting leaves the robot where it was. A robot's own, such as its top speed, can put it somewhere else at that moment.
 - **Run headless and compare.** One button runs the scenario again without the window, with the orders that were given, and says whether the two logs match.
 - **Names and numbers.** Frames go by the names of the [conventions](conventions.md), and an angle is shown in radians, as a file has it, with degrees beside it where there is room.
 
