@@ -6,7 +6,7 @@ Twelve releases lead to 1.0.0, in four phases. Each release adds one capability,
 
 | Release | Phase | What it is for | Status |
 | --- | --- | --- | --- |
-| [0.1.0 Foundations](milestones/0.1.md) | 1 | A workspace that builds and tests, and the types that every crate shares | Open |
+| [0.1.0 Foundations](milestones/0.1.md) | 1 | A workspace that builds and tests, and the types that every crate shares | Released 2026-12-28 |
 | [0.2.0 Simulator spine](milestones/0.2.md) | 1 | A kinematic robot drives a world with sensors, with or without a window | Planned |
 | [0.3.0 Estimation](milestones/0.3.md) | 1 | Filters and trackers run live against the simulator | Planned |
 | [0.4.0 Planning and control, first public release](milestones/0.4.md) | 1 | The robot plans through a drawn world and follows the path | Planned |
