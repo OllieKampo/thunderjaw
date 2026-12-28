@@ -237,7 +237,29 @@ Release 0.3.0. **Decided (19 December 2026):** a beacon sensor in `sim` gives ra
 
 By default a measurement is delivered in the step it is taken, with no transport delay. Latency matters for control on real robots, and for joints it is modelled in the actuator, not the sensor.
 
-**Decided (22 December 2026):** sensors gain an optional layer of faults, off by default, so that a scenario can make them misbehave as real ones do: readings that arrive late, drift, slip or drop out. Every headline demo is reported with faults off and on. With faults off, each sensor behaves exactly as described above. The details are proposals, settled from 0.2.0 on: a `faults` block of delay, jitter and loss for each sensor in the scenario file; then, as settings of their own sensor, a time for each lidar beam across its sweep, a slowly drifting GPS bias with rare jumps, and wheel slip in the odometry; and delayed readings held in a queue ordered by arrival time, then sensor, then a count, so that a run still repeats exactly. The plumbing lands in 0.2.0 and the fault models are added release by release.
+**Decided (22 December 2026):** sensors gain an optional layer of faults, off by default, so that a scenario can make them misbehave as real ones do: readings that arrive late, drift, slip or drop out. Every headline demo is reported with faults off and on. With faults off, each sensor behaves exactly as described above. The details were settled on 28 December 2026.
+
+**Decided (28 December 2026):** each fault arrives with the release whose algorithms have to cope with it.
+
+| Fault | Where it is set | Release |
+| --- | --- | --- |
+| Late readings: `delay`, and `jitter` on top of it, spread evenly from nothing to its value | `faults`, beside any sensor | 0.2.0 |
+| Lost readings: `loss`, the chance that one never arrives | `faults`, beside any sensor | 0.2.0 |
+| Wheel slip: now and then the wheels count more than the robot moves | `slip` of the wheel odometry | 0.3.0, for the filters |
+| GPS drift: an error that wanders slowly and at times jumps, which the receiver does not report | `drift` of the GPS | 0.3.0, for the filters |
+| The lidar's sweep: each beam has its own time, so a scan bends while the robot moves | `sweep` of the lidar | 0.9.0, with the step in `cloud` that undoes it |
+
+```toml
+[[robots.sensors]]
+name = "lidar"
+hz = 10.0
+sensor = { lidar2 = { beams = 181 } }
+faults = { delay = 0.03, jitter = 0.02, loss = 0.05 }
+```
+
+- **How a run still repeats.** Late readings wait in a queue ordered by arrival time, then sensor, then a count. Each sensor draws its faults from a stream of its own, so switching them off leaves its noise as it was.
+- **What is refused** before the first step: a delay or a jitter below zero, and a loss outside 0 to 1. The trial code took a loss of 5.0 and dropped every reading without a word.
+- **Off with one switch.** A sensor without a `faults` entry has none, and the runner's `--no-faults` turns off those that a file sets.
 
 ## Scenarios, recording and replay
 
@@ -247,7 +269,34 @@ Release 0.2.0. These are not algorithms, but they decide what a demo can be made
 
 - **What it holds.** The world's shapes and terrain, each robot with its model and start pose, each robot's sensors with their mounting and noise, the step length and the seed.
 - **How it works.** A scenario is a plain value that reads from and writes to a TOML file. A scenario built in code, in Rust or in Python, is the same value, so anything arranged in code can be saved and opened in an app.
-- **Limits.** From 0.2.0 a scenario also holds a script of timed commands and pass conditions, so a gate is a scenario that checks itself. Disturbances join as their physics arrives, such as pushes in 0.6.0, which a script gives beside its orders (decided 24 December 2026). This was decided on 19 December 2026 (gap G7). The script's syntax is described below, under the choices made.
+- **Limits.** From 0.2.0 a scenario also holds a script of timed commands and pass conditions, so a gate is a scenario that checks itself. Disturbances join as their physics arrives, such as pushes in 0.6.0, which a script gives beside its orders (decided 24 December 2026). This was decided on 19 December 2026 (gap G7). Its syntax is [below](#the-script-and-the-pass-conditions).
+
+### The script and the pass conditions
+
+**Decided (28 December 2026).** Both are lists in the scenario file, and each entry stands by itself.
+
+```toml
+[[script]]
+time = 4.0
+robot = "rover"
+order = { velocity = { forward = 0.5, turn = 0.5 } }
+
+[[script]]
+time = 10.0
+robot = "rover"
+order = "stop"
+
+[[pass]]
+name = "gets there"
+measure = { distance = { robot = "rover", to = [3.0, 0.0, 0.0] } }
+at_most = 0.05
+```
+
+- **An order** acts on the first step that begins at or after its time, and holds until the next one for that robot. Orders of the same time act as the file lists them. TOML also takes the script as one array, with an order on each line.
+- **What a script can say.** `velocity` and `stop` in 0.2.0. Goals and waypoints join in 0.4.0, with the planners that carry them out.
+- **A pass condition** has a name, a measure and a limit, `at_most`, `at_least` or both. `when` says which moment counts: `at_end` unless it is set, `always` for the worst one, and `once` for the best. `because` can say where the limit comes from. In 0.2.0 the measures are the distance from a robot to a place, how often a robot ran into something, and a number that the program gives by name.
+- **What is refused** before the first step, with the entry's name or its place in the list: a robot that is not there, an order timed before the start or after the last step begins, which would never act, a pass condition without a limit, a limit that is not finite, and limits that nothing can meet, such as a distance of at most -1 or an `at_least` above the `at_most`. In the trial code a condition without a limit, and one of at most infinity, passed with the robot 96 m from its mark.
+- **Without pass conditions** a scenario runs, and the runner says that it checked nothing.
 
 ### Headless runner
 
@@ -263,6 +312,23 @@ Release 0.2.0. These are not algorithms, but they decide what a demo can be made
 
 **Decided (24 December 2026):** a scenario names a robot of links by its MJCF or URDF file, with what may be left out of that file and the posture to start in. Loading the scenario takes in what stands in the file, so a log runs again without it. The truth in a log holds the joints of every robot that has some.
 
-**Logs, decided:** a log keeps the version, the target, the number type, the scenario with its seed, and every order, collision and sensor reading, with a fingerprint of each step. True poses are kept every 20 ms, for drawing. Its records are written in postcard, a compact format with a written specification, under a format number. Before 1.0.0 only logs with the same format number open, and from 1.0.0 all of them do. The MCAP export uses Foxglove's message types, from their crate, and JSON for the rest.
+**Logs, decided (22 December 2026):** a log keeps the version, the target, the number type, the scenario with its seed, and every order, collision and sensor reading, with a fingerprint of each step. True poses are kept every 20 ms, for drawing. Its records are written in postcard, a compact format with a written specification, under a format number. Before 1.0.0 only logs with the same format number open, and from 1.0.0 all of them do. The MCAP export uses Foxglove's message types, from their crate, and JSON for the rest.
+
+**Decided (28 December 2026):** a log also keeps the verdict, and is laid out as below.
+
+```text
+TJLOG, format number        9 bytes
+header                      length, then TOML: who wrote it, the names, the scenario
+a block with the world      length, checksum, first time, then the record
+blocks of about a second    the same, with the records one after the other
+a block with the verdict    the same, with the result of each pass condition
+index                       length 0, then the time and place of every block
+```
+
+- **The verdict** is each pass condition's name, whether it passed, the value that decided it, its margin and its time. Replay can then show how a run went for any log. Without it, Replay would have to simulate the run again, which it cannot do for a real robot's log.
+- **The start never changes.** The first 9 bytes, the length of the header and the version named in it stay as they are in every format. A log that is too old or too new is then refused with the version that wrote it.
+- **A log that was cut off** has no index and no verdict. Its blocks are found one by one, so at most the last second is lost, and whatever opens it is told that it was cut off. The trial code ran such a log again and called it the same run, without a word about the missing end.
+- **Two logs are compared** by a command of the runner. It leaves the headers out, since they name the platform, and gives the first step where the runs part and what parted. Running one log again is another command.
+- **Size.** A minute with wheel odometry, IMU, GPS and a lidar of 360 beams takes 4.8 MB. It is not compressed. LZ4 would make it 3.1 MB in a small room, and less where many beams hit nothing. It can join under a new format number when logs get large, as with the 3D lidar in 0.9.0.
 
 **Decided (25 December 2026):** a scenario file can hold a `[program]` section, which names the program that drives it and that program's settings. `sim` keeps the section as it stands and does not look into it, so it still knows nothing of planners. The programs live in the unpublished `demos` crate, whose command-line binary is the second runner named above. A viewer or a program can put a solid into a run while it runs. The log keeps it, so the run can be played again with it.

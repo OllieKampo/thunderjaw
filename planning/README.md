@@ -7,7 +7,7 @@ Twelve releases lead to 1.0.0, in four phases. Each release adds one capability,
 | Release | Phase | What it is for | Status |
 | --- | --- | --- | --- |
 | [0.1.0 Foundations](milestones/0.1.md) | 1 | A workspace that builds and tests, and the types that every crate shares | Released 2026-12-28 |
-| [0.2.0 Simulator spine](milestones/0.2.md) | 1 | A kinematic robot drives a world with sensors, with or without a window | Planned |
+| [0.2.0 Simulator spine](milestones/0.2.md) | 1 | A kinematic robot drives a world with sensors, with or without a window | Open |
 | [0.3.0 Estimation](milestones/0.3.md) | 1 | Filters and trackers run live against the simulator | Planned |
 | [0.4.0 Planning and control, first public release](milestones/0.4.md) | 1 | The robot plans through a drawn world and follows the path | Planned |
 | [0.5.0 Articulated dynamics](milestones/0.5.md) | 2 | A jointed robot moves correctly under gravity and joint torques, with no contact yet | Planned |
@@ -55,7 +55,7 @@ A milestone that is still *Planned* lists its goals as the design gives them. Th
   consistent, so any editor or agent can follow the workflow.
 - **Limits are checked.** `just rules` counts the words in every file
   below, leaving out a table's pipes and rules, and fails over the limit. Reaching a limit is a prompt to cut or
-  split. Raising one is a decision, recorded in `decisions/project.md`.
+  split. Raising one is a decision, recorded in `decisions/workflow.md`.
 
 ## The records
 
@@ -73,7 +73,7 @@ more than one can be open. A goal's is *To do*, *In progress*, *Done*,
 *In progress*, *Done* or *Dropped*. `just status` reads them, and
 `just rules` refuses any other.
 
-A decision is one entry in the file for its area: [project](decisions/project.md), [core](decisions/core.md), [sim](decisions/sim.md), [estimation](decisions/estimation.md), [planning-control](decisions/planning-control.md), [dynamics](decisions/dynamics.md), [perception](decisions/perception.md), [link](decisions/link.md), [lab](decisions/lab.md), [app](decisions/app.md) or [python](decisions/python.md). Each has its date, the choice, the reason, and whether the
+A decision is one entry in the file for its area: [project](decisions/project.md), [workflow](decisions/workflow.md), [core](decisions/core.md), [sim](decisions/sim.md), [estimation](decisions/estimation.md), [planning-control](decisions/planning-control.md), [dynamics](decisions/dynamics.md), [perception](decisions/perception.md), [link](decisions/link.md), [lab](decisions/lab.md), [app](decisions/app.md) or [python](decisions/python.md). Each has its date, the choice, the reason, and whether the
 developer made it or accepted a proposal. Entries are newest first. To
 change one, add a new entry that says what it replaces and why. Do not
 edit or argue an old one.
