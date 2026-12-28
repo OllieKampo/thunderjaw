@@ -1,6 +1,6 @@
 # Roadmap: the core crate
 
-**Status:** In progress
+**Status:** Done
 
 **Goal:** G7 to G12, G14 and G15 of [0.1.0](../milestones/0.1.md), and its gate
 
@@ -28,7 +28,7 @@ The trial code in `sketches/crates/thunderjaw-core` has tried these shapes. Each
 | 4. Frames: `FrameId`, `Stamped`, `Framed`, `FrameTree` | The tree gives the transform between any two of a robot's frames as multiplying by hand does. A chain that does not meet, an unknown frame, a frame placed twice and two names with one id are refused, and leave the tree as it was. | `claude/project-thread-r7y894` | [#8](https://github.com/OllieKampo/thunderjaw/pull/8) | Done |
 | 5. Shared data: motion, sensing and joints | Every such type on the core page exists, builds without the standard library (and without an allocator if it holds no list), and comes back unchanged from `cast` and `serde`. | `claude/project-thread-r7y894` | [#9](https://github.com/OllieKampo/thunderjaw/pull/9) | Done |
 | 6. Free space and shapes: `Occupancy`, `Shape`, `Solid` | On a world with known answers, each query's default gives them, and a map that wraps another answers as the map does. Every row of the conventions page that core can break has a test. | `claude/project-thread-r7y894` | [#11](https://github.com/OllieKampo/thunderjaw/pull/11) | Done |
-| 7. Ready to publish: the umbrella crate, READMEs, metadata, the release skill's publishing steps | A program that depends on `thunderjaw` alone places a robot's sensor in the world. `cargo publish --workspace --dry-run` passes in CI. | `feat/umbrella` | | Planned |
+| 7. Ready to publish: the umbrella crate, READMEs, metadata, the release skill's publishing steps | A program that depends on `thunderjaw` alone places a robot's sensor in the world. `cargo publish --workspace --dry-run` passes in CI. | `claude/project-thread-r7y894` | [#14](https://github.com/OllieKampo/thunderjaw/pull/14) | Done |
 
 Two parts are less certain than the rest, so they come early. That one maths library gives the same bits on every system is a claim until CI has shown it, and every later crate relies on it: phase 1. The small-angle formulas lose digits in `f32` without a word: phase 2.
 

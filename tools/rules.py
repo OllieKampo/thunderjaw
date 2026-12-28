@@ -45,6 +45,7 @@ CHANGELOG_INTERNAL_WORDS = 500
 # examples. A crate's row is added in the branch that adds the crate, from
 # the dependency table in the design.
 ALLOWED_CRATES: dict[str, set[str]] = {
+    "thunderjaw": {"thunderjaw-core"},
     "thunderjaw-core": set(),
 }
 
@@ -317,12 +318,15 @@ def check_changelogs(root: Path) -> list[str]:
     return problems
 
 
-def dependency_tables(manifest: dict) -> list[dict]:
-    """Return the tables of what a crate uses outside tests and examples."""
-    tables = [manifest.get("dependencies", {}), manifest.get("build-dependencies", {})]
-    for target in manifest.get("target", {}).values():
-        tables += [target.get("dependencies", {}), target.get("build-dependencies", {})]
-    return tables
+def dependency_tables(manifest: dict, tests: bool = False) -> list[dict]:
+    """Return the tables of what a crate uses outside tests and examples.
+
+    With `tests`, those of what it uses there join them.
+    """
+    kinds = ["dependencies", "build-dependencies"]
+    kinds += ["dev-dependencies"] if tests else []
+    places = [manifest, *manifest.get("target", {}).values()]
+    return [place.get(kind, {}) for place in places for kind in kinds]
 
 
 def check_crates(root: Path) -> list[str]:
@@ -348,6 +352,15 @@ def check_crates(root: Path) -> list[str]:
                 f"{where} must take its oldest Rust version from the workspace "
                 "(rust-version.workspace = true), which `just oldest` tests"
             )
+        for table in dependency_tables(manifest, tests=True):
+            for dependency, wanted in table.items():
+                own = isinstance(wanted, str) or "version" in wanted
+                if dependency.startswith("thunderjaw") and own:
+                    problems.append(
+                        f"{where} asks for a version of {dependency} of its own; "
+                        f"write {dependency}.workspace = true, so that the number "
+                        "is the release's"
+                    )
         if manifest.get("lints") != {"workspace": True}:
             problems.append(f"{where} must take its lints from the workspace")
         if not (crate / "README.md").is_file():
@@ -385,6 +398,55 @@ def check_crates(root: Path) -> list[str]:
         for key in ("description", "readme", "keywords", "categories"):
             if key not in package:
                 problems.append(f"{where} goes to crates.io and has no {key}")
+    return problems
+
+
+def check_shared_version(root: Path) -> list[str]:
+    """Hold our own crates in the root manifest to the workspace's version.
+
+    Without a path, as on crates.io, that number is all that picks the crate.
+    """
+    path = root / "Cargo.toml"
+    if not path.is_file():
+        return []
+    workspace = tomllib.loads(read(path)).get("workspace", {})
+    version = workspace.get("package", {}).get("version")
+    problems = []
+    for crate, wanted in workspace.get("dependencies", {}).items():
+        if not crate.startswith("thunderjaw"):
+            continue
+        asked = wanted.get("version") if isinstance(wanted, dict) else wanted
+        if asked != version:
+            problems.append(
+                f"Cargo.toml asks for {crate} {asked or 'of any version'}, and the "
+                f"workspace is at {version}; write version = \"{version}\" there too"
+            )
+    return problems
+
+
+def check_passed_on(root: Path) -> list[str]:
+    """Hold the umbrella to turning each feature on in the crates it passes on.
+
+    No build of the workspace shows a missing one, because there each crate
+    also turns its features on for the others.
+    """
+    path = root / "crates/thunderjaw/Cargo.toml"
+    if not path.is_file():
+        return []
+    umbrella = tomllib.loads(read(path))
+    problems = []
+    for crate in umbrella.get("dependencies", {}):
+        manifest = root / "crates" / crate / "Cargo.toml"
+        if not crate.startswith("thunderjaw-") or not manifest.is_file():
+            continue
+        for feature in tomllib.loads(read(manifest)).get("features", {}):
+            turns_on = umbrella.get("features", {}).get(feature, [])
+            ways = {f"{crate}/{feature}", f"{crate}?/{feature}"}
+            if feature != "default" and not ways & set(turns_on):
+                problems.append(
+                    f"{name(path, root)} does not pass on the feature {feature} "
+                    f"of {crate}; add {crate}/{feature} to its own {feature}"
+                )
     return problems
 
 
@@ -540,6 +602,8 @@ def check_repository(root: Path) -> list[str]:
         + check_decisions(root)
         + check_changelogs(root)
         + check_crates(root)
+        + check_shared_version(root)
+        + check_passed_on(root)
         + check_links(root)
         + check_private_names(root)
     )

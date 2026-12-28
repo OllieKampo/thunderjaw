@@ -12,7 +12,8 @@ python := "uv run --no-project python"
 default:
     @just --list
 
-# Everything CI checks but `oldest`, in the order that fails fastest.
+# Everything CI checks but `oldest` and `package`, in the order that fails
+# fastest.
 check: rules test-tools fmt-check lint test docs targets
 
 # Format the Rust in place.
@@ -27,14 +28,21 @@ fmt-check:
 lint:
     cargo clippy --workspace --all-targets --all-features -- -D warnings
 
-# Run the tests: `just test` or `just test core`.
+# Run the tests: `just test`, `just test core` or `just test umbrella`.
 test crate="":
-    cargo test {{ if crate == "" { "--workspace" } else { "-p thunderjaw-" + crate } }} --all-features
+    cargo test {{ if crate == "" { "--workspace" } else if crate == "umbrella" { "-p thunderjaw" } else { "-p thunderjaw-" + crate } }} --all-features
 
 # Run the tests on the oldest Rust version the crates support. It builds
 # everything again, so `check` leaves it out and CI gives it a job.
 oldest:
     {{ python }} tools/oldest.py
+
+# Pack every published crate as crates.io would get it, then build and test
+# each from its package. It publishes nothing. It needs the network and a
+# checkout with nothing uncommitted, so `check` leaves it out and CI gives it
+# a job.
+package:
+    {{ python }} tools/package.py
 
 # Build the API docs, which fails on a warning.
 docs:
@@ -44,7 +52,8 @@ docs:
 targets:
     cargo build -p thunderjaw-core --no-default-features --target thumbv7em-none-eabihf
     cargo build -p thunderjaw-core --no-default-features --features serde --target thumbv7em-none-eabihf
-    cargo build -p thunderjaw-core --target wasm32-unknown-unknown
+    cargo build -p thunderjaw --no-default-features --target thumbv7em-none-eabihf
+    cargo build -p thunderjaw --target wasm32-unknown-unknown
 
 # Check the repository's own rules: word limits, records, crates, links.
 rules:
