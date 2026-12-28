@@ -7,17 +7,28 @@ One Tauri desktop app ships as a free download, with four workspaces, one per st
 | Estimation | Targets moving under a chosen motion model, noisy measurements, filter estimates with covariance ellipses, and multi-target tracks with their associations. Swap the filter or the noise and watch the error change. | `filters`, `tracking`, `sim` | Localisation and Tracking (0.3.0) |
 | Planning | A world to draw obstacles in, planners compared side by side on nodes opened, path length and time, and a robot that follows the chosen path under a tracking controller. | `planning`, `control`, `nav`, `filters`, `sim` | Race, Follow and Plants (0.4.0), the browser Planner race page (0.4.0), and 3D (0.5.0) |
 | Mapping | A robot with a simulated lidar driving a world: the raw cloud, registration one iteration at a time, the occupancy map filling in, the pose graph and its loop closures, and estimate against ground truth. | `cloud`, `mapping`, `slam`, `nav`, `planning`, `sim` | Cloud, Registration and Map (0.9.0), SLAM (0.10.0) |
-| Simulator | A 3D world with one or more robots and their sensors, a scenario editor, recording and replay, a legged robot walking under a trained policy with pushes and terrain to test it, and the connection that lets an outside system command the robots. | All, with `link` | World (0.6.0), Walking (0.7.0), Editor and Connections (0.11.0) |
+| Simulator | A 3D world with one or more robots and their sensors, a scenario editor, recording and replay, a legged robot walking under a trained policy with pushes and terrain to test it, and the connection that lets an outside system command the robots. | All, with `link` | World (0.2.0 in a first form, 0.6.0 in full), Walking (0.7.0), Editor and Connections (0.11.0) |
 
 Workspace names are working titles. The app is not a published crate.
 
-**Decided (21 December 2026).** Thunderjaw ships one app with four workspaces, Estimation, Planning, Mapping and Simulator, in place of four apps. One download shows every area and grows each release, and there is one installer, one signing setup and one update channel for each platform. Demos that cross areas, such as Errand, live in one place. Where this design says an area's app, it now means that workspace. How the workspace switcher looks is a proposal, settled with the shell's layout when 0.2.0 starts.
+**Decided (21 December 2026).** Thunderjaw ships one app with four workspaces, Estimation, Planning, Mapping and Simulator, in place of four apps. One download shows every area and grows each release, and there is one installer, one signing setup and one update channel for each platform. Demos that cross areas, such as Errand, live in one place. Where this design says an area's app, it now means that workspace. How the workspace switcher looks was settled with the shell's layout (28 December 2026).
 
 **Decided (20 December 2026):** Lab is a view in the shared shell, so every workspace has a Lab tab from 0.4.0, when thunderjaw-lab is published. Each workspace tunes its own algorithms there, and the view opens lab's record files, so runs from Python, the command line and CI show there too. The headline demos run in these views, as listed on the [demos page](demos.md).
 
 **Decided (20 December 2026):** the Views column names each workspace's views. Every workspace also has the shared shell's Scenarios, Replay and Lab views. Each view's layout is a proposal, settled when work on its release starts. [Views of the app](views.md) has a drawing of each one.
 
-**Decided (22 December 2026):** Scenarios, Replay and Lab are fixed tabs in every workspace's top bar. They sit at the right of the workspace's own views, set apart from them by a divider. The alternative, a scenario sheet opened from the scenario name and a replay mode of whichever view is open, was not taken. The divider's look, and what Replay keeps of the workspace it was opened from, are proposals, settled with the layouts of the shell, Scenarios and Replay at 0.2.0.
+**Decided (22 December 2026):** Scenarios, Replay and Lab are fixed tabs in every workspace's top bar. They sit at the right of the workspace's own views, set apart from them by a divider. The alternative, a scenario sheet opened from the scenario name and a replay mode of whichever view is open, was not taken. The divider is a thin line (28 December 2026). What Replay keeps of the workspace it was opened from is a proposal, settled with the layouts of Scenarios and Replay at 0.2.0.
+
+### The shell
+
+**Decided (28 December 2026).** The shell has the layout of [its drawing](views.md#shell-layout), which was made anew for 0.2.0.
+
+- **Two side panels.** The scene and what is drawn of it are at the left, and what is selected and the run are at the right. Each folds away for a wider view. The dock below the view holds the script with its pass conditions, plots and the log.
+- **The workspace switcher** is a menu at the left of the top bar. It lists only the workspaces that have a view, so 0.2.0 has the Simulator alone, with a first World view: one world, its robots, their paths and their lidar rays. The view is filled out in 0.6.0.
+- **The tabs.** A workspace's own views come first, then a thin line, then Scenarios and Replay, and from 0.4.0 Lab.
+- **Who drives.** The script drives a robot, or the person does by the arrow keys. Both give the same `Command`, and the log keeps both.
+- **Run headless and compare.** One button runs the scenario again without the window, with the orders that were given, and says whether the two logs match.
+- **Names and numbers.** Frames go by the names of the [conventions](conventions.md), and an angle is shown in radians, as a file has it, with degrees beside it where there is room.
 
 ### How an app is built
 

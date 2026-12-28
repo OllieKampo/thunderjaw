@@ -4,9 +4,9 @@ A drawing of each view of the app, in the workspace it belongs to. The [app page
 
 Read the drawings as wireframes:
 
-- **Every layout is a proposal.** A view's layout is settled when work on its release starts. Where each headline demo runs is decided.
+- **A layout is a proposal until its release opens.** The shell's is settled, and its drawing shows it. Where each headline demo runs is decided.
 - **The numbers are samples.** Figures on screen are there for layout. A pass threshold in square brackets is not set yet: the Lab views show how thresholds will be measured.
-- **They show the design as it stood on 22 December 2026.** Where a later decision differs from a drawing, the decision holds.
+- **They show the design as it stood on 22 December 2026**, except the shell's, which was drawn again on 28 December. Where a later decision differs from a drawing, the decision holds.
 
 Each drawing is kept twice in [`views/`](views/). The image is what this page shows, in the dark theme, and it is stored with Git LFS. The HTML file beside it is the drawing itself: it opens in a browser from a clone of the repository, its theme button switches to the light theme, and its tabs lead to the other drawings. The HTML files ask Google Fonts for their three typefaces, and fall back to the system's fonts without a connection.
 
@@ -16,7 +16,7 @@ Every workspace sits in one shell, so these three views are the same everywhere.
 
 ### Shell layout
 
-From 0.2.0. The numbers mark: 1 the top bar, with the workspace switcher, the views, the scenario, the run controls, simulation time, record and theme; 2 the scene; 3 the view, in 2D or 3D; 4 the parameters of the selection; 5 the dock, with script, plots and log; 6 the status bar; 7 the app's own controls, which go through the same command door as an outside system. One app with four workspaces was decided on 21 December 2026, and the switcher's look is a proposal. Scenarios, Replay and Lab are fixed tabs at the right of every workspace's own views (decided 22 December 2026).
+From 0.2.0, as [decided on 28 December 2026](app.md#the-shell). The numbers mark: 1 the top bar, with the workspace switcher, the views, the scenario, the run controls, simulation time, record and theme; 2 the scene, and what is drawn of it; 3 the view, in 2D or 3D; 4 the settings of what is selected; 5 the dock, with script, plots and log; 6 the status bar; 7 who drives, the script or the person, whose orders go the same way as an outside system's. A thin line sets Scenarios and Replay apart from the workspace's own views, and Lab joins them in 0.4.0.
 
 ![Shell layout: a drawing of the view](views/shell-layout.png)
 
