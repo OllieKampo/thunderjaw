@@ -13,7 +13,8 @@ asks.
 1. **Check it is ready.** Every goal of the milestone is *Done*,
    *Deferred* or *Dropped*, each of the last two with a reason, and every
    box under **To settle** is ticked. Every earlier release is
-   *Released*. `main` is green. Work on a branch named
+   *Released*. `main` is green, and the macOS workflow has passed on its
+   last commit; start it by hand if it has not. Work on a branch named
    `chore/release-<version>`.
 
 2. **Run the gate afresh** on that branch, with the command the gate's
