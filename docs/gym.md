@@ -1,6 +1,6 @@
 # thunderjaw-gym
 
-Release 0.8.0. The gym turns the simulator into a set of training environments. It supplies the worlds, the rewards and the variation. The learning algorithm itself comes from the quadruped's RSL-RL training code, in Python.
+Release 0.8.0. It starts unpublished in 0.7.0, with the cart-pole and pendulum tasks. The gym turns the simulator into a set of training environments. It supplies the worlds, the rewards and the variation. The learning algorithm itself comes from the quadruped's RSL-RL training code, in Python.
 
 **Decided (24 December 2026):** if the physics breaks in one environment, that attempt counts as failed and is kept with its seed, and the batch goes on. The gym runs a trained policy with a small network runner of its own, from a safetensors file that names its task and its robot. So the gym also depends on `thunderjaw-filters` and `safetensors`, and needs neither ONNX nor `tract`. The adapter writes the record of a training run, a line for each round, and the lab reads it. In Python a task can be written in NumPy, and the gym computes in f64 with f32 arrays.
 

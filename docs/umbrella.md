@@ -1,5 +1,7 @@
 # thunderjaw, the umbrella crate
 
+Release 0.1.0, with `core` alone. The other crates join from 0.4.0.
+
 ## Modules
 
 The umbrella holds no code of its own. Each crate is re-exported as a module behind a feature of the same name.

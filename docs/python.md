@@ -125,6 +125,29 @@ The sketch below shows the three levels of adding to a simulation from Python. N
 import numpy as np
 from thunderjaw import sim
 
+# Level 1: arrange parts the simulator already has.
+scenario = sim.Scenario(seed=7, duration=10.0)
+scenario.add_box(size=(4.0, 0.2, 1.0), at=sim.At(x=2.0, y=1.0, z=0.5))
+rover = scenario.add_robot("rover", sim.DiffDrive(wheel_base=0.3))
+rover.mount("lidar", sim.Lidar2(beams=360), hz=10, at=sim.At(z=0.3))
+
+# Level 2: add an asset that is data.
+scenario.set_terrain(np.load("hill.npy"), cell=0.1)
+scenario.save("rover.toml")    # the app and the headless runner can load this file
+
+# Level 3: add behaviour written in Python. It runs in this process only.
+class Sonar(sim.Sensor):
+    def sense(self, scene, noise):
+        return scene.cast_ray((1.0, 0.0, 0.0), max_range=4.0) + noise.gaussian(0.0, 0.02)
+
+run = sim.Run(scenario)
+sonar = run.robot("rover").mount("sonar", Sonar(), hz=10)
+lidar = run.sensor("rover/lidar")
+
+report = run.advance(seconds=10.0)                    # releases the interpreter while it runs
+ranges = report.readings_of(lidar)[-1].value.ranges   # a NumPy view, not a copy
+```
+
 ## The Python track
 
 The Python package grows beside phases 2 to 4, one step per release. It was decided on 14 December 2026 that most features are reachable from Python, that the work starts in the first release after 0.4.0, and that it rides the existing releases without gating them. What each step holds and the gate it must pass are a proposal.

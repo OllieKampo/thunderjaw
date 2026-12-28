@@ -425,6 +425,10 @@ class Links(Repository):
         self.write("README.md", "\n\nSee [core](docs/core.md).\n")
         self.assert_problem(rules.check_links(self.root), "README.md:3", "docs/core.md")
 
+    def test_a_code_block_that_never_ends_is_refused(self) -> None:
+        self.write("README.md", "```\nfine\n```\n\n```python\nimport this\n\n## Lost\n")
+        self.assert_problem(rules.check_links(self.root), "README.md:5", "code block")
+
     def test_other_sites_anchors_and_code_are_left_alone(self) -> None:
         self.write(
             "README.md",

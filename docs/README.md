@@ -36,7 +36,7 @@ A design change is agreed with the developer, then written here in the same bran
 | `thunderjaw-nav` | [Navigation](nav.md) | 0.4.0 |
 | `thunderjaw` | [The umbrella crate](umbrella.md) | 0.1.0 |
 | `thunderjaw-dynamics` | [Rigid-body dynamics, contact and actuators](dynamics.md) | 0.5.0 |
-| `thunderjaw-gym` | [Training environments](gym.md) | 0.7.0 |
+| `thunderjaw-gym` | [Training environments](gym.md) | 0.8.0, unpublished in 0.7.0 |
 | `thunderjaw-cloud` | [Point-cloud processing](cloud.md) | 0.9.0 |
 | `thunderjaw-mapping` | [Maps](mapping.md) | 0.9.0 |
 | `thunderjaw-slam` | [Localisation and SLAM](slam.md) | 0.10.0 |

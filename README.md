@@ -2,16 +2,17 @@
 
 A robotics stack written from scratch in Rust: estimation, point clouds,
 mapping, SLAM, planning, control and a simulator that feeds them, all on
-one set of types. A desktop app runs each algorithm as an interactive
-simulation, and a Python package offers the same features without
+one set of types. A desktop app will run each algorithm as an interactive
+simulation, and a Python package will offer the same features without
 writing Rust.
 
-> **Status: early.** Nothing is released yet. The workspace, the checks
-> and the development workflow are in place. The first crate,
-> [`thunderjaw-core`](crates/thunderjaw-core/), has the types that all of
-> it shares, and [`thunderjaw`](crates/thunderjaw/) passes them on. The
-> design is in [`docs/`](docs/README.md), and the twelve
-> releases that lead to 1.0.0 are in [`planning/`](planning/README.md).
+> **Status: early.** The first release, [0.1.0](changelogs/0.1.md), has the
+> types that all of Thunderjaw shares:
+> [`thunderjaw-core`](crates/thunderjaw-core/) holds them, and
+> [`thunderjaw`](crates/thunderjaw/) passes them on. They will still change
+> in 0.2.0 and 0.3.0. The design is in [`docs/`](docs/README.md), and the
+> twelve releases that lead to 1.0.0 are in
+> [`planning/`](planning/README.md).
 > The [API sketches](docs/sketches/README.md) try the planned API in code,
 > and [Views of the app](docs/views.md) draws each view.
 
