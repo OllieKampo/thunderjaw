@@ -1,5 +1,7 @@
 # thunderjaw-lab
 
+Release 0.3.0. The lab scores a setting of any algorithm over many seeded runs, and searches for a better one.
+
 ## Modules
 
 The crate, its dependence on core alone, its releases, its optimisers, its Python reach and its outside reach were decided on 19 December 2026.
