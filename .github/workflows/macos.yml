@@ -1,0 +1,51 @@
+name: macOS
+
+# Apart from ci.yml, so that a day without a free Mac at GitHub does not turn a
+# pull request red. Start it by hand for a branch that may act differently on
+# macOS, and before a release.
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  new:
+    name: Anything new
+    runs-on: ubuntu-latest
+    outputs:
+      passed: ${{ steps.runs.outputs.passed }}
+    steps:
+      # A commit that found no Mac has not passed, so the next day tries again.
+      - name: Count the runs in which this commit passed
+        id: runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: repos/${{ github.repository }}/actions/workflows/macos.yml/runs
+        run: |
+          passed=$(gh api "$RUNS?head_sha=$GITHUB_SHA&status=success" --jq .total_count)
+          echo "passed=$passed" >> "$GITHUB_OUTPUT"
+
+  check:
+    name: Check (macos-latest)
+    needs: new
+    if: github.event_name == 'workflow_dispatch' || needs.new.outputs.passed == '0'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - uses: Swatinem/rust-cache@v2
+      - run: uvx --from rust-just just check

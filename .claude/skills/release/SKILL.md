@@ -7,13 +7,14 @@ description: Ship a release once its milestone's goals are settled. Check the ga
 
 A release is a tag on `main`. From 0.1.0 it also publishes
 `thunderjaw-core` and `thunderjaw` on crates.io, and from 0.4.0 the other
-crates. The publishing steps join this skill before 0.1.0 ships. A
-published version is permanent: publish only when the developer asks.
+crates. A published version is permanent: publish only when the developer
+asks.
 
 1. **Check it is ready.** Every goal of the milestone is *Done*,
    *Deferred* or *Dropped*, each of the last two with a reason, and every
    box under **To settle** is ticked. Every earlier release is
-   *Released*. `main` is green. Work on a branch named
+   *Released*. `main` is green, and the macOS workflow has passed on its
+   last commit; start it by hand if it has not. Work on a branch named
    `chore/release-<version>`.
 
 2. **Run the gate afresh** on that branch, with the command the gate's
@@ -33,9 +34,10 @@ published version is permanent: publish only when the developer asks.
      the milestone's **Outcome**, so it is not offered again.
 
 4. **Confirm the version.** `version` under `[workspace.package]` in the
-   root `Cargo.toml` is the release's number, and `just rules` shows that
-   every crate takes it from there. Run `cargo check` so that
-   `Cargo.lock` agrees.
+   root `Cargo.toml` is the release's number, and so is that of each of
+   our crates under `[workspace.dependencies]`. `just rules` holds every
+   crate to it. Run `cargo check` so that `Cargo.lock` agrees, then
+   `just package`.
 
 5. **Close the changelog.** Set **Released** to today's date. Each entry
    starts with its crate. Delete the sections with nothing in them. A
@@ -44,20 +46,15 @@ published version is permanent: publish only when the developer asks.
 
 6. **Close the milestone.** Fill in its **Outcome**: what shipped, what
    was deferred and where to, and the ideas not picked. Set **Status** to
-   `Released <date>` and update its row in `planning/README.md`.
+   `Released <date>`, and update its row in `planning/README.md` and the
+   status in each README.
 
 7. **Open the pull request** with the `finish-branch` skill, titled
    `chore: release <version>`.
 
-8. **Tag it,** only when the developer asks, once the pull request has
-   merged:
-
-   ```sh
-   git fetch origin
-   git tag -a v<version> -m "<version> <name>" origin/main
-   git push origin v<version>
-   ```
+8. **Publish it and tag it,** only when the developer asks, once the pull
+   request has merged. Follow [`publishing.md`](publishing.md).
 
 9. **Start the next version.** On a branch `chore/start-<next>`, set the
-   workspace version to the next release's number, run `cargo check`,
-   and open a pull request of its own.
+   version in both places of step 4 to the next release's, run
+   `cargo check`, and open a pull request of its own.

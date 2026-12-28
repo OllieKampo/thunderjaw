@@ -21,8 +21,9 @@ usually an issue, not a pull request.
 3. Make the change, with a test. [`AGENTS.md`](AGENTS.md) lists the rules
    the code follows, and [`crates/AGENTS.md`](crates/AGENTS.md) those for
    a crate. They are the same for people and for AI agents.
-4. Run `just check`. CI runs the same checks, and the tests on the oldest
-   Rust version we support, which is `just oldest`.
+4. Run `just check`. CI runs the same checks. It also runs the tests on the
+   oldest Rust version we support, `just oldest`, and packs the crates as
+   crates.io would get them, `just package`.
 5. Open a pull request titled `<type>(<crate>): <summary>`, such as
    `fix(core): keep the frame tree's root when a frame is removed`. Pull
    requests are merged with a merge commit and are not squashed, so
