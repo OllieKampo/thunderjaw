@@ -290,6 +290,23 @@ at_most = 0.05
 
 **Decided (24 December 2026):** a scenario names a robot of links by its MJCF or URDF file, with what may be left out of that file and the posture to start in. Loading the scenario takes in what stands in the file, so a log runs again without it. The truth in a log holds the joints of every robot that has some.
 
-**Logs, decided:** a log keeps the version, the target, the number type, the scenario with its seed, and every order, collision and sensor reading, with a fingerprint of each step. True poses are kept every 20 ms, for drawing. Its records are written in postcard, a compact format with a written specification, under a format number. Before 1.0.0 only logs with the same format number open, and from 1.0.0 all of them do. The MCAP export uses Foxglove's message types, from their crate, and JSON for the rest.
+**Logs, decided (22 December 2026):** a log keeps the version, the target, the number type, the scenario with its seed, and every order, collision and sensor reading, with a fingerprint of each step. True poses are kept every 20 ms, for drawing. Its records are written in postcard, a compact format with a written specification, under a format number. Before 1.0.0 only logs with the same format number open, and from 1.0.0 all of them do. The MCAP export uses Foxglove's message types, from their crate, and JSON for the rest.
+
+**Decided (28 December 2026):** a log also keeps the verdict, and is laid out as below.
+
+```text
+TJLOG, format number        9 bytes
+header                      length, then TOML: who wrote it, the names, the scenario
+a block with the world      length, checksum, first time, then the record
+blocks of about a second    the same, with the records one after the other
+a block with the verdict    the same, with the result of each pass condition
+index                       length 0, then the time and place of every block
+```
+
+- **The verdict** is each pass condition's name, whether it passed, the value that decided it, its margin and its time. Replay can then show how a run went for any log. Without it, Replay would have to simulate the run again, which it cannot do for a real robot's log.
+- **The start never changes.** The first 9 bytes, the length of the header and the version named in it stay as they are in every format. A log that is too old or too new is then refused with the version that wrote it.
+- **A log that was cut off** has no index and no verdict. Its blocks are found one by one, so at most the last second is lost, and whatever opens it is told that it was cut off. The trial code ran such a log again and called it the same run, without a word about the missing end.
+- **Two logs are compared** by a command of the runner. It leaves the headers out, since they name the platform, and gives the first step where the runs part and what parted. Running one log again is another command.
+- **Size.** A minute with wheel odometry, IMU, GPS and a lidar of 360 beams takes 4.8 MB. It is not compressed. LZ4 would make it 3.1 MB, and can join under a new format number when logs get large, as with the 3D lidar in 0.9.0.
 
 **Decided (25 December 2026):** a scenario file can hold a `[program]` section, which names the program that drives it and that program's settings. `sim` keeps the section as it stands and does not look into it, so it still knows nothing of planners. The programs live in the unpublished `demos` crate, whose command-line binary is the second runner named above. A viewer or a program can put a solid into a run while it runs. The log keeps it, so the run can be played again with it.
