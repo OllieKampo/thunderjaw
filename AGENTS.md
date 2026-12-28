@@ -2,8 +2,8 @@
 
 Thunderjaw is a robotics stack written from scratch in Rust: estimation,
 point clouds, mapping, SLAM, planning, control and a simulator that feeds
-them, on one set of types. A desktop app runs each algorithm as an
-interactive simulation, and a Python package offers the same features.
+them, on one set of types. A desktop app and a Python package will offer
+them.
 
 The design is in [`docs/`](docs/README.md), one page for each crate, and
 the reasons behind it are in `planning/decisions/`. Read a crate's page
@@ -14,8 +14,9 @@ before changing the crate. A folder with rules of its own has its own
 
 | Command | Does |
 | --- | --- |
-| `just check` | Everything CI checks but `just oldest`. A change is done when this passes |
+| `just check` | Everything CI checks but the next two. A change is done when this passes |
 | `just oldest` | Tests on the oldest supported Rust |
+| `just package` | Packs the crates for crates.io, and publishes nothing |
 | `just test core` | One crate's tests |
 | `just fmt` | Formats the Rust |
 | `just targets` | Builds for a Cortex-M4F without the standard library, and for the browser |
@@ -26,8 +27,9 @@ Without `just`, as in cloud sessions: `uvx --from rust-just just check`.
 
 ## Where things live
 
-- `crates/thunderjaw-<name>/`: the published crates, one folder each.
-  `thunderjaw-core` holds every type that crosses a crate boundary.
+- `crates/`: the published crates, one folder each. `thunderjaw-core`
+  holds every type that crosses a crate boundary, and `thunderjaw` passes
+  on the others.
 - `docs/`: the design.
 - `planning/`: a milestone for each release, roadmaps, branch plans and
   decisions. [`planning/README.md`](planning/README.md) explains each
@@ -52,7 +54,7 @@ here, when built.
 - A claim that something is faster or more accurate comes with its
   numbers, what it was compared with, the seed and the machine.
 - Check a fact that can change, such as a dependency's latest version or
-  what it supports, at its source. Do not recall it.
+  what it supports, at its source, not from memory.
 - Comments say why, not what.
 - Nothing private is ever committed. The repository is public, and
   deleting a file later does not remove it from the history.
@@ -67,9 +69,9 @@ here, when built.
 - Work on a milestone goal starts with the `plan-branch` skill. Write no
   code until the developer agrees the plan. A goal too big for one branch
   gets a roadmap first, with the `plan-roadmap` skill.
-- A small fix needs no plan. Branch from an up-to-date `main` and go.
-- Name branches `<type>/<short-name>`, such as `feat/frame-tree`. A
-  branch the session was given keeps its name.
+- A small fix needs no plan. Branch from an up-to-date `main`.
+- Name branches `<type>/<short-name>`. A branch the session was given
+  keeps its name.
 - A commit is one logical change that passes `just check`. On a branch
   with a plan, each commit ticks its box and brings **Next step** and
   **In progress** up to date in the same commit, so a new session can
@@ -82,8 +84,7 @@ here, when built.
   file in `changelogs/`, in the same commit, starting with the crate's
   name. Any other change gets one line under **Internal changes**.
 - Never commit to `main`. Pull requests are merged with a merge commit
-  and never squashed, so each commit of a branch stays in `main`'s
-  history.
+  and never squashed, so each commit stays in `main`'s history.
 - Finish a branch with the `finish-branch` skill. Open the pull request
   only when the developer asks.
 - The `release` skill ships a release once every goal of its milestone is

@@ -1,13 +1,20 @@
 # thunderjaw-core
 
-The shared types every [Thunderjaw](../../README.md) crate builds on.
-Types only, no algorithms.
+The shared types that every crate of
+[Thunderjaw](https://github.com/OllieKampo/thunderjaw), a robotics stack
+written from scratch in Rust, builds on: transforms, named frames, time,
+seeded noise, the data that robots and sensors give, the questions that
+planners ask about free space, and simple shapes. Types only, no
+algorithms.
 
-> **Status: being built.** It has its number type, its names for
-> vectors and matrices, its angle helpers, its transforms, its frames,
-> its clock, its seeded noise, the data that robots and sensors give, the
-> questions that planners ask about free space, and simple shapes. Release
-> 0.1.0 is the first to publish the crate.
+> **Status: early.** The types will still change in 0.2.0 and 0.3.0. To use
+> more than the types, depend on
+> [`thunderjaw`](https://crates.io/crates/thunderjaw), which passes this
+> crate on and gains the others from 0.4.0.
+
+```sh
+cargo add thunderjaw-core
+```
 
 ```rust
 use std::f64::consts::FRAC_PI_2;
@@ -52,3 +59,8 @@ fn main() -> thunderjaw_core::Result<()> {
 It needs Rust 1.89 or later. It builds `no_std` when the `std` feature is
 off, and without an allocator when `alloc` is off too. The `serde` feature
 reads and writes its types.
+
+Units, axes and the order of numbers are the same everywhere, and
+[the conventions](https://github.com/OllieKampo/thunderjaw/blob/main/docs/conventions.md)
+list them. You may use the crate under the MIT licence or Apache 2.0,
+whichever you prefer.

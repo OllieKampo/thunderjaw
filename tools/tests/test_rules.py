@@ -327,6 +327,15 @@ class Crates(Repository):
         )
         self.assertEqual(rules.check_crates(self.root), [])
 
+    def test_a_version_of_our_own_crate_comes_from_the_workspace(self) -> None:
+        unix = "target.'cfg(unix)'.dependencies"
+        for table in ("dependencies", "dev-dependencies", unix):
+            for core in ('"0.1.0"', '{ path = "../core", version = "0.1.0" }'):
+                self.crate(CRATE + f"\n[{table}]\nthunderjaw-core = {core}\n")
+                self.assert_problem(
+                    rules.check_crates(self.root), "thunderjaw-core.workspace = true"
+                )
+
     def test_a_published_crate_carries_both_licences(self) -> None:
         self.write("LICENSE-MIT", "MIT")
         self.write("LICENSE-APACHE", "Apache")
@@ -334,6 +343,44 @@ class Crates(Repository):
         problems = rules.check_crates(self.root)
         self.assert_problem(problems, "exact copy of the root LICENSE-MIT")
         self.assert_problem(problems, "has no keywords")
+
+    def shared(self, core: str) -> list[str]:
+        self.write(
+            "Cargo.toml",
+            '[workspace.package]\nversion = "0.2.0"\n\n[workspace.dependencies]\n'
+            f'nalgebra = "0.35"\nthunderjaw-core = {core}\n',
+        )
+        return rules.check_shared_version(self.root)
+
+    def test_a_crate_shared_at_the_workspace_version_passes(self) -> None:
+        self.assertEqual(self.shared('{ path = "core", version = "0.2.0" }'), [])
+        self.assertEqual(self.shared('"0.2.0"'), [])
+
+    def test_a_crate_shared_at_another_version_is_refused(self) -> None:
+        for core in ('{ path = "core", version = "0.1.0" }', '"0.1.0"'):
+            self.assert_problem(self.shared(core), "thunderjaw-core 0.1.0", "0.2.0")
+
+    def test_a_crate_shared_without_a_version_is_refused(self) -> None:
+        self.assert_problem(self.shared('{ path = "core" }'), "of any version")
+
+    def passed_on(self, features: str) -> list[str]:
+        self.crate('[features]\ndefault = ["std"]\nstd = []\nserde = []\n')
+        self.crate(
+            '[dependencies]\nnalgebra = "0.35"\nthunderjaw-core = "0.1.0"\n\n'
+            f'[features]\ndefault = ["std"]\n{features}',
+            "thunderjaw",
+        )
+        return rules.check_passed_on(self.root)
+
+    def test_an_umbrella_that_passes_every_feature_on_passes(self) -> None:
+        std = 'std = ["thunderjaw-core/std"]\n'
+        serde = 'serde = ["thunderjaw-core?/serde"]\n'
+        self.assertEqual(self.passed_on(std + serde), [])
+
+    def test_a_feature_that_the_umbrella_keeps_is_refused(self) -> None:
+        std = 'std = ["thunderjaw-core/std"]\n'
+        self.assert_problem(self.passed_on(std + "serde = []\n"), "feature serde")
+        self.assert_problem(self.passed_on(std), "feature serde")
 
 
 class SameEverywhere(unittest.TestCase):

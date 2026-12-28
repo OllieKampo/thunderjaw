@@ -302,6 +302,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "thunderjaw"
+version = "0.1.0"
+dependencies = [
+ "thunderjaw-core",
+ "toml",
+]
+
+[[package]]
 name = "thunderjaw-core"
 version = "0.1.0"
 dependencies = [

@@ -60,6 +60,7 @@ pub use frame::{FrameId, Framed, Stamped};
 pub use math::{Float, GRAVITY, Matrix, Point, Point2, Point3, Rotation, Vector, Vector2, Vector3};
 /// The nalgebra that Thunderjaw's functions take their vectors and matrices
 /// from, so that a user's own code has the same version.
+#[doc(no_inline)]
 pub use nalgebra;
 pub use noise::{Gaussian, Rng};
 pub use occupancy::{CellState, Occupancy};

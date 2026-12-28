@@ -1,0 +1,32 @@
+[package]
+name = "thunderjaw"
+description = "A robotics stack written from scratch in Rust. So far it has the shared types: transforms, frames, time, seeded noise and sensor data."
+readme = "README.md"
+# They say what the crate has now, and grow with it from 0.4.0.
+keywords = ["robotics", "transform", "pose", "random", "no-std"]
+categories = ["science::robotics", "mathematics", "no-std"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+# Each turns on the feature of the same name in every crate that is passed on.
+default = ["std"]
+std = ["alloc", "thunderjaw-core/std"]
+alloc = ["thunderjaw-core/alloc"]
+serde = ["thunderjaw-core/serde"]
+
+[dependencies]
+thunderjaw-core.workspace = true
+
+[dev-dependencies]
+toml.workspace = true
+
+[lints]
+workspace = true
