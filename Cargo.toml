@@ -10,7 +10,7 @@ exclude = ["sketches"]
 [workspace.package]
 # The one version every crate and the app carry: the release being built.
 # `just rules` refuses a crate with a version of its own.
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 # The oldest Rust the published crates support, which `just oldest` tests.
 # Raising it is a decision for planning/decisions/project.md, and users read
@@ -23,7 +23,7 @@ authors = ["Ollie Kampo"]
 [workspace.dependencies]
 # Our own crates, at the version above: `just rules` refuses another. A crate
 # on crates.io is found by its version, and here by its path.
-thunderjaw-core = { path = "crates/thunderjaw-core", version = "0.1.0", default-features = false }
+thunderjaw-core = { path = "crates/thunderjaw-core", version = "0.2.0", default-features = false }
 # Every result is the same on every platform, so both choices matter.
 # libm-force takes sin, exp and the rest from the libm crate everywhere.
 # Without the default features, "std" is off: it brings matrix kernels that

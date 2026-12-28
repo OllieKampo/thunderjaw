@@ -303,7 +303,7 @@ dependencies = [
 
 [[package]]
 name = "thunderjaw"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "thunderjaw-core",
  "toml",
@@ -311,7 +311,7 @@ dependencies = [
 
 [[package]]
 name = "thunderjaw-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "nalgebra",
  "postcard",
