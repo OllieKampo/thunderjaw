@@ -247,7 +247,34 @@ Release 0.2.0. These are not algorithms, but they decide what a demo can be made
 
 - **What it holds.** The world's shapes and terrain, each robot with its model and start pose, each robot's sensors with their mounting and noise, the step length and the seed.
 - **How it works.** A scenario is a plain value that reads from and writes to a TOML file. A scenario built in code, in Rust or in Python, is the same value, so anything arranged in code can be saved and opened in an app.
-- **Limits.** From 0.2.0 a scenario also holds a script of timed commands and pass conditions, so a gate is a scenario that checks itself. Disturbances join as their physics arrives, such as pushes in 0.6.0, which a script gives beside its orders (decided 24 December 2026). This was decided on 19 December 2026 (gap G7). The script's syntax is described below, under the choices made.
+- **Limits.** From 0.2.0 a scenario also holds a script of timed commands and pass conditions, so a gate is a scenario that checks itself. Disturbances join as their physics arrives, such as pushes in 0.6.0, which a script gives beside its orders (decided 24 December 2026). This was decided on 19 December 2026 (gap G7). Its syntax is [below](#the-script-and-the-pass-conditions).
+
+### The script and the pass conditions
+
+**Decided (28 December 2026).** Both are lists in the scenario file, and each entry stands by itself.
+
+```toml
+[[script]]
+time = 4.0
+robot = "rover"
+order = { velocity = { forward = 0.5, turn = 0.5 } }
+
+[[script]]
+time = 10.0
+robot = "rover"
+order = "stop"
+
+[[pass]]
+name = "gets there"
+measure = { distance = { robot = "rover", to = [3.0, 0.0, 0.0] } }
+at_most = 0.05
+```
+
+- **An order** acts on the first step that begins at or after its time, and holds until the next one for that robot. Orders of the same time act as the file lists them. TOML also takes the script as one array, with an order on each line.
+- **What a script can say.** `velocity` and `stop` in 0.2.0. Goals and waypoints join in 0.4.0, with the planners that carry them out.
+- **A pass condition** has a name, a measure and a limit, `at_most`, `at_least` or both. `when` says which moment counts: `at_end` unless it is set, `always` for the worst one, and `once` for the best. `because` can say where the limit comes from. In 0.2.0 the measures are the distance from a robot to a place, how often a robot ran into something, and a number that the program gives by name.
+- **What is refused** before the first step, with the entry's name or its place in the list: a robot that is not there, an order timed before the start or not before the end, a pass condition without a limit, a limit that is not a number, and two limits that nothing can meet. In the trial code a condition without a limit passed with the robot 96 m from its mark.
+- **Without pass conditions** a scenario runs, and the runner says that it checked nothing.
 
 ### Headless runner
 
