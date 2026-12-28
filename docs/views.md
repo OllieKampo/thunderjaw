@@ -152,7 +152,7 @@ As HTML: [`mapping-slam.html`](views/mapping-slam.html)
 
 ### World
 
-From 0.6.0. Any scenario with many robots. Runs Pose puppet, posing the quadruped by inverse kinematics.
+From 0.6.0 as drawn here. Its first form, from 0.2.0, is the view in the [shell's drawing](#shell-layout). Any scenario with many robots. Runs Pose puppet, posing the quadruped by inverse kinematics.
 
 ![World: a drawing of the view](views/simulator-world.png)
 
