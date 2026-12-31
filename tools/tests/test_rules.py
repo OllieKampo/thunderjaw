@@ -415,6 +415,38 @@ class SameEverywhere(unittest.TestCase):
         self.assertIn("without libm-force", problems[0])
 
 
+class PinnedActions(Repository):
+    COMMIT = "0123456789abcdef0123456789abcdef01234567"
+
+    def workflow(self, permission: str, *actions: str) -> list[str]:
+        steps = "".join(f"      - uses: {action}\n" for action in actions)
+        self.write(
+            ".github/workflows/ci.yml",
+            f"permissions:\n  {permission}\njobs:\n  one:\n    steps:\n{steps}",
+        )
+        return rules.check_pinned_actions(self.root)
+
+    def test_a_workflow_that_can_ask_for_a_token_names_commits(self) -> None:
+        pinned = [f"actions/checkout@{self.COMMIT} # v6", "./.github/actions/own"]
+        self.assertEqual(self.workflow("id-token: write", *pinned), [])
+        for action in ("some/action@v1", "some/action@main", "some/action@0123456"):
+            problems = self.workflow("id-token: write", *pinned, action)
+            self.assertEqual(len(problems), 1)
+            self.assert_problem(problems, "ci.yml", action)
+
+    def test_every_way_to_allow_it_counts(self) -> None:
+        self.write(
+            ".github/workflows/all.yaml",
+            "permissions: write-all\njobs:\n  one:\n    steps:\n"
+            "      - name: One\n        uses: 'some/action@v1'\n",
+        )
+        problems = rules.check_pinned_actions(self.root)
+        self.assert_problem(problems, "all.yaml", "some/action@v1")
+
+    def test_another_workflow_may_name_a_version(self) -> None:
+        self.assertEqual(self.workflow("contents: read", "some/action@v1"), [])
+
+
 class Links(Repository):
     def test_a_link_to_a_file_that_exists_passes(self) -> None:
         self.write("docs/core.md", "# Core\n")

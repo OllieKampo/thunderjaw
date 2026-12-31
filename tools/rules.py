@@ -89,6 +89,11 @@ TITLE_LENGTH = 72
 USER_FACING_TYPES = ("feat", "fix", "perf")
 USER_FACING_PATHS = re.compile(r"(crates/[^/]+/src|apps|python)/")
 
+# A workflow that can ask for a token of another site, such as crates.io's.
+ASKS_FOR_TOKENS = re.compile(r"id-token:\s*[\"']?write|permissions:\s*[\"']?write-all")
+ACTION = re.compile(r"^\s*(?:-\s+)?uses:\s*[\"']?([^\s\"'#]+)", re.MULTILINE)
+PINNED = re.compile(r"\./.*|.+@[0-9a-f]{40}")
+
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 PRIVATE_NAMES = ".private-names"
 
@@ -486,6 +491,26 @@ def check_same_everywhere(metadata: dict) -> list[str]:
     return problems
 
 
+def check_pinned_actions(root: Path) -> list[str]:
+    """Hold a workflow that can ask for a token to actions named by a commit.
+
+    Whoever owns an action can move its tag to other code, and that code
+    could then ask for the token.
+    """
+    problems = []
+    for path in sorted((root / ".github/workflows").glob("*.y*ml")):
+        text = read(path)
+        if not ASKS_FOR_TOKENS.search(text):
+            continue
+        for action in ACTION.findall(text):
+            if not PINNED.fullmatch(action):
+                problems.append(
+                    f"{name(path, root)} can ask for a token, so it must name "
+                    f"{action} by its full commit, with the version in a comment"
+                )
+    return problems
+
+
 def check_links(root: Path) -> list[str]:
     """Check that each relative link leads to a file, and each code block ends.
 
@@ -612,6 +637,7 @@ def check_repository(root: Path) -> list[str]:
         + check_crates(root)
         + check_shared_version(root)
         + check_passed_on(root)
+        + check_pinned_actions(root)
         + check_links(root)
         + check_private_names(root)
     )
