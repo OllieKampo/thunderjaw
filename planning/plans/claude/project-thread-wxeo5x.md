@@ -44,19 +44,19 @@
 
 - [x] `feat(core): name a random stream`: step 1
 - [x] `feat(core): add the command for a robot and the clock`: step 2
-- [ ] `feat(core): add a test kit for maps`: step 3
+- [x] `feat(core): add a test kit for maps`: step 3
 - [ ] `docs: record what core gained for the simulator`: step 4
 
 ## Checks
 
 - The faults are what people get wrong: only the ends of a way tested, a post between two samples, a signed distance, a width forgotten, the last hit for the first.
 - The kit on the trial simulator's world and on a map of cells, outside the repository.
-- Deliberate faults in the new code, one at a time.
+- Deliberate faults in the new code, one by one.
 - `same_bits` in WebAssembly, by a WASI runner.
 
 ## Next step
 
-The third commit point: `src/occupancy/check.rs`.
+The fourth commit point: the records.
 
 ## In progress
 
@@ -66,16 +66,20 @@ Nothing.
 
 - 2026-12-28: `core` gains the kit and the named streams in 0.2.0, in [the decisions](../../decisions/core.md).
 - 2026-12-31: the developer agreed the plan, and with it how a name becomes a stream: step 1, in which two names never meet. The alternatives were a 64-bit hash of the name as a child's number, which is one line, and with which two of a million names meet once in 37 million times, and a frame's 32-bit number, as in the trial code, with which two of 100 names do once in a million times.
-- 2026-12-31: five rules are new in the trait's docs, because the kit needs them. The way back has the same answer as the way there. A way of no length is free if its place is. A map may close a place that it knows to be empty, but not open one that it knows to be occupied. The cost is finite where a planner may go. A map that says how far obstacles are does not refuse a robot that fits by that with 2% to spare. They were pointed out to the developer with the plan.
+- 2026-12-31: five rules are new in the trait's docs, because the kit needs them. The way back has the same answer as the way there. A way of no length is free if its place is. A map may close a place that it knows to be empty, but not open one that it knows to be occupied. The cost is finite where a planner may go. A map that says how far obstacles are does not refuse a robot that fits by that with 2% to spare.
 - 2026-12-31: only actions that something in 0.2.0 obeys. The trial code had all of them, and its simulator refused goals, waypoints and exploring. A new one breaks nobody, since the type is `#[non_exhaustive]`. The core and link pages, which put goals in 0.2.0, follow.
 - 2026-12-31: a playback speed is an `f64`, where the sketch had an `f32`. It belongs to the clock and not to the number type of a robot.
-- 2026-12-31: the kit was tried outside the repository, with 1,000 tries. It found nothing wrong with 4,000 sound worlds, with four worlds of the trial simulator, or with 20 maps of cells (these with 300 tries). It found each of 26 faults with each of 100 seeds, in all four, a clearance that is 1% too large among them. A run took 15 ms in a release build and 2.5 s in a debug build, on an Intel Xeon at 2.3 GHz, so the comparison with every obstacle has to get cheaper.
+- 2026-12-31: the kit was tried outside the repository, with 1,000 tries. A run took 2.5 s in a debug build, on an Intel Xeon at 2.3 GHz. The kit in `core` takes 0.6 to 0.9 s, and what it finds is on the core page. It finds nothing in four worlds of the trial simulator or in 20 maps of cells either.
 - 2026-12-31: by the trait, a place that is not finite is never free. The trait's own example and two of `core`'s test worlds call some such places free. They are mended with the kit.
+- 2026-12-31: a disagreement about a first hit is judged as a whole at each shift, with that way's own first hit, and shifts are four times the slack. Before, one sound world of 8,000 was blamed, where a way in `f32` ran exactly through a post without a width. Now 4,000 maps whose answers are all wrong by up to the slack pass.
+- 2026-12-31: an obstacle is any place that is not free, an unknown one included, and `clearance` says so. A robot's flank would otherwise pass through space that a careful map keeps closed.
+- 2026-12-31: the kit draws from a stream named after it. With the seed of the map itself, some of its places were the middles of the map's discs, which made it look better than it was.
 
 ## Tried and dropped
 
 - 100 to 400 tries in place of 1,000: in space, a map that samples a way every half metre was then missed with 8% to 24% of the seeds.
 - Ways that all start at a random place: in space, a first hit that is wrong only from a blocked start was missed with 8 of 20 seeds. Now every eighth starts in a blocked place.
+- Rays toward the nearest known obstacle for each clearance, a random radius for each way, and short ways: without them it finds as much, by the same 100 seeds.
 
 ## Open questions
 

@@ -1,5 +1,11 @@
 //! What planners and sensors ask about free space.
 
+#[cfg(feature = "alloc")]
+mod check;
+
+#[cfg(feature = "alloc")]
+pub use check::{BrokenRule, OccupancyCheck, OccupancyReport, OccupancyRule};
+
 use crate::{Float, Point};
 #[cfg(all(feature = "alloc", target_has_atomic = "ptr"))]
 use alloc::sync::Arc;
@@ -39,14 +45,14 @@ pub enum CellState {
 ///
 /// impl Occupancy<2> for Wall {
 ///     fn is_free(&self, point: &Point2<f64>) -> bool {
-///         point.x < 3.0
+///         point.x < 3.0 && point.iter().all(|number| number.is_finite())
 ///     }
 ///     fn is_segment_free(&self, from: &Point2<f64>, to: &Point2<f64>) -> bool {
 ///         self.is_free(from) && self.is_free(to)
 ///     }
 ///     // Not needed, but a robot that has a width asks for it.
 ///     fn clearance(&self, point: &Point2<f64>) -> Option<f64> {
-///         Some((3.0 - point.x).max(0.0))
+///         Some(if self.is_free(point) { 3.0 - point.x } else { 0.0 })
 ///     }
 /// }
 ///
@@ -62,15 +68,21 @@ pub enum CellState {
 ///
 /// A map that wraps another has to pass on all seven questions. One that it
 /// forgets gets the answer that works for every map, without a word.
+///
+/// The seven answers have to fit together, as told at each question. An
+/// `OccupancyCheck` tries a map and says where they do not.
 pub trait Occupancy<const D: usize, T: Float = f64> {
     /// Whether a planner may go there.
     ///
     /// This need not be what [`state`](Self::state) says. A hopeful view of a
-    /// map lets a robot into space that it still calls unknown.
+    /// map lets a robot into space that it still calls unknown, and a map may
+    /// close a place where nothing is. Only a place that it knows to be
+    /// occupied is never free.
     fn is_free(&self, point: &Point<T, D>) -> bool;
 
     /// Whether a planner may go straight from one place to another. Then
-    /// both ends and all places between are free.
+    /// both ends and all places between are free, and so is the way back. A
+    /// way of no length is free if its place is.
     fn is_segment_free(&self, from: &Point<T, D>, to: &Point<T, D>) -> bool;
 
     /// What the map knows about a place.
@@ -84,12 +96,17 @@ pub trait Occupancy<const D: usize, T: Float = f64> {
         }
     }
 
-    /// How far it is to the nearest obstacle, in metres, and zero in one.
+    /// How far it is to the nearest obstacle, in metres, and zero in one. An
+    /// obstacle is any place that is not free, also if it is only unknown.
     ///
     /// The answer may be too small but never too large, for a planner walks
     /// that far without asking again. None means that the map cannot say how
     /// far it is, and not that the place is free or blocked. That is the
     /// answer unless a map has one of its own.
+    ///
+    /// A map that does say refuses no robot with a width that fits by this
+    /// with 2% to spare. It refuses no way either on which this is always
+    /// over 1% of the way's length.
     fn clearance(&self, point: &Point<T, D>) -> Option<T> {
         let _ = point;
         None
@@ -170,8 +187,8 @@ pub trait Occupancy<const D: usize, T: Float = f64> {
     /// What it costs to pass here beyond the way itself, in metres for each
     /// metre: with a cost of 1, a metre counts as two.
     ///
-    /// It is never below zero. It is zero everywhere unless a map has an
-    /// answer of its own.
+    /// It is never below zero, and it is finite where a planner may go. It is
+    /// zero everywhere unless a map has an answer of its own.
     fn cost(&self, point: &Point<T, D>) -> T {
         let _ = point;
         T::zero()
