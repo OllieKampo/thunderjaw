@@ -66,6 +66,7 @@ const STORED: &[(&str, u64, u64)] = &[
     ("draw poisson", 0xd4d1d769c16a78a2, 0xd4d1d769c16a78a2),
     ("draw gaussian", 0x697a3e5b29f1f91e, 0x014e51521dd04ac6),
     ("draw sample", 0x7639354bbdca12fe, 0xf1afbfa51f1d4dd3),
+    ("draw by name", 0xcd5c39ffe7974cc2, 0xfc70b6e545765a28),
 ];
 
 const HELP: &str = "\
@@ -318,6 +319,10 @@ fn draws<T: Float>() -> Vec<(&'static str, u64)> {
         let sample = belief.sample(&mut rng).expect("it is a covariance");
         <[T; 6]>::from(sample)
     });
+    let named = (0..100).flat_map(|length| {
+        let mut rng = Rng::new(2026).named(&"rover/lidar".repeat(10)[..length]);
+        [(); 10].map(|()| rng.uniform::<T>())
+    });
     vec![
         row("draw uniform", 0, 1000, &|rng| rng.uniform()),
         // Both types hold every whole number below 2^24.
@@ -333,6 +338,8 @@ fn draws<T: Float>() -> Vec<(&'static str, u64)> {
             rng.gaussian(l(0.1), l(3.0))
         }),
         ("draw sample", fold("draw sample", samples)),
+        // Names of every length from 0 to 99.
+        ("draw by name", fold("draw by name", named)),
     ]
 }
 

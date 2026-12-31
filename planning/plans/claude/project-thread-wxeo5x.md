@@ -42,7 +42,7 @@
 
 ## Commit points
 
-- [ ] `feat(core): name a random stream`: step 1
+- [x] `feat(core): name a random stream`: step 1
 - [ ] `feat(core): add the command for a robot and the clock`: step 2
 - [ ] `feat(core): add a test kit for maps`: step 3
 - [ ] `docs: record what core gained for the simulator`: step 4
@@ -56,7 +56,7 @@
 
 ## Next step
 
-The first commit point: `named` in `src/noise/generator.rs`.
+The second commit point: `src/data/command.rs`.
 
 ## In progress
 
