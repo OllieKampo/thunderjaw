@@ -17,7 +17,7 @@ data/
 ├── motion.rs    Odometry, VelocityCommand (forward, sideways, up, turn rate; shared by trackers, local planner and gym), Path
 ├── sensing.rs   ImuSample, ImuNoise, PositionFix, Detection, TrackedObject and TrackId, LaserScan, CameraIntrinsics, DepthImage, PointCloud, RangeBearing (0.3.0)
 ├── joints.rs    JointState, JointCommand, FootContacts (0.6.0)
-├── command.rs   Command (0.2.0); here so link needs only core (decided)
+├── command.rs   Command, Action, ClockCommand and RobotId (0.2.0); here so link needs only core (decided)
 ├── telemetry.rs Telemetry, Activity, GroundTruth (0.11.0); here for the same reason
 └── sharing.rs   Post, Claim, Tile: what robots tell each other (0.11.0)
 occupancy.rs     the Occupancy trait and CellState (free, occupied, unknown)
@@ -47,7 +47,7 @@ The simulator and the algorithm crates never import each other, so everything th
 | `JointCommand` | Joint targets or torques | `control`, `gym` | `sim` |
 | `FootContacts` | Which feet touch the ground, with each contact force (0.6.0) | `sim` | `dynamics`, `gym` |
 | `VelocityCommand` | Forward speed, sideways speed, upward speed (zero for ground robots) and turn rate | `control`, `planning`, `nav`, `link` | `sim`, `gym` |
-| `Command` | A velocity, thrust, joint, waypoint, goal or explore command for one robot, or a clock command (0.2.0; joints 0.6.0; explore 0.11.0) | The app's controls, scenario scripts, `link` | `sim`, a real robot's driver |
+| `Command` | What one robot or the clock is told (0.2.0). A robot: a velocity or stop, and later a waypoint or a goal (0.4.0), thrusts (0.5.0), joints (0.6.0) or to explore (0.11.0) | The app's controls, scenario scripts, `link` | `sim`, a real robot's driver |
 | `Telemetry`, `GroundTruth` | Pose, status and sensor data from one robot; true state apart (0.11.0) | `sim`, a real robot's driver | `link`, the app |
 | `Path` | An ordered list of poses, with an optional speed at each | `planning` | `control` |
 | `Shape`, `Solid` | A box, a ball, a post or a post with round ends, and where it is | Worlds, robots and model files | `sim`, `dynamics` |
@@ -189,6 +189,7 @@ Plain values with public fields, in the units, frames and orders of the [convent
 - **To another frame.** `to_parent` moves a `Detection` with its covariance, and a `PointCloud` with its normals and the place it was seen from. It counts the pose as certain. A cloud goes by a matrix, which took a sixth less time than the quaternion for 100,000 points in `f64`, and a quarter less in `f32`.
 - **Joints.** A `JointState` leaves its velocities or its efforts empty where they were not measured. A `JointCommand` can be matched without a last arm for the rest, so a driver that does not know a new kind does not compile.
 - **Stored.** By the names of the fields. In a format that people can read, the three values of a range are the texts `"Infinity"`, `"-Infinity"` and `"NaN"`, as Protocol Buffers write them in JSON. JSON has no such numbers, and `serde_json` would make all three `null` without an error. TOML's own `inf` and `nan` are read as well. Where a part may be left out, a name that is not known is refused, for a misspelt one would count as left out.
+- **Commands (0.2.0).** A `Command` is for one robot, named by its place in the scenario, or for the clock. A robot is told a velocity or to stop, and the clock to pause, to go on, to go ahead by some time, or how fast to run. **Decided (31 December 2026):** each release adds only the kinds that something in it obeys. A program that matches one needs an arm for the rest, which refuses what it does not know, so a new kind breaks nobody. That is unlike a `JointCommand`, which a motor's driver has to know in full. A log holds a kind by its place in the list, so new ones go at the end.
 - **What comes later.** Methods that only one crate needs come with that crate: a path through places with its length and duration (0.4.0), picking points of a cloud (0.9.0), and a camera from its angle of view (0.9.0).
 
 ## Free space and shapes (`Occupancy`, `Shape`, `Solid`)

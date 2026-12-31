@@ -17,6 +17,8 @@
 //!   transform joins. `FrameTree` gives the step between any two frames.
 //! - [`Odometry`] and [`VelocityCommand`] say how a robot moves and how it
 //!   should. `Path` is where it should go.
+//! - A [`Command`] is what a robot or the clock is told, by the app, a script
+//!   or a program outside.
 //! - [`ImuSample`], [`PositionFix`], [`Detection`], `LaserScan`, `DepthImage`
 //!   and `PointCloud` are what its sensors give, and a [`TrackedObject`] is
 //!   what a tracker makes of them. `JointState` and `JointCommand` are about
@@ -49,6 +51,7 @@ mod time;
 mod transform;
 
 pub use angles::{Angles, angle_between, wrap_angle};
+pub use data::{Action, ClockCommand, Command, RobotId};
 pub use data::{CameraIntrinsics, Detection, ImuNoise, ImuSample, PositionFix};
 #[cfg(feature = "alloc")]
 pub use data::{DepthImage, JointCommand, JointState, LaserScan, Path, PointCloud};

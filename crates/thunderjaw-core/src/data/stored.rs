@@ -3,9 +3,7 @@
 
 #[cfg(feature = "alloc")]
 use super::CameraIntrinsics as Camera;
-#[cfg(feature = "alloc")]
-use crate::Duration;
-use crate::{Error, Float, Matrix, Point3, Result, TrackId, Transform3, Twist3, Vector3};
+use crate::{Duration, Error, Float, Matrix, Point3, Result, TrackId, Transform3, Twist3, Vector3};
 #[cfg(feature = "alloc")]
 use alloc::vec::Vec;
 #[cfg(feature = "alloc")]
@@ -140,6 +138,30 @@ checked_when_read! {
         velocities: Vec<T>,
         #[serde(default)]
         efforts: Vec<T>,
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ClockCommand {
+    Pause,
+    Resume,
+    Advance(Duration),
+    Speed(f64),
+}
+
+impl TryFrom<ClockCommand> for super::ClockCommand {
+    type Error = Error;
+
+    fn try_from(stored: ClockCommand) -> Result<Self> {
+        let read = match stored {
+            ClockCommand::Pause => Self::Pause,
+            ClockCommand::Resume => Self::Resume,
+            ClockCommand::Advance(by) => Self::Advance(by),
+            ClockCommand::Speed(speed) => Self::Speed(speed),
+        };
+        read.validate()?;
+        Ok(read)
     }
 }
 

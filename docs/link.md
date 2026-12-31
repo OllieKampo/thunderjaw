@@ -18,7 +18,7 @@ Release 0.11.0, shipped after 0.10.0; work on it may start any time after 0.2.0 
 
 | Part | Type | What it does |
 | --- | --- | --- |
-| Commands | `Command` | Velocity, waypoint, goal and clock control, the same type, defined in core, that the shell's controls and scenario scripts send from 0.2.0, mapped to the wire |
+| Commands | `Command` | Velocity, waypoint, goal and clock control, the same type, defined in core, that the shell's controls and scenario scripts send from 0.2.0 (waypoints and goals from 0.4.0), mapped to the wire |
 | Telemetry | `Telemetry`, `GroundTruth` | Pose, status and sensor data out, stamped with simulation time; true state on a separate channel |
 | Sessions | `Session`, `Server` | One connection drives one or more robots, and the server steps the simulation |
 | Transport | `Wire` | Anything that reads and writes bytes, such as TCP, a serial line or a pipe (decided 25 December 2026). It carries Thunderjaw's own versioned schema, the native protocol; MAVLink is an optional bridge for the half it covers (decided 22 December 2026) |
