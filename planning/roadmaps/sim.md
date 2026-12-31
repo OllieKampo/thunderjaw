@@ -22,7 +22,7 @@ The trial code in `sketches/crates/thunderjaw-sim` has tried these shapes. Each 
 
 | Phase | Done when | Branch | PR | Status |
 | --- | --- | --- | --- | --- |
-| 1. What `core` still lacks: `Command`, the test kit for `Occupancy`, random streams that go by name | The kit passes `core`'s own test worlds and catches each of a set of maps that are wrong on purpose. A seed and a name give the stored draws on every system CI checks, and one more stream changes no other. A `Command` comes back unchanged from `cast` and `serde`. | `claude/project-thread-wxeo5x` | | In progress |
+| 1. What `core` still lacks: `Command`, the test kit for `Occupancy`, random streams that go by name | The kit passes `core`'s own test worlds and catches each of a set of maps that are wrong on purpose. A seed and a name give the stored draws on every system CI checks, and one more stream changes no other. A `Command` comes back unchanged from `cast` and `serde`. | `claude/project-thread-wxeo5x` | | Done |
 | 2. World: solids over `parry3d`, asked in 2D and in 3D | The world passes the kit in `f32` and `f64`. A ray meets each shape where its closed form says. Stored hits come out the same on every system CI checks, WebAssembly included. | | | Planned |
 | 3. Clock and robots: the fixed step, three ways to drive, collisions | Each robot follows its closed-form path. Driven into a wall, each stops and reports one collision. The same orders give the same fingerprint after every step. | | | Planned |
 | 4. Sensors: wheel odometry, IMU, GPS, 2D lidar | Without noise, each gives its closed-form reading. With noise, many readings have the mean and the spread that were set. One more sensor changes no reading of another. | | | Planned |

@@ -82,7 +82,7 @@ One call to `step` moves the whole simulation forward by one fixed interval, in 
 
 - **How it works.** Each step applies the commands that have arrived, advances every robot, samples each sensor that is due, and records the result. Robots and sensors are visited in the order the scenario lists them.
 - **Sensor rates.** A sensor fires every whole number of steps. A 10 Hz lidar on a 1 ms step fires every 100th step.
-- **Why it repeats exactly.** Time is an integer, the order is fixed, and each sensor draws from its own generator stream. The same seed, scenario and commands therefore give the same log, headless or in the app.
+- **Why it repeats exactly.** Time is an integer, the order is fixed, and each sensor draws from its own generator stream, which goes by the sensor's [name](core.md#seeded-noise-rng-gaussian). The same seed, scenario and commands therefore give the same log, headless or in the app.
 - **Parameters.** The step length is set by the scenario. Dynamic robots need 2 ms or finer, because the quadruped's loop runs at 500 Hz.
 - **Limits.** All robots in a simulation share one step length. A sensor rate that does not divide the step rate moves to the nearest one that does, and is refused if that is more than 5% away (decided 22 December 2026).
 

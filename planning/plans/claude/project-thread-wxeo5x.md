@@ -45,18 +45,18 @@
 - [x] `feat(core): name a random stream`: step 1
 - [x] `feat(core): add the command for a robot and the clock`: step 2
 - [x] `feat(core): add a test kit for maps`: step 3
-- [ ] `docs: record what core gained for the simulator`: step 4
+- [x] `docs: record what core gained for the simulator`: step 4
 
 ## Checks
 
 - The faults are what people get wrong: only the ends of a way tested, a post between two samples, a signed distance, a width forgotten, the last hit for the first.
 - The kit on the trial simulator's world and on a map of cells, outside the repository.
 - Deliberate faults in the new code, one by one.
-- `same_bits` in WebAssembly, by a WASI runner.
+- `same_bits` in WebAssembly, under WASI.
 
 ## Next step
 
-The fourth commit point: the records.
+The checks above that `just check` does not run, then the finish-branch skill.
 
 ## In progress
 
