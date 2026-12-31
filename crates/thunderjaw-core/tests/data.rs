@@ -160,25 +160,24 @@ fn an_older_log_still_says_the_same() {
         ..Default::default()
     };
     let action = Action::Velocity(velocity);
-    let stop = Action::Stop;
     let one = 1.0_f32.to_le_bytes();
     let half = 0.5_f64.to_le_bytes();
-    let bytes = |command: Command<f32>| postcard::to_allocvec(&command).unwrap();
-    let clock = |command| bytes(Command::Clock(command));
-    assert_eq!(
-        bytes(Command::Robot { robot, action }),
-        [&[0, 3, 0][..], &[0; 12], &one].concat()
-    );
-    let action = stop;
-    assert_eq!(bytes(Command::Robot { robot, action }), [0, 3, 1]);
-    assert_eq!(clock(ClockCommand::Pause), [1, 0]);
-    assert_eq!(clock(ClockCommand::Resume), [1, 1]);
+    let check = |command: Command<f32>, bytes: &[u8]| {
+        assert_eq!(postcard::to_allocvec(&command).unwrap(), bytes);
+        assert_eq!(postcard::from_bytes(bytes), Ok(command));
+    };
+    let clock = |command, bytes: &[u8]| check(Command::Clock(command), bytes);
+
+    let bytes = [&[0, 3, 0][..], &[0; 12], &one].concat();
+    check(Command::Robot { robot, action }, &bytes);
+    let action = Action::Stop;
+    check(Command::Robot { robot, action }, &[0, 3, 1]);
+    clock(ClockCommand::Pause, &[1, 0]);
+    clock(ClockCommand::Resume, &[1, 1]);
     let advance = ClockCommand::Advance(Duration::from_nanos(5));
-    assert_eq!(clock(advance), [1, 2, 10]);
-    assert_eq!(
-        clock(ClockCommand::Speed(0.5)),
-        [&[1, 3][..], &half].concat()
-    );
+    clock(advance, &[1, 2, 10]);
+    let bytes = [&[1, 3][..], &half].concat();
+    clock(ClockCommand::Speed(0.5), &bytes);
 }
 
 #[test]
