@@ -1,4 +1,4 @@
-"""Say what a release would put on crates.io.
+"""Say what a release would put on crates.io, and upload it.
 
     just publishable
 
@@ -6,7 +6,13 @@ It packs each published crate, looks up what crates.io has of it, and lists
 everything that would stop an upload. It changes nothing.
 
 It needs the network and a checkout with nothing uncommitted. CI's publish
-workflow runs it with --strict, which fails if anything would stop one.
+workflow, .github/workflows/publish.yml, runs it with --strict, which fails
+if anything would stop an upload. Once the developer has approved, it runs
+
+    python tools/publish.py upload --tested <the checksums of the first run>
+
+which uploads the crates that crates.io lacks, or with --rehearse does all
+but that.
 """
 
 from __future__ import annotations
@@ -17,6 +23,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -237,6 +244,61 @@ def report(
     return "\n".join(lines) + "\n"
 
 
+def publish_command(crates: list[str], rehearse: bool) -> list[str]:
+    """Return what uploads the crates. Cargo puts them in order and waits for each.
+
+    They are named, because with --workspace cargo refuses to start once
+    crates.io has one of them. Nothing is built: the files were built and
+    tested before, and here a build script could reach the token.
+    """
+    command = ["cargo", "publish", "--locked", "--no-verify"]
+    for crate in crates:
+        command += ["--package", crate]
+    return [*command, "--dry-run"] if rehearse else command
+
+
+def to_upload(
+    packed: dict[str, str],
+    tested: dict[str, str],
+    found: dict[str, str],
+    rehearse: bool,
+) -> list[str]:
+    """Return the crates to upload: all in a rehearsal, or else those missing.
+
+    A run that stopped half way is run again, so some may be there.
+    """
+    if packed != tested:
+        sys.exit(f"packed {packed}, which is not what was tested: {tested}")
+    if rehearse:
+        return list(packed)
+    for crate, there in found.items():
+        if there not in {MISSING, SAME}:
+            sys.exit(f"{crate} {there}: nothing was uploaded")
+    return [crate for crate, there in found.items() if there == MISSING]
+
+
+def upload(release: Release, tested: dict[str, str], rehearse: bool) -> None:
+    packed = pack(release)
+    crates = to_upload(packed, tested, states(release, packed), rehearse)
+    if crates:
+        command = publish_command(crates, rehearse)
+        print("+", *command, flush=True)
+        result = subprocess.run(command, cwd=ROOT)
+        if result.returncode != 0:
+            sys.exit(result.returncode)
+    if rehearse:
+        print("This was a rehearsal: nothing was uploaded.")
+        return
+    # Cargo has waited for the index, but not every copy of it is as new.
+    for wait in (0, 5, 10, 20, 40, 80):
+        time.sleep(wait)
+        found = states(release, packed)
+        if set(found.values()) == {SAME}:
+            print(f"crates.io has {release.version} of each crate, as it was tested.")
+            return
+    sys.exit(f"crates.io does not have what was uploaded: {found}")
+
+
 def tell_ci(variable: str, text: str) -> None:
     """Add text to one of the files that GitHub reads after a step."""
     if path := os.environ.get(variable):
@@ -244,14 +306,7 @@ def tell_ci(variable: str, text: str) -> None:
             file.write(text)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--strict", action="store_true", help="fail if anything stops an upload"
-    )
-    arguments = parser.parse_args()
-
-    release = this_release()
+def tell(release: Release, strict: bool) -> None:
     packed = pack(release)
     found = states(release, packed)
     name, status = milestone(ROOT, release.version)
@@ -273,8 +328,30 @@ def main() -> None:
         f"tag={release.tag}\n"
         f"title={release.version} {name}\n",
     )
-    if arguments.strict and reasons:
+    if strict and reasons:
         sys.exit(1)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--strict", action="store_true", help="fail if anything stops an upload"
+    )
+    actions = parser.add_subparsers(dest="action")
+    sender = actions.add_parser("upload", help="upload what crates.io lacks")
+    sender.add_argument(
+        "--tested",
+        type=json.loads,
+        required=True,
+        help="the checksum of each tested file, as JSON",
+    )
+    sender.add_argument("--rehearse", action="store_true", help="do all but the upload")
+    arguments = parser.parse_args()
+
+    if arguments.action == "upload":
+        upload(this_release(), arguments.tested, arguments.rehearse)
+    else:
+        tell(this_release(), arguments.strict)
 
 
 if __name__ == "__main__":

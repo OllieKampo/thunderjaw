@@ -47,7 +47,7 @@ Publish `thunderjaw-core` and `thunderjaw` from CI, so that 0.2.0 goes to crates
 ## Commit points
 
 - [x] `build: say what a release would publish`: step 1
-- [ ] `build: upload only what was tested`: step 2
+- [x] `build: upload only what was tested`: step 2
 - [ ] `ci: publish the crates from CI`: step 3
 - [ ] `docs: publish a release from CI`: step 4
 
@@ -60,7 +60,7 @@ Publish `thunderjaw-core` and `thunderjaw` from CI, so that 0.2.0 goes to crates
 
 ## Next step
 
-Step 2: `tools/publish.py upload`, with `--rehearse`, and its tests. Step 1 was tried on 0.1.0's commit: both files are the ones on crates.io, and the only thing that stops an upload is that they are there.
+Step 3: the workflow and the check on pinned actions. Steps 1 and 2 were tried for real where they can be: on 0.1.0's commit the report finds both files of crates.io and stops only because they are there, and a rehearsal without a token runs to its end.
 
 ## In progress
 

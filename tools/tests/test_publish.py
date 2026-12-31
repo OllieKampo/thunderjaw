@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
+import io
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -150,6 +153,94 @@ class Report(unittest.TestCase):
     def test_it_says_when_macos_has_not_passed(self) -> None:
         self.assertIn("macOS has not passed", self.write([], macos_passed=False))
         self.assertIn("macOS has passed", self.write([]))
+
+
+class Upload(unittest.TestCase):
+    """Runs `upload` with cargo and crates.io played by the test."""
+
+    def setUp(self) -> None:
+        self.sums = {UMBRELLA: "1" * 64, CORE: "2" * 64}
+        self.there: dict[str, str] = {}  # what crates.io has of the version
+        self.ran: list[list[str]] = []
+        self.takes = [CORE, UMBRELLA]  # what crates.io accepts, in cargo's order
+        for name, stand_in in {
+            "pack": lambda release: dict(self.sums),
+            "index_entry": lambda crate: (
+                entry(("1.1.0", "old"))
+                + (entry(("1.2.0", self.there[crate])) if crate in self.there else "")
+            ),
+            "subprocess": mock.Mock(run=self.cargo),
+            "time": mock.Mock(),
+        }.items():
+            patch = mock.patch.object(publish, name, stand_in)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def cargo(self, command: list[str], **_: object) -> mock.Mock:
+        self.ran.append(command)
+        if "--dry-run" in command:
+            return mock.Mock(returncode=0)
+        for crate in (CORE, UMBRELLA):
+            if crate in command:
+                if crate not in self.takes:
+                    return mock.Mock(returncode=101)
+                self.there[crate] = self.sums[crate]
+        return mock.Mock(returncode=0)
+
+    def run_it(self, rehearse: bool = False, **tested: str) -> None:
+        with contextlib.redirect_stdout(io.StringIO()):
+            publish.upload(RELEASE, tested or dict(self.sums), rehearse)
+
+    def test_it_uploads_each_crate_without_building_it(self) -> None:
+        self.run_it()
+        self.assertEqual(self.there, self.sums)
+        self.assertEqual(len(self.ran), 1)
+        self.assertIn("--no-verify", self.ran[0])
+
+    def test_a_rehearsal_uploads_nothing(self) -> None:
+        self.run_it(rehearse=True)
+        self.assertEqual(self.there, {})
+        (command,) = self.ran
+        self.assertIn("--dry-run", command)
+        self.assertLessEqual({CORE, UMBRELLA}, set(command))
+
+    def test_a_file_that_was_not_tested_is_refused(self) -> None:
+        for rehearse in (False, True):
+            with self.assertRaises(SystemExit):
+                self.run_it(rehearse, **{UMBRELLA: "1" * 64, CORE: "3" * 64})
+        self.assertEqual(self.ran, [])
+
+    def test_a_crate_from_another_commit_is_refused(self) -> None:
+        self.there[CORE] = "3" * 64
+        with self.assertRaises(SystemExit):
+            self.run_it()
+        self.assertEqual(self.ran, [])
+
+    def test_half_an_upload_goes_on_where_it_stopped(self) -> None:
+        self.takes = [CORE]
+        with self.assertRaises(SystemExit):
+            self.run_it()
+        self.assertEqual(set(self.there), {CORE})
+        self.takes = [CORE, UMBRELLA]
+        self.run_it()
+        self.assertEqual(self.there, self.sums)
+        self.assertNotIn(CORE, self.ran[-1])
+
+    def test_a_finished_upload_can_run_again(self) -> None:
+        self.there = dict(self.sums)
+        self.run_it()
+        self.assertEqual(self.ran, [])
+
+    def test_it_fails_when_crates_io_has_another_file(self) -> None:
+        def another(command: list[str], **_: object) -> mock.Mock:
+            self.there = {UMBRELLA: "1" * 64, CORE: "3" * 64}
+            return mock.Mock(returncode=0)
+
+        with (
+            mock.patch.object(publish.subprocess, "run", another),
+            self.assertRaises(SystemExit),
+        ):
+            self.run_it()
 
 
 if __name__ == "__main__":
