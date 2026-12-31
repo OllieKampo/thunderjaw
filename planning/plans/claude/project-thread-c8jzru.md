@@ -49,7 +49,7 @@ Publish `thunderjaw-core` and `thunderjaw` from CI, so that 0.2.0 goes to crates
 - [x] `build: say what a release would publish`: step 1
 - [x] `build: upload only what was tested`: step 2
 - [x] `ci: publish the crates from CI`: step 3
-- [ ] `docs: publish a release from CI`: step 4
+- [x] `docs: publish a release from CI`: step 4
 
 ## Checks
 
@@ -60,7 +60,7 @@ Publish `thunderjaw-core` and `thunderjaw` from CI, so that 0.2.0 goes to crates
 
 ## Next step
 
-Step 4: the records. Steps 1 to 3 were tried for real where they can be: on 0.1.0's commit the report finds both files of crates.io and stops only because they are there, a rehearsal without a token runs to its end, and each script of the workflow was run with stand-ins for what it calls. `actionlint`, with `shellcheck`, finds nothing.
+The `finish-branch` skill, from its second step. The scripts were tried for real where they can be: on 0.1.0's commit the report finds both files of crates.io and stops only because they are there, a rehearsal without a token runs to its end, and each script of the workflow was run with stand-ins for what it calls. `actionlint`, with `shellcheck`, finds nothing.
 
 ## In progress
 
