@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-wxeo5x`
 
-**Status:** Draft
+**Status:** Agreed 2026-12-31
 
 **Part of:** phase 1 of the [simulator's roadmap](../../roadmaps/sim.md), for G10, G18 and G19 of [0.2.0](../../milestones/0.2.md)
 
@@ -56,7 +56,7 @@
 
 ## Next step
 
-The plan waits for the developer's agreement.
+The first commit point: `named` in `src/noise/generator.rs`.
 
 ## In progress
 
@@ -65,6 +65,8 @@ Nothing.
 ## Decisions
 
 - 2026-12-28: `core` gains the kit and the named streams in 0.2.0, in [the decisions](../../decisions/core.md).
+- 2026-12-31: the developer agreed the plan, and with it how a name becomes a stream: step 1, in which two names never meet. The alternatives were a 64-bit hash of the name as a child's number, which is one line, and with which two of a million names meet once in 37 million times, and a frame's 32-bit number, as in the trial code, with which two of 100 names do once in a million times.
+- 2026-12-31: five rules are new in the trait's docs, because the kit needs them. The way back has the same answer as the way there. A way of no length is free if its place is. A map may close a place that it knows to be empty, but not open one that it knows to be occupied. The cost is finite where a planner may go. A map that says how far obstacles are does not refuse a robot that fits by that with 2% to spare. They were pointed out to the developer with the plan.
 - 2026-12-31: only actions that something in 0.2.0 obeys. The trial code had all of them, and its simulator refused goals, waypoints and exploring. A new one breaks nobody, since the type is `#[non_exhaustive]`. The core and link pages, which put goals in 0.2.0, follow.
 - 2026-12-31: a playback speed is an `f64`, where the sketch had an `f32`. It belongs to the clock and not to the number type of a robot.
 - 2026-12-31: the kit was tried outside the repository, with 1,000 tries. It found nothing wrong with 4,000 sound worlds, with four worlds of the trial simulator, or with 20 maps of cells (these with 300 tries). It found each of 26 faults with each of 100 seeds, in all four, a clearance that is 1% too large among them. A run took 15 ms in a release build and 2.5 s in a debug build, on an Intel Xeon at 2.3 GHz, so the comparison with every obstacle has to get cheaper.
@@ -77,10 +79,4 @@ Nothing.
 
 ## Open questions
 
-- How a name becomes a stream. Recommended: step 1, in which two names never meet. A 64-bit hash of the name as a child's number is one line, and two of a million names meet once in 37 million times. A frame's 32-bit number, as in the trial code, does so for 100 names once in a million times.
-- Assumptions, new in the trait's docs because the kit needs them:
-  - The way back has the same answer as the way there.
-  - A way of no length is free if its place is.
-  - A map may close a place that it knows to be empty, but not open one that it knows to be occupied.
-  - The cost is finite where a planner may go.
-  - A map that says how far obstacles are does not refuse a robot that fits by that with 2% to spare.
+None.
