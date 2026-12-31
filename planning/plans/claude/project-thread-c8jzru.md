@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-c8jzru`
 
-**Status:** Draft
+**Status:** Agreed 2026-12-31
 
 **Part of:** [0.2.0](../../milestones/0.2.md), goal G17
 
@@ -60,7 +60,7 @@ Publish `thunderjaw-core` and `thunderjaw` from CI, so that 0.2.0 goes to crates
 
 ## Next step
 
-Refine the plan with the developer: the open question, then their agreement.
+Step 1: `tools/publish.py` with its report, its tests and `just publishable`.
 
 ## In progress
 
@@ -69,7 +69,8 @@ Nothing.
 ## Decisions
 
 - 2026-12-27: No stored token, and the tag follows the upload. The developer's, from [the project's decisions](../../decisions/project.md).
-- 2026-12-31: The environment is there whether or not an upload waits for approval. crates.io checks the repository, the workflow's file name and the environment, and never the branch. Without an environment that takes only `main`, a changed copy of the workflow on any branch could publish.
+- 2026-12-31: The developer agreed the plan, the tag made by the workflow included, and chose that every upload waits for their approval on GitHub. An upload is permanent, and anyone who can write to the repository, a session included, can start the workflow. GitHub takes what a session does for the developer's own doing, so the release skill also says that a session never approves. A run waits up to 30 days. Starting the workflow as the only approval was the alternative.
+- 2026-12-31: The environment would be there without an approval too. crates.io checks the repository, the workflow's file name and the environment, and never the branch. Without an environment that takes only `main`, a changed copy of the workflow on any branch could publish.
 - 2026-12-31: An upload needs its milestone to be *Released*. `main` carries the next version as soon as a release is out, so an early start would publish an unfinished one for good.
 - 2026-12-31: macOS is shown and does not stop an upload. Its run on 0.1.0's commit failed after one on the release branch had passed, and GitHub is short of Macs.
 - 2026-12-31: The upload job compiles nothing, so no dependency's build script runs where a token can be had. The job before it has built and tested the same files.
@@ -82,10 +83,7 @@ Nothing.
 
 ## Open questions
 
-- **Does an upload wait for the developer's approval on GitHub?** Recommended: yes. An upload is permanent, and anyone who can write to the repository, a session included, can start the workflow. GitHub takes what a session does for the developer's own doing, so the release skill also says that a session never approves. The cost is one click, for a rehearsal too. A run waits up to 30 days. Without it, starting the workflow is the approval.
+None. Two things for the release steps:
 
-To check with the developer:
-
-- The workflow makes the tag, which was pushed by hand for 0.1.0.
-- Once 0.2.0 is up, they turn on *Require trusted publishing for all new versions* for both crates, so that no token can publish them. They can turn it off again.
+- Once 0.2.0 is up, the developer turns on *Require trusted publishing for all new versions* for both crates, so that no token can publish them. It can be turned off again.
 - A rehearsal does not prove that both crates are set up: crates.io gives a token when one is. If the second is not, its upload fails after the first is up, and it is mended by setting it up and running the job again.
