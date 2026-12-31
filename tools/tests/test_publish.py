@@ -9,6 +9,8 @@ import json
 import sys
 import tempfile
 import unittest
+import urllib.error
+from email.message import Message
 from pathlib import Path
 from unittest import mock
 
@@ -241,6 +243,106 @@ class Upload(unittest.TestCase):
             self.assertRaises(SystemExit),
         ):
             self.run_it()
+
+
+class Commands(unittest.TestCase):
+    """Runs the script as CI does, up to where it would leave this computer."""
+
+    def setUp(self) -> None:
+        self.ran: list[list[str]] = []
+        self.sums = {UMBRELLA: "1" * 64, CORE: "2" * 64}
+        self.found = dict(MISSING)
+        self.status = "Released 2026-12-31"
+        for name, stand_in in {
+            "this_release": lambda: RELEASE,
+            "pack": lambda release: dict(self.sums),
+            "states": lambda release, packed: dict(self.found),
+            "milestone": lambda root, version: ("Name", self.status),
+            "has_passed": lambda release, workflow: True,
+            "tagged_commit": lambda tag: "",
+            "subprocess": mock.Mock(run=self.cargo),
+            "tell_ci": mock.Mock(),
+        }.items():
+            patch = mock.patch.object(publish, name, stand_in)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def cargo(self, command: list[str], **_: object) -> mock.Mock:
+        self.ran.append(command)
+        self.found = dict.fromkeys(MISSING, publish.SAME)
+        return mock.Mock(returncode=0)
+
+    def script(self, *arguments: str) -> None:
+        with (
+            mock.patch.object(sys, "argv", ["publish.py", *arguments]),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            publish.main()
+
+    def test_strict_fails_when_something_stops_an_upload(self) -> None:
+        self.script("--strict")
+        self.status = "Open"
+        self.script()
+        with self.assertRaises(SystemExit) as stopped:
+            self.script("--strict")
+        self.assertEqual(stopped.exception.code, 1)
+
+    def test_the_report_uploads_nothing(self) -> None:
+        self.script()
+        self.script("--strict")
+        self.assertEqual(self.ran, [])
+
+    def test_only_a_run_that_is_no_rehearsal_uploads(self) -> None:
+        tested = ["upload", "--tested", json.dumps(self.sums)]
+        self.script(*tested, "--rehearse")
+        self.assertIn("--dry-run", self.ran.pop())
+        self.found = dict(MISSING)
+        self.script(*tested)
+        self.assertNotIn("--dry-run", self.ran.pop())
+
+
+class Answers(unittest.TestCase):
+    """What the script makes of the answers of cargo, git and GitHub."""
+
+    def test_packing_builds_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            release = dataclasses.replace(RELEASE, folder=Path(folder))
+            for crate in release.crates:
+                (Path(folder) / f"{crate}-1.2.0.crate").write_bytes(b"abc")
+            with mock.patch.object(publish, "output") as cargo:
+                sums = publish.pack(release)
+        self.assertIn("--no-verify", cargo.call_args.args)
+        # The SHA-256 of "abc", from FIPS 180-4's examples.
+        known = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        self.assertEqual(sums, {UMBRELLA: known, CORE: known})
+
+    def test_a_workflow_has_passed_when_github_has_such_a_run(self) -> None:
+        for count, passed in [(0, False), (2, True)]:
+            answer = json.dumps({"total_count": count})
+            with mock.patch.object(publish, "fetch", return_value=answer) as asked:
+                self.assertEqual(publish.has_passed(RELEASE, "ci.yml"), passed)
+            url = asked.call_args.args[0]
+            for part in ("someone/thunderjaw", "ci.yml", COMMIT, "status=success"):
+                self.assertIn(part, url)
+
+    def test_a_tag_leads_to_its_commit(self) -> None:
+        light = f"{COMMIT}\trefs/tags/v1.2.0"
+        annotated = f"{'c' * 40}\trefs/tags/v1.2.0\n{COMMIT}\trefs/tags/v1.2.0^{{}}"
+        for answer, commit in [("", ""), (light, COMMIT), (annotated, COMMIT)]:
+            with mock.patch.object(publish, "output", return_value=answer):
+                self.assertEqual(publish.tagged_commit("v1.2.0"), commit)
+
+    def test_a_crate_that_the_index_lacks_is_no_error(self) -> None:
+        def answers(code: int) -> urllib.error.HTTPError:
+            return urllib.error.HTTPError("", code, "", Message(), None)
+
+        with mock.patch.object(publish, "fetch", side_effect=answers(404)):
+            self.assertIsNone(publish.index_entry(CORE))
+        with (
+            mock.patch.object(publish, "fetch", side_effect=answers(503)),
+            self.assertRaises(urllib.error.HTTPError),
+        ):
+            publish.index_entry(CORE)
 
 
 if __name__ == "__main__":

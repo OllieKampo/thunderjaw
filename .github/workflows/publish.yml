@@ -105,6 +105,11 @@ jobs:
           TAG: ${{ needs.pack.outputs.tag }}
           TITLE: ${{ needs.pack.outputs.title }}
         run: |
+          # The first job has refused one that is on another commit.
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --silent; then
+            echo "$TAG is there already"
+            exit
+          fi
           tag=$(gh api "repos/$GITHUB_REPOSITORY/git/tags" -f tag="$TAG" \
             -f message="$TITLE" -f object="$GITHUB_SHA" -f type=commit --jq .sha)
           gh api "repos/$GITHUB_REPOSITORY/git/refs" \
