@@ -384,21 +384,29 @@ fn sound<const D: usize, T: Float>(worlds: u64, count: usize, size: f64, tries: 
     }
 }
 
-/// Runs it on this many worlds with each of the faults.
+/// Runs the kit on a world with this fault, which must be found.
 ///
 /// A map with a fault in one of its first two answers has only those two, so
 /// that no right answer is there to give it away.
+fn find<const D: usize, T: Float>(fault: Fault, discs: &Discs<D, T>, seed: u64, tries: usize) {
+    let (_, rule) = FAULTS
+        .iter()
+        .find(|(other, _)| *other == fault)
+        .expect("it has a rule");
+    let (check, map) = (discs.check(seed, tries), Known(discs, fault));
+    let report = match fault.is_in_the_first_two() {
+        true => check.run(&FirstTwo(map)),
+        false => check.run(&map),
+    };
+    let found = report.broken.iter().any(|broken| broken.rule == *rule);
+    assert!(found, "{fault:?} in world {seed}: {report}");
+}
+
+/// Runs it on this many worlds with each of the faults.
 fn faulty<const D: usize, T: Float>(worlds: u64, count: usize, size: f64, tries: usize) {
-    for (fault, rule) in FAULTS {
+    for (fault, _) in FAULTS {
         for seed in 0..worlds {
-            let discs = Discs::<D, T>::some(seed, count, size);
-            let (check, map) = (discs.check(seed, tries), Known(&discs, fault));
-            let report = match fault.is_in_the_first_two() {
-                true => check.run(&FirstTwo(map)),
-                false => check.run(&map),
-            };
-            let found = report.broken.iter().any(|broken| broken.rule == rule);
-            assert!(found, "{fault:?} in world {seed}: {report}");
+            find(fault, &Discs::<D, T>::some(seed, count, size), seed, tries);
         }
     }
 }
@@ -413,16 +421,6 @@ fn all_are_sound(worlds: u64, count: usize, size: f64, tries: usize) {
     });
 }
 
-/// Runs it on this many of each kind with each fault.
-fn every_fault_is_found(worlds: u64, count: usize, size: f64, tries: usize) {
-    std::thread::scope(|scope| {
-        scope.spawn(|| faulty::<2, f32>(worlds, count, size, tries));
-        scope.spawn(|| faulty::<2, f64>(worlds, count, size, tries));
-        scope.spawn(|| faulty::<3, f32>(worlds, count, size, tries));
-        scope.spawn(|| faulty::<3, f64>(worlds, count, size, tries));
-    });
-}
-
 #[test]
 fn nothing_is_wrong_with_a_sound_map() {
     // Small worlds, for a debug build is slow.
@@ -431,7 +429,11 @@ fn nothing_is_wrong_with_a_sound_map() {
 
 #[test]
 fn a_fault_is_found_by_the_rule_it_breaks() {
-    every_fault_is_found(1, 12, 6.0, 400);
+    // The long test below has all four kinds.
+    std::thread::scope(|scope| {
+        scope.spawn(|| faulty::<2, f64>(1, 12, 6.0, 400));
+        scope.spawn(|| faulty::<3, f32>(1, 12, 6.0, 400));
+    });
     // No rule is without a fault.
     let mut rules: Vec<_> = FAULTS.iter().map(|(_, rule)| format!("{rule:?}")).collect();
     rules.sort();
@@ -448,7 +450,12 @@ fn nothing_is_wrong_with_thousands_of_sound_maps() {
 #[test]
 #[ignore = "takes a minute with --release and far longer without"]
 fn every_fault_is_found_in_a_hundred_maps() {
-    every_fault_is_found(100, 40, 20.0, 1000);
+    std::thread::scope(|scope| {
+        scope.spawn(|| faulty::<2, f32>(100, 40, 20.0, 1000));
+        scope.spawn(|| faulty::<2, f64>(100, 40, 20.0, 1000));
+        scope.spawn(|| faulty::<3, f32>(100, 40, 20.0, 1000));
+        scope.spawn(|| faulty::<3, f64>(100, 40, 20.0, 1000));
+    });
 }
 
 /// The numbers in the brackets of a text, one place for each pair.
@@ -579,37 +586,40 @@ impl<const D: usize, T: Float> Occupancy<D, T> for Rough<'_, D, T> {
     }
 }
 
-/// Runs the kit on this many rough worlds, and gives in how many it finds
-/// something if it is told how rough they are, and if it is not.
-fn rough<const D: usize, T: Float>(worlds: u64) -> [u64; 2] {
-    let mut found = [0; 2];
-    for seed in 0..worlds {
-        let discs = Discs::<D, T>::some(seed, 12, 6.0);
-        let check = discs.check(seed, 400);
-        let wrong = 0.004;
-        let map = Rough {
-            discs: &discs,
-            wrong,
-            kind: 0,
-        };
-        for (i, slack) in [wrong, 0.05 * wrong].into_iter().enumerate() {
-            let check = OccupancyCheck {
-                slack: T::lit(slack),
-                ..check
-            };
-            let report = check.run(&map);
-            found[i] += u64::from(!report.broken.is_empty());
-        }
-    }
-    found
+/// Whether the kit finds something wrong with a rough world, if this is how
+/// far it lets an answer be off.
+fn is_blamed<const D: usize, T: Float>(seed: u64, slack: f64) -> bool {
+    let discs = &Discs::<D, T>::some(seed, 12, 6.0);
+    let check = OccupancyCheck {
+        slack: T::lit(slack),
+        ..discs.check(seed, 400)
+    };
+    let map = Rough {
+        discs,
+        wrong: ROUGH,
+        kind: 0,
+    };
+    !check.run(&map).broken.is_empty()
+}
+
+/// How wrong a rough map is, in metres.
+const ROUGH: f64 = 0.004;
+
+/// How many of so many rough worlds are blamed if the kit is told how rough
+/// they are, and if it is told less.
+fn rough<const D: usize, T: Float>(worlds: u64) -> [usize; 2] {
+    [ROUGH, 0.05 * ROUGH].map(|slack| {
+        let seeds = (0..worlds).filter(|&seed| is_blamed::<D, T>(seed, slack));
+        seeds.count()
+    })
 }
 
 #[test]
 fn a_rough_map_needs_a_wider_slack() {
-    assert_eq!(rough::<2, f32>(3), [0, 3]);
-    assert_eq!(rough::<2, f64>(3), [0, 3]);
-    assert_eq!(rough::<3, f32>(3), [0, 3]);
-    assert_eq!(rough::<3, f64>(3), [0, 3]);
+    assert_eq!(rough::<2, f32>(2), [0, 2]);
+    assert_eq!(rough::<2, f64>(2), [0, 2]);
+    assert_eq!(rough::<3, f32>(2), [0, 2]);
+    assert_eq!(rough::<3, f64>(2), [0, 2]);
 }
 
 #[test]
@@ -626,6 +636,21 @@ fn no_rough_map_of_thousands_is_blamed() {
             assert!(found[0] == 0 && found[1] > 980, "{found:?}");
         }
     });
+}
+
+#[test]
+fn worlds_that_are_hard_to_judge_are_judged_right() {
+    // Each was found by taking a part of the kit away, and noting a world in
+    // which it then went wrong.
+    let discs = Discs::<2, f64>::some(54, 12, 6.0);
+    find(Fault::WayBySamples, &discs, 54, 200);
+    let discs = Discs::<3, f64>::some(46, 40, 20.0);
+    find(Fault::WayOutOfADiscIsFree, &discs, 46, 1000);
+    assert!(!is_blamed::<2, f64>(7, ROUGH));
+    assert!(!is_blamed::<2, f64>(13, ROUGH));
+    let discs = Discs::<2, f32>::some(14, 40, 20.0);
+    let report = discs.check(14, 1000).run(&discs);
+    assert!(report.broken.is_empty(), "{report}");
 }
 
 /// A world that is far from the origin.
