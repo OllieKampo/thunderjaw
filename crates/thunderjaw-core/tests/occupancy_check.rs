@@ -3,11 +3,11 @@
 
 use std::cell::RefCell;
 use thunderjaw_core::{
-    CellState, Float, Occupancy, OccupancyCheck, OccupancyRule, Point, Point2, Rng, Vector, Vector2,
+    CellState, Float, Occupancy, OccupancyCheck, OccupancyRule, Point, Point2, Rng, Vector2,
 };
 
 /// A disc or a ball, by its middle and its radius.
-type Disc<const D: usize, T> = (Point<T, D>, T);
+type Disc<const D: usize, T> = ([T; D], T);
 
 /// Discs in the plane or balls in space, each by its middle and its radius,
 /// in a square or a cube with a corner at the origin. Every other one is a
@@ -27,8 +27,8 @@ impl<const D: usize, T: Float> Discs<D, T> {
                 0 => 0.0,
                 _ => 0.7 * rng.uniform::<f64>(),
             };
-            let middle = Vector::from_fn(|_, _| T::lit(size * rng.uniform::<f64>()));
-            (Point::from(middle), T::lit(radius))
+            let middle = [(); D].map(|()| T::lit(size * rng.uniform::<f64>()));
+            (middle, T::lit(radius))
         };
         let discs = (0..count).map(disc).collect();
         Self { size, discs }
@@ -47,6 +47,7 @@ impl<const D: usize, T: Float> Discs<D, T> {
     /// goes into it.
     fn near(&self, from: &Point<T, D>, to: &Point<T, D>) -> T {
         let zero = T::zero();
+        let [from, to]: [[T; D]; 2] = [(*from).into(), (*to).into()];
         let mut nearest = T::INFINITY;
         for (middle, radius) in &self.discs {
             let (mut dot, mut long) = (zero, zero);
@@ -265,6 +266,7 @@ impl<const D: usize, T: Float> Occupancy<D, T> for Known<'_, D, T> {
             Fault::WayOutOfADiscIsFree if !self.is_free(from) && from != to => true,
             Fault::WayByItsBox => {
                 let far = |(middle, radius): &Disc<D, T>| {
+                    let middle = Point::from(*middle);
                     let nearest = from.inf(to).sup(&middle.inf(&from.sup(to)));
                     (nearest - middle).norm() > *radius
                 };
@@ -297,7 +299,7 @@ impl<const D: usize, T: Float> Occupancy<D, T> for Known<'_, D, T> {
                 let far = discs
                     .discs
                     .iter()
-                    .map(|(middle, _)| (point - middle).norm());
+                    .map(|(middle, _)| (point - Point::from(*middle)).norm());
                 far.fold(T::INFINITY, T::smaller)
             }
             Fault::ClearanceIsNan => T::lit(f64::NAN),
@@ -421,6 +423,16 @@ fn all_are_sound(worlds: u64, count: usize, size: f64, tries: usize) {
     });
 }
 
+/// Runs it on this many of each kind with each fault.
+fn every_fault_is_found(worlds: u64, count: usize, size: f64, tries: usize) {
+    std::thread::scope(|scope| {
+        scope.spawn(|| faulty::<2, f32>(worlds, count, size, tries));
+        scope.spawn(|| faulty::<2, f64>(worlds, count, size, tries));
+        scope.spawn(|| faulty::<3, f32>(worlds, count, size, tries));
+        scope.spawn(|| faulty::<3, f64>(worlds, count, size, tries));
+    });
+}
+
 #[test]
 fn nothing_is_wrong_with_a_sound_map() {
     // Small worlds, for a debug build is slow.
@@ -429,11 +441,7 @@ fn nothing_is_wrong_with_a_sound_map() {
 
 #[test]
 fn a_fault_is_found_by_the_rule_it_breaks() {
-    // The long test below has all four kinds.
-    std::thread::scope(|scope| {
-        scope.spawn(|| faulty::<2, f64>(1, 12, 6.0, 400));
-        scope.spawn(|| faulty::<3, f32>(1, 12, 6.0, 400));
-    });
+    every_fault_is_found(1, 12, 6.0, 400);
     // No rule is without a fault.
     let mut rules: Vec<_> = FAULTS.iter().map(|(_, rule)| format!("{rule:?}")).collect();
     rules.sort();
@@ -450,12 +458,7 @@ fn nothing_is_wrong_with_thousands_of_sound_maps() {
 #[test]
 #[ignore = "takes a minute with --release and far longer without"]
 fn every_fault_is_found_in_a_hundred_maps() {
-    std::thread::scope(|scope| {
-        scope.spawn(|| faulty::<2, f32>(100, 40, 20.0, 1000));
-        scope.spawn(|| faulty::<2, f64>(100, 40, 20.0, 1000));
-        scope.spawn(|| faulty::<3, f32>(100, 40, 20.0, 1000));
-        scope.spawn(|| faulty::<3, f64>(100, 40, 20.0, 1000));
-    });
+    every_fault_is_found(100, 40, 20.0, 1000);
 }
 
 /// The numbers in the brackets of a text, one place for each pair.
@@ -762,7 +765,7 @@ fn a_map_may_be_empty_or_full() {
     };
     let full = Discs {
         size: 6.0,
-        discs: vec![(Point2::new(3.0, 3.0), 9.0)],
+        discs: vec![([3.0, 3.0], 9.0)],
     };
     for (discs, free) in [(empty, 4400), (full, 0)] {
         let report = discs.check(0, 400).run(&Known(&discs, Fault::None));
