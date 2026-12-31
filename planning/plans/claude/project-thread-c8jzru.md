@@ -33,7 +33,7 @@ Publish `thunderjaw-core` and `thunderjaw` from CI, so that 0.2.0 goes to crates
 
 ## Approach
 
-1. **What would go up.** `tools/publish.py`, standard library only, like the other tools. It reads the crates and the version from `cargo metadata`, and what crates.io has from its index (the Cargo book, *Registry index*, *Index files*). It takes each package's SHA-256 and gives each crate a state: missing, the same, different or new. It prints them with everything in criterion 3 that would stop an upload, and `just publishable` runs it. It only reports, and with `--upload` it also fails.
+1. **What would go up.** `tools/publish.py`, standard library only, like the other tools. It reads the crates and the version from `cargo metadata`, and what crates.io has from its index (the Cargo book, *Registry index*, *Index files*). It takes each package's SHA-256 and gives each crate a state: missing, the same, different or new. It prints them with everything in criterion 3 that would stop an upload, and `just publishable` runs it. It only reports, and with `--strict` it also fails.
 2. **The upload.** `tools/publish.py upload` packs again, refuses a file whose checksum is not the tested one, runs `cargo publish --locked --no-verify` with `-p` for each missing crate, and compares the checksums that crates.io then gives. `--rehearse` adds `--dry-run`.
 3. **The workflow.** `.github/workflows/publish.yml`, started by hand with one switch, `upload`, off by default. Three jobs, one run at a time, no cache:
    - `pack`, which can only read: `just package`, then step 1's report into the run's summary, with whether macOS has passed.
@@ -46,7 +46,7 @@ Publish `thunderjaw-core` and `thunderjaw` from CI, so that 0.2.0 goes to crates
 
 ## Commit points
 
-- [ ] `build: say what a release would publish`: step 1
+- [x] `build: say what a release would publish`: step 1
 - [ ] `build: upload only what was tested`: step 2
 - [ ] `ci: publish the crates from CI`: step 3
 - [ ] `docs: publish a release from CI`: step 4
@@ -60,7 +60,7 @@ Publish `thunderjaw-core` and `thunderjaw` from CI, so that 0.2.0 goes to crates
 
 ## Next step
 
-Step 1: `tools/publish.py` with its report, its tests and `just publishable`.
+Step 2: `tools/publish.py upload`, with `--rehearse`, and its tests. Step 1 was tried on 0.1.0's commit: both files are the ones on crates.io, and the only thing that stops an upload is that they are there.
 
 ## In progress
 
