@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-wxeo5x`
 
-**Status:** Draft
+**Status:** Agreed 2027-01-01
 
 **Part of:** [the simulator without a window](../../roadmaps/sim.md), phase 5: the first half of G8 of [0.2.0](../../milestones/0.2.md)
 
@@ -54,7 +54,7 @@ A reading of any sensor can arrive late, or not at all, as on a real robot. It i
 
 ## Next step
 
-The plan waits for the developer's agreement. Then set its status, and start with step 1.
+Step 1.
 
 ## In progress
 
@@ -66,11 +66,12 @@ Nothing.
 - 2027-01-01: tried in a copy of the crate. With a delay of 30 ms and 50 ms of jitter, readings came 31 to 80 ms late, 55.5 on average, in steps of 1 ms. Of 20,000 with a loss of 0.3, 70.1% arrived. A late IMU reading cost 0.04 µs.
 - 2027-01-01, a proposal: a jitter longer than the time between two readings is allowed. Many then wait for the one before, so they are later on average than half the jitter. At 50 Hz with 200 ms it was 137 ms and not 100. The docs will say so.
 - 2027-01-01, a proposal: the report does not say that a reading was lost, as a robot would not know. What the log keeps is for phase 7.
+- 2027-01-01, decided with the plan: readings that arrive in the same step are listed by sensor, in the order they were mounted, and a sensor's own from old to new. This changes the sim page, which said by arrival time first. That tells apart only what happens within one step, where everything else counts as happening at its end, and it takes a sorted queue for all sensors.
 
 ## Tried and dropped
 
-- One queue for all sensors, sorted by arrival, as in the trial code. See the open question.
+- One queue for all sensors, sorted by arrival, as in the trial code. See the decision on the order.
 
 ## Open questions
 
-- In which order the report lists readings that arrive in the same step. Recommended: by sensor, in the order they were mounted, as now, and a sensor's own from old to new. The page says by arrival time first, then by sensor. That tells apart only what happens within one step, where everything else counts as happening at its end, and it takes a sorted queue for all sensors.
+None.
