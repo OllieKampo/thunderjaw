@@ -64,6 +64,27 @@ Chooses all pairings together so that the total cost is smallest.
 - **Limits.** It still commits to one answer each step and cannot revise it later. In dense false alarms, methods that weigh several pairings (JPDA) do better, and JPDA is deferred until after 1.0.0.
 - **Follows.** Kuhn (1955) and Munkres (1957) for the Hungarian method; Jonker and Volgenant (1987); Bertsekas (1988) for the auction algorithm; Blackman and Popoli, *Design and Analysis of Modern Tracking Systems* (1999).
 
+## Readings of more than one kind
+
+**Decided (1 January 2027):** the tracker of 0.3.0 takes readings of any kind, and not places alone, so that it need not change after 0.4.0 publishes it. A radar gives a direction, a distance and a speed, and a camera only a direction. The details below are proposals.
+
+- **How it works.** A reading comes with its measurement model from `filters`. The model knows where the sensor stands, so such a reading is not moved into another frame first. Pairs are gated and priced in the reading's own numbers, and the clutter is a density in those too. A `Detection` is the case in which the reading is a place.
+- **What a sensor can see now** is told with each step. A track that may be in view, for how unsure its place is, can be given a reading. It is charged with a miss only if it should be in view. So a narrow camera never counts against the tracks beside its picture.
+- **Starting a track** takes a reading with a distance. A direction alone can only add to a track that is there.
+- **How long a track is kept** has to outlast the slowest sensor. With a radar that turns once a second, the usual 1 s is too short.
+- **Limits.** Nearby targets in a precise picture can be tied to the wrong tracks, and the tracker cannot take that back.
+
+Two groups of four drones flew through each other at 10 m/s, 300 m from the station, with 12 m from one to the next. This is in how many of 100 runs some drone's number changed:
+
+| Station | Runs |
+| --- | --- |
+| Radar alone, direction and distance | 21 |
+| The same, by a tracker that takes the radar's own numbers | 19 |
+| Radar that also measures speed | 2 |
+| The same with a camera that turns and zooms | 15 |
+
+Measured in a copy of the trial code on 1 January 2027: 70 s each, seeds 0 to 99, with the settings of [Sky watch](demos.md#sky-watch-050), the demo in 0.5.0 that is the first to need such readings. With its six drones and the radar alone, a tracker that takes the radar's own numbers was 7.30 m off, and one that takes places only 7.34 m.
+
 ## When the solver matters
 
 At a single crossing it does not. What keeps two walkers apart there is where each one is going, which is part of the cost, and not who chooses first. It matters where targets stay close together, so that one wrong choice takes the next one's detection. How often a target's number changed in a run of 20 s, on average:
@@ -82,6 +103,6 @@ Decides when a track is born, trusted and dropped.
 
 - **How it works.** An unmatched detection starts a tentative track with a wide velocity uncertainty. Each detection adds to the evidence that the track is a real target, and each miss takes some away. The amounts come from how likely the detection was, how often the sensor sees a target and how much clutter it reports. A tentative track is confirmed once the evidence is strong enough, and dropped once it is weak. A confirmed track is marked lost and removed after a time without a detection.
 - **Parameters.** How often the sensor sees a target, how much clutter it reports, the evidence that confirms a track and that drops one, the time after which a confirmed track is lost (1 second by default), and the fastest a target is expected to move, which gives the starting covariance.
-- **Takes and gives.** Takes `Detection` values. Gives `Track` values with an id, a status, a state estimate and a covariance, and each one as a small TrackedObject for planners and the app. Detections must already be in a frame that stands still.
-- **Limits.** Each target gives at most one detection per step, so large objects that return many points must be clustered first. Tracks never merge or split. A target that nobody can see, behind a wall or outside the sensor's view, counts as missed.
+- **Takes and gives.** Takes `Detection` values, or [readings of another kind](#readings-of-more-than-one-kind). Gives `Track` values with an id, a status, a state estimate and a covariance, and each one as a small TrackedObject for planners and the app. Detections must already be in a frame that stands still.
+- **Limits.** Each target gives at most one detection per step, so large objects that return many points must be clustered first. Tracks never merge or split. A target that is hidden behind something counts as missed.
 - **The score.** The 0.3.0 gate is judged by a score that this crate keeps: identity swaps, false tracks, missed targets and the mean position error, against the simulator's true target paths.

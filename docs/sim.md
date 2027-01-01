@@ -35,6 +35,8 @@ sensor/
 ├── lidar.rs        2D and 3D lidar by ray casting
 ├── depth.rs        depth camera, gives a DepthImage
 ├── detector.rs     detections with misses and false alarms
+├── radar.rs        Radar: direction, distance and closing speed of what flies or moves, all round (0.5.0)
+├── spotter.rs      Spotter: a camera that gives directions and no image, and PanTilt, the head that turns it (0.5.0)
 ├── beacon.rs       BeaconReceiver: range and bearing to known landmarks, each with or without its name
 └── joints.rs       JointEncoders for any robot with joints (0.4.0), and foot contact for dynamic robots
 radio.rs         Radio: messages between robots that can be late, lost or out of range, and a count of them (0.11.0, decided 1 January 2027)
@@ -192,7 +194,7 @@ The two classic control plants: swing a pendulum up, and balance a pole on a mov
 Points that move through the world so that the trackers have something to follow.
 
 - **How it works.** A target follows one of the tracking motion models with random accelerations, or a scripted route. The simulator keeps each target's true path, so a tracker's output can be scored against it.
-- **Limits.** A target is a point seen only by the detection sensor, and lidar rays do not hit it. For objects that lidar sees, use the moving obstacles described above, from 0.9.0 (gap G3).
+- **Limits.** A target is a point seen only by the detection sensor, and from 0.5.0 by the radar and the tracking camera. Lidar rays do not hit it. For objects that lidar sees, use the moving obstacles described above, from 0.9.0 (gap G3).
 
 ## Sensors
 
@@ -206,6 +208,8 @@ Each sensor reads the true state of the world and returns a measurement with rea
 | 2D lidar | `LaserScan` | Range along evenly spaced beams in a plane | Gaussian range noise, no return beyond maximum range | 0.2.0 |
 | Detection sensor | `Detection` | Position of each target in view | Each target missed with a set probability, plus false alarms | 0.3.0 |
 | Beacon sensor | `RangeBearing` for each landmark | Range and bearing to each known landmark in view, with its identity; each of the three can be left out | Gaussian noise on range and on bearing; nothing beyond maximum range | 0.3.0 |
+| Radar | `Sighting` for each target | Direction, distance and the speed toward or away, all round once a turn | Gaussian noise on each; misses that grow with distance, false alarms, and near targets that blur into one | 0.5.0 |
+| Tracking camera | `Sighting` for each target | Direction only, of what is in its picture | Gaussian noise; misses, false alarms, and nothing that is too small in the picture | 0.5.0 |
 | Joint encoders | `JointState` | Joint positions and velocities | Position rounded to the encoder's resolution | 0.4.0 |
 | Foot contact | Contact flags | Whether each foot is touching | A force threshold on the contact solver's result | 0.6.0 |
 | 3D lidar | `PointCloud` | Range along beams in several stacked rings | Gaussian range noise | 0.9.0 |
@@ -215,7 +219,7 @@ Each sensor reads the true state of the world and returns a measurement with rea
 
 - **One trait.** `Sensor::sense` is called when a reading is due. It takes what the sensor remembers, the scene (the world, the robot's true state, its own place, the time, and later the targets and the landmarks) and a generator for its noise. It returns a measurement, or nothing, and the simulation stamps it. A second generator, for faults, joins in 0.3.0 with the first sensor that has one of its own.
 - **Every step.** `Sensor::follow` is called after each step, for a sensor whose reading depends on the way and not only on where it ended (decided 1 January 2027). Wheel odometry is the one that needs it.
-- **Mounting.** Each sensor has a fixed transform from the robot's body, so a lidar can sit off-centre or tilted. Wheel odometry is of the whole robot and has none. The first reading comes one interval after the mounting.
+- **Mounting.** Each sensor has a fixed transform from the robot's body, so a lidar can sit off-centre or tilted. A head that turns joins in [0.5.0](#radar-and-tracking-camera). Wheel odometry is of the whole robot and has none. The first reading comes one interval after the mounting.
 - **Names.** A sensor draws from the run's seed, by the robot's name and its own, such as `rover/lidar`. One more sensor then changes no reading of another. A name can be given once on each robot.
 - **Readings.** The step's report holds every reading of the step, and gives those of one sensor back as the type that they are. A sensor of your own gives one of the types in `core`, or a list of numbers.
 - **How long they take.** On an Intel Xeon at 2.3 GHz a reading of the wheels, the IMU or the GPS takes 0.2 to 0.3 µs, and wheel odometry 0.1 µs more for each step. A scan of 360 beams takes 76 µs among 60 solids and 86 µs among 1,000.
@@ -292,6 +296,19 @@ What is left out decides whether a robot that was picked up and put down elsewhe
 | Name and direction | Lamps or radio beacons | 35 | 100 |
 
 Without names, the EKF takes each reading for the likeliest landmark, and each particle does the same for itself. The particle filter did not find a single one by itself, because its particles are all at the old place. The program has to see that no particle fits any more, three times in a row here, and spread them over the room again. Spreading 2,000 was too few: one survived, 94 robots were found again and the filter was far too sure of where. With 50,000 spread once, held against readings taken to be four times as rough, and 2,000 of them drawn by weight and moved by about 0.1 m each, half of the robots knew their place after 0.5 s, and after 1.5 s with distances only.
+
+### Radar and tracking camera
+
+Release 0.5.0, or later in 0.5.x. **Decided (1 January 2027):** a radar that looks all round, and a small camera that turns and zooms, for the [Sky watch](demos.md#sky-watch-050) demo. Everything below is a proposal, and so are the names.
+
+- **Radar (`Radar`).** Once a turn it gives the direction, the distance and the speed toward or away of each target. An echo gets weaker with the fourth power of the distance, and the chance to see a target falls with it. Two targets that are close in all four numbers give one reading between them.
+- **Camera (`Spotter`).** It gives the direction of each target in its picture, as a detector network behind a real camera would, and no image. Camera vision stays [out of scope](overview.md#non-goals). A target has to fill some pixels to be seen, so a narrow view reaches further than a wide one.
+- **The head (`PanTilt`)** turns and tilts at a limited speed on command and carries the camera. Until then every sensor is fixed to its robot.
+- **What they see.** Moving targets and robots that fly. The detection sensor sees only the first.
+- **Takes and gives.** A list of `Sighting`, in which the distance and the speed may be missing, as the parts of a beacon's reading may. `filters` has a measurement model for each.
+- **The radar in the trial.** One turn a second. Deviations of 2 m, 0.75° sideways, 1.5° in height and 0.5 m/s. It sees a small drone 96 times in 100 at 500 m, 85 at 700 m and 52 at 1 km, and gives three false alarms a turn. Targets within 5 m, 3° sideways, 6° in height and 1 m/s of each other give one reading. The angles and the turn are near those of small radars on sale ([EchoGuard](https://www.echodyne.com/media/zixmcptm/ts-echoguard-echodyne_6ja.pdf), [IRIS](https://www.robinradar.com/hubfs/IRIS%20product%20sheet%20042026.pdf)). The rest is a guess.
+- **The camera in the trial.** Ten pictures a second of 1,920 pixels across, 3° to 40° wide, on a head that turns at 60° a second. A deviation of 1 mrad, or half of that if it is fixed. It sees a drone that fills 8 pixels nine times in ten, and gives a false alarm in one picture of twenty. The 8 pixels fit [a test with a drone 289 mm wide](https://www.acin.tuwien.ac.at/file/publications/iat/pre_post_print/2024_ojdanic_spie.pdf), which a detector found reliably (a mean average precision above 0.9) once 38 mm could be told apart against clear sky. In front of a busy background it took 9.3 mm, so about 31 pixels.
+- **Limits.** All directions of a turn are taken at one instant. No birds, no wind, and the station knows its own place and heading exactly.
 
 ### Joint encoders and foot contact
 
