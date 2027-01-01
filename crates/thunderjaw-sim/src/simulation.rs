@@ -271,7 +271,8 @@ impl<T: Float> Simulation<T> {
     }
 
     /// Makes the readings of a sensor come late or not at all, from the next
-    /// one on. What is on its way already arrives as it would have.
+    /// one on. What is on its way already arrives as it would have, and the
+    /// next ones wait for it.
     ///
     /// The draws for it come from a stream of their own. So faults change
     /// when a reading comes and whether it does, and never what it says, and
