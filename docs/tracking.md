@@ -71,9 +71,19 @@ Chooses all pairings together so that the total cost is smallest.
 - **How it works.** A reading comes with its measurement model from `filters`. The model knows where the sensor stands, so such a reading is not moved into another frame first. Pairs are gated and priced in the reading's own numbers, and the clutter is a density in those too. A `Detection` is the case in which the reading is a place.
 - **What a sensor can see now** is told with each step. A track that may be in view, for how unsure its place is, can be given a reading. It is charged with a miss only if it should be in view. So a narrow camera never counts against the tracks beside its picture.
 - **Starting a track** takes a reading with a distance. A direction alone can only add to a track that is there.
-- **Limits.** Nearby targets in a precise picture can be tied to the wrong tracks, and the tracker cannot take that back. Two groups of four drones, 12 m from one to the next, flew through each other 300 m away. In 100 runs some number changed in 21 with a radar alone, in 2 when it also measured speed, and in 15 with a turning camera added to that.
+- **How long a track is kept** has to outlast the slowest sensor. With a radar that turns once a second, the usual 1 s is too short.
+- **Limits.** Nearby targets in a precise picture can be tied to the wrong tracks, and the tracker cannot take that back.
 
-On one radar alone, a tracker of this kind did as well as one that takes places only: 7.35 m off and 7.39 m, with six drones in 40 runs. Both measured in a copy of the trial code on 1 January 2027. The [Sky watch](demos.md#sky-watch-050) demo in 0.5.0 is the first to need it.
+Two groups of four drones flew through each other at 10 m/s, 300 m from the station, with 12 m from one to the next. This is in how many of 100 runs some drone's number changed:
+
+| Station | Runs |
+| --- | --- |
+| Radar alone, direction and distance | 21 |
+| The same, by a tracker that takes the radar's own numbers | 19 |
+| Radar that also measures speed | 2 |
+| The same with a camera that turns and zooms | 15 |
+
+Measured in a copy of the trial code on 1 January 2027: 70 s each, seeds 0 to 99, with the settings of [Sky watch](demos.md#sky-watch-050), the demo in 0.5.0 that is the first to need such readings. With its six drones and the radar alone, a tracker that takes the radar's own numbers was 7.30 m off, and one that takes places only 7.34 m.
 
 ## When the solver matters
 

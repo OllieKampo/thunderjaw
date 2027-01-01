@@ -128,7 +128,12 @@ Closing the loop is part of H4, and Lost robot runs in the same Mapping SLAM vie
 | The same with a fixed camera, 60° wide | 7.1 m | 6.0 m | 2 |
 | The same with a camera that turns and zooms | 5.8 m | 4.7 m | 2 |
 
-Measured in a copy of the trial code on 1 January 2027: 100 runs of two minutes, seeds 0 to 99, drones 150 to 700 m away. One look took a drone from 6.8 m off to 1.0 m in the median, and its height from 4.7 m off to 0.25 m (seeds 0 to 59). There were about 26 looks a minute, turning included. With one camera for six drones the average gains only a fifth, so the demo shows each drone's own figure and not only the average. A fixed camera with a wide view adds nothing, because a drone 35 cm wide fills 8 of its 1,920 pixels only up to 80 m away.
+Measured in a copy of the trial code on 1 January 2027: 100 runs of two minutes, seeds 0 to 99. One look took a drone from 6.6 m off to 1.0 m in the median, and its height from 4.4 m off to 0.25 m. There were about 27 looks a minute, turning included. With one camera for six drones the average gains only a fifth, so the demo shows each drone's own figure and not only the average. A fixed camera with a wide view adds nothing, because a drone 35 cm wide fills 8 of its 1,920 pixels only up to 80 m away.
+
+- **Drones in the trial.** Points that fly from place to place, 150 to 700 m from the station and 20 to 120 m high, at 6 to 15 m/s, and change their speed by 3 m/s² at the most. On the way they can come nearer.
+- **Sensors in the trial.** As on the [simulator's page](sim.md#radar-and-tracking-camera). A look ends after three pictures with the head pointed at the drone.
+- **Tracker in the trial.** The one of the [sketch](sketches/07-tracking.md), with an extended Kalman filter, the Hungarian solver and constant velocity that strays by 2 m/s in a second. It expects a new drone to fly at up to about 10 m/s, and gives a track up after 4 s and not 1 s. With 1 s a single missed turn of the radar is too much, and a number changed in 18 of 30 runs.
+- **Scoring.** Once a second from the sixth second on, against the true places. A track counts as a drone's within 40 m.
 
 ## What the demos ask of the plan
 
