@@ -130,7 +130,7 @@ impl<T: Float> Check<T> {
         }
     }
 
-    /// Refuses a check that could not fail, and one that nothing could pass.
+    /// Refuses a check without a limit, and one that nothing could pass.
     fn validate(&self) -> Result<()> {
         finite("at_most", self.at_most.as_slice())?;
         finite("at_least", self.at_least.as_slice())?;
