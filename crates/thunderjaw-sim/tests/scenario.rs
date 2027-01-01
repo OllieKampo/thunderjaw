@@ -836,6 +836,7 @@ fn a_mistake_in_what_a_scenario_says_is_refused_with_its_name() {
 }
 
 #[test]
+#[cfg_attr(target_family = "wasm", ignore = "it has no folder for files")]
 fn a_file_is_saved_and_loaded() {
     let folder = std::env::temp_dir().join(format!("thunderjaw-scenario-{}", std::process::id()));
     std::fs::create_dir_all(&folder).expect("a folder can be made");
