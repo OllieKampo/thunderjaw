@@ -65,6 +65,13 @@ pub enum Error {
         /// How many there are.
         count: usize,
     },
+    /// Faults are for a sensor that is not there.
+    NoSuchSensor {
+        /// The sensor's [`index`](crate::SensorId::index).
+        sensor: u16,
+        /// How many there are.
+        count: usize,
+    },
     /// A robot starts where something solid is.
     StartsInside {
         /// What it is in. This is [`SolidId::GROUND`] for the floor.
@@ -130,6 +137,10 @@ impl fmt::Display for Error {
                 f,
                 "there is no robot {}: there are {count}, counted from 0",
                 robot.0
+            ),
+            Self::NoSuchSensor { sensor, count } => write!(
+                f,
+                "there is no sensor {sensor}: there are {count}, counted from 0"
             ),
             Self::StartsInside {
                 solid: SolidId::GROUND,
