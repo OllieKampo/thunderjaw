@@ -52,7 +52,7 @@ A robot carries wheel odometry, an IMU, a GPS and a 2D lidar. Each reads the tru
 - [x] `feat(sim): mount sensors on a robot, and the GPS`: step 2
 - [x] `feat(sim): add wheel odometry`: step 3
 - [x] `feat(sim): add the IMU`: step 4
-- [ ] `feat(sim): add the 2D lidar`: step 5
+- [x] `feat(sim): add the 2D lidar`: step 5
 - [ ] `perf(sim): time each sensor`: step 6
 - [ ] `docs: record the sensors`: step 7
 
@@ -64,7 +64,7 @@ A robot carries wheel odometry, an IMU, a GPS and a 2D lidar. Each reads the tru
 
 ## Next step
 
-Step 5: `Lidar2` in `sensor/lidar.rs`.
+Step 6: stored readings of all four in `tests/same_bits.rs`, and `benches/sense.rs`.
 
 ## In progress
 

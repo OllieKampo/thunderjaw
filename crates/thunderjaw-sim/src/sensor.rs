@@ -3,11 +3,13 @@
 
 mod gps;
 mod imu;
+mod lidar;
 mod odometry;
 
 use crate::{BodyState, Result, Robot, World};
 pub use gps::{Gps, Outage};
 pub use imu::Imu;
+pub use lidar::Lidar2;
 pub use odometry::{OdometryNoise, WheelOdometry};
 use std::fmt;
 use std::marker::PhantomData;
