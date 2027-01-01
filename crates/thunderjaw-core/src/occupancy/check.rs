@@ -398,7 +398,11 @@ impl<W: Occupancy<D, T> + ?Sized, const D: usize, T: Float> Run<'_, W, D, T> {
         }
 
         let cost = map.cost(&place);
-        if !(cost >= T::zero() && (cost.is_finite() || !free)) {
+        // False for NaN as well.
+        let is_cost = cost >= T::zero();
+        let is_closed =
+            |place: &Point<T, D>, _: &_| !map.cost(place).is_finite() && map.is_free(place);
+        if !is_cost || self.holds(&[place; 2], is_closed) {
             self.broken(OccupancyRule::Cost, || {
                 format!("`cost` is {cost:?} at {place:?}, where `is_free` is {free}")
             });

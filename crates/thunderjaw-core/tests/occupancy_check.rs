@@ -587,6 +587,9 @@ impl<const D: usize, T: Float> Occupancy<D, T> for Rough<'_, D, T> {
         let kind = self.kind + 5;
         FirstTwo(Rough { kind, ..*self }).first_hit(from, to)
     }
+    fn cost(&self, point: &Point<T, D>) -> T {
+        T::one() / self.near(7, point, point).larger(T::zero())
+    }
 }
 
 /// Whether the kit finds something wrong with a rough world, if this is how
@@ -651,6 +654,7 @@ fn worlds_that_are_hard_to_judge_are_judged_right() {
     find(Fault::WayOutOfADiscIsFree, &discs, 46, 1000);
     assert!(!is_blamed::<2, f64>(7, ROUGH));
     assert!(!is_blamed::<2, f64>(13, ROUGH));
+    assert!(!is_blamed::<2, f64>(609, ROUGH));
     let discs = Discs::<2, f32>::some(14, 40, 20.0);
     let report = discs.check(14, 1000).run(&discs);
     assert!(report.broken.is_empty(), "{report}");
