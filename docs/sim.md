@@ -5,7 +5,12 @@
 `Simulation` owns the world, the robots, the sensors and the clock. One call to `step` applies commands, advances every robot, samples the sensors that are due and records the result.
 
 ```text
-world.rs         World: static shapes and terrain over parry3d; implements Occupancy, and Surroundings for dynamics (0.6.0)
+error.rs         Error and Result
+world.rs         World: solids on a flat floor over parry3d, and what rays meet in it; terrain and Surroundings for dynamics join in 0.6.0
+world/
+├── space.rs        Occupancy in 3D
+├── plane.rs        Occupancy in 2D
+└── shadow.rs       what a solid covers of the floor, and how far a way keeps from it
 terrain.rs       Terrain: a grid of heights that leads down to the flat floor at its edges (0.6.0)
 contact.rs       what a part of a robot of links touches: World's answer to that trait (0.6.0)
 geom.rs          converts between nalgebra and parry3d's glam types, the one place sim meets glam (decided)
@@ -51,12 +56,15 @@ Release 0.2.0, with terrain added in 0.6.0.
 
 ### World and geometry queries (`World`)
 
-The world is a set of static primitive shapes, and from 0.6.0 a height-field terrain, that everything else asks questions of.
+The world is a set of solids on a flat floor at z = 0, and from 0.6.0 a height-field terrain, that everything else asks questions of. A solid is a box, a ball, a cylinder or a capsule, anywhere and turned any way. Each gets a number when it is added (`SolidId`), and the floor has one of its own.
 
-- **How it works.** Shapes are handed to `parry3d`, which keeps them in a bounding-volume tree. A ray cast or a point test walks that tree, so its cost grows with the logarithm of the number of shapes.
-- **Queries.** Cast a ray and return the hit distance (lidar and depth camera), test whether a point is free, and test whether a segment is free.
+- **How it works.** Solids are handed to `parry3d`, which keeps them in a bounding-volume tree. A question walks that tree, so its cost grows with the logarithm of the number of solids: on an Intel Xeon at 2.3 GHz a ray took 0.6 µs among 40 of them and 1.7 µs among 4,000, equally dense, and a way in 2D 0.15 µs and 0.6 µs.
+- **Rays.** `cast_ray` gives how far away a ray meets something, which way that faces and which solid it is, for the lidar and the depth camera. A ray that starts in a solid meets it at once, with a range of zero and no normal. Up to 30 m away a cylinder is met to within 1e-6 m, and every other shape to within 1e-9 m.
+- **In space.** The floor is in the way like any solid. How near a way comes to a solid is found by golden section, since the distance to something convex falls and then rises along it.
+- **In the plane.** A solid is in the way if any part of it stands in a band of heights, from 5 cm to 1 m unless `set_band` says otherwise, and then with its whole shadow on the floor (decided 1 January 2027). So a robot passes under a beam and over a doorstep. Under a plank that leans on a wall it is kept out from end to end, also where it would fit.
+- **How a shadow is made.** It is a disc, a rectangle with round ends or a convex polygon, and every distance to it is a closed form. Only a leaning cylinder's has none. Its ends get 32 corners each, drawn around them, so it reaches too far by 0.5% of the radius at the most.
 - **Takes and gives.** `World` implements `Occupancy`, so every planner can run on the true world before any map exists.
-- **Limits.** Shapes stay still until moving obstacles arrive in 0.9.0, described below. `Occupancy` tests a point, so planners use a wrapper that grows obstacles by the robot's radius (0.4.0). A kinematic robot that drives into a shape stops, and the step reports the collision (0.2.0). Both were decided on 19 December 2026 (gaps G5 and G12). A dynamic robot meets shapes through contact instead: from 0.6.0 the contact solver pushes it back from walls and boxes (decided 21 December 2026). Any touch counts as its collision, except a foot on something that faces up, and it counts once for as long as it lasts (decided 24 December 2026). A kinematic robot does not climb terrain: it stays on the flat floor, and a hill is an obstacle to it.
+- **Limits.** Shapes stay still until moving obstacles arrive in 0.9.0, described below. Planners treat the robot as a point, and use a wrapper that grows obstacles by its radius (0.4.0). A kinematic robot that drives into a shape stops, and the step reports the collision (0.2.0). Both were decided on 19 December 2026 (gaps G5 and G12). A dynamic robot meets shapes through contact instead: from 0.6.0 the contact solver pushes it back from walls and boxes (decided 21 December 2026). Any touch counts as its collision, except a foot on something that faces up, and it counts once for as long as it lasts (decided 24 December 2026). A kinematic robot does not climb terrain: it stays on the flat floor, and a hill is an obstacle to it.
 
 ### Moving obstacles (`Mover`)
 

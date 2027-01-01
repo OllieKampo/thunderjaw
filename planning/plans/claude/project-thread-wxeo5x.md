@@ -13,7 +13,7 @@
 - **In:** the crate, `World`, `SolidId`, `RayHit`, the flat answers, and the conversion to parry3d's types.
 - **Out:**
   - What a robot touches (phase 3), and lidar (phase 4).
-  - Reading a world from a file (phase 6).
+  - World files (phase 6).
   - Solids that move (0.9.0), and terrain (0.6.0).
   - Publishing the crate (0.4.0), and WebAssembly in CI (phase 8).
   - A benchmark harness, which comes with the step loop.
@@ -31,7 +31,7 @@
 
 ## Approach
 
-1. **The crate.** `crates/thunderjaw-sim`, not published, with `error.rs`, a README and a row in `ALLOWED_CRATES`. The workspace gets `parry3d-f64` with `enhanced-determinism`, and `just rules` refuses it without. `geom.rs` turns `core`'s shapes and transforms into parry's. It also stands parry's cylinder up, which lies along y.
+1. **The crate.** `crates/thunderjaw-sim`, not published, with `error.rs`, a README and a row in `ALLOWED_CRATES`. The workspace gets `parry3d-f64` with `enhanced-determinism`, and `just rules` refuses it without. `geom.rs` turns `core`'s shapes and transforms into parry's. It stands parry's cylinder up, which lies along y.
 2. **The world.** `world.rs`: `World::new()`, `add(solid) -> Result<SolidId>`, `solid`, `solids`, `band`, `set_band`, and `cast_ray(from, direction, max_range) -> Result<Option<RayHit>>`. Solids sit in parry's tree of boxes. The floor is `SolidId::GROUND`. A ray that starts in a solid hits it at once.
 3. **In 3D** (`world/space.rs`). The clearance is parry's distance to a point, or the height above the floor if that is less. A way is free if both ends are and a ray along it meets nothing. How near a way comes to a solid is the least of a convex function, found by golden section (Kiefer, "Sequential minimax search for a maximum", 1953).
 4. **In 2D** (`world/plane.rs`). Each solid's shadow is worked out when it is added: a convex polygon of its corners, by Andrew's "Another efficient algorithm for convex hulls in two dimensions" (1979), or a place or a line, each widened by a radius. Distances and first hits are closed forms. A leaning cylinder has no closed form, so its ends become polygons of 32 corners drawn around them. The shadows have a tree of their own.
@@ -44,7 +44,7 @@
 - [x] `feat(sim): answer a map's questions in space`: step 3
 - [x] `feat(sim): answer a map's questions in the plane`: step 4
 - [x] `test(sim): hold the world's answers to the last bit`: step 5
-- [ ] `docs: record the simulator's world`: step 6
+- [x] `docs: record the simulator's world`: step 6
 
 ## Checks
 
@@ -56,7 +56,7 @@
 
 ## Next step
 
-The last commit point: the records. Before it, the speed by hand (criterion 7), and faults planted in the new code.
+Finish the branch: `just oldest`, `just package`, the description, the review.
 
 ## In progress
 
@@ -71,6 +71,9 @@ Nothing.
 - 2027-01-01: a world was tried outside the repository, as planned here. The kit found nothing in 4,000 runs. `f32` and `f64` gave the same bits on Intel and in WebAssembly. Rays were off by 2.3e-11 m at most, and by 6.3e-7 m for a cylinder. Among 40 solids a ray took 0.7 µs, and among 4,000 it took 1.7 µs (Intel Xeon, 2.3 GHz).
 - 2027-01-01: `SolidId` stays in `sim` until dynamics needs it (0.6.0), and then moves to `core`.
 - 2027-01-01: on Rust 1.89, `wide` has to stay at 1.7 and `ordered-float` at 5.4. Cargo picks them by itself, since the workspace names its oldest Rust.
+
+- 2027-01-01: criterion 7 by hand, on an Intel Xeon at 2.3 GHz with worlds of equal density: a ray took 0.57 µs among 40 solids and 1.69 µs among 4,000, and no question took more than 4.1 times as long.
+- 2027-01-01: 46 faults were planted in the new code, one at a time. The tests caught 40 at once, and five more after they were widened. The sixth is that a world's debug text leaves out its band, which no test reads.
 
 ## Tried and dropped
 
