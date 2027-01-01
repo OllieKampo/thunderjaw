@@ -40,6 +40,12 @@ test crate="":
 bench crate="" name="":
     cargo bench {{ if crate == "" { "--workspace --exclude thunderjaw-app" } else { "-p thunderjaw-" + crate } }} --all-features --bench "*" -- "{{ name }}"
 
+# Play a scenario without a window, `just run scenarios/route.toml`, and say
+# whether it passed. `just run --help` lists what else it can do.
+[no-exit-message]
+run *words:
+    @cargo run --quiet --release -p thunderjaw-sim --bin thunderjaw-run -- {{ words }}
+
 # Run the tests on the oldest Rust version the crates support. It builds
 # everything again, so `check` leaves it out and CI gives it a job.
 oldest:

@@ -86,7 +86,7 @@ No algorithm crate depends on the simulator, and only the gym crate, and the sim
 | `thunderjaw-planning` | `core` | `nalgebra` | No | Yes |
 | `thunderjaw-control` | `core` | `nalgebra` | Yes | Yes |
 | `thunderjaw-nav` | `core`, `filters`, `planning`, `control`, and `mapping` from 0.10.0 | `nalgebra` | No | Yes |
-| `thunderjaw-sim` | `core`, and `dynamics` behind a feature | `nalgebra`, `parry3d`, `serde`, `toml` | No | Yes |
+| `thunderjaw-sim` | `core`, and `dynamics` behind a feature | `nalgebra`, `parry3d`, `postcard`, `serde`, `toml` | No | Yes |
 | `thunderjaw-dynamics` | `core` | `nalgebra`, `glamx`, `mjcf-rs`, `roxmltree` | No | Yes |
 | `thunderjaw-gym` | `core`, `filters`, `sim`, `dynamics` | `rayon`, `safetensors`, `serde`, `toml` | No | No |
 | `thunderjaw-link` | `core`; `sim` behind the feature `sim`, for the server that steps a simulation (decided 22 and 25 December 2026) | `serde` and `postcard` for the schema, and `mavlink` behind the bridge's feature. No `tokio`, because the link runs on the standard library's threads; an async client behind an optional `tokio` feature may join when an outside system needs it (decided 25 December 2026) | No | No |
@@ -107,7 +107,7 @@ The binding crate under `python/` is left out of the table because it is not pub
 
 ## Workflow
 
-**Decided (21 December 2026).** The project is long-term with no delivery deadlines, and most of its milestones and design are written ahead of time, so it has no iterations. Each release is a milestone, and it ships when all of its goals are done. Decided (22 December 2026): 0.4.0 is the one exception; its items are marked launch or may follow in 0.4.x, and it ships when its launch items and its gate are done. A feature roadmap is written ahead of time for a large feature that clearly needs that detail, or when a goal that looked small clearly needs more than one branch; every roadmap belongs to a milestone. There is one changelog for each release. Milestones can be changed, and new ones added, as the work needs.
+**Decided (21 December 2026).** The project is long-term with no delivery deadlines, and most of its milestones and design are written ahead of time, so it has no iterations. Each release is a milestone, and it ships when all of its goals are done. Decided (22 December 2026): 0.4.0 is the one exception; its items are marked launch or may follow in 0.4.x, and it ships when its launch items and its gate are done. Decided (1 January 2027): 0.5.0 is a second one, for the three goals of the [Sky watch](demos.md#sky-watch-050) demo alone. A feature roadmap is written ahead of time for a large feature that clearly needs that detail, or when a goal that looked small clearly needs more than one branch; every roadmap belongs to a milestone. There is one changelog for each release. Milestones can be changed, and new ones added, as the work needs.
 
 **Decided (24 December 2026).** What the workflow is made of. [`AGENTS.md`](../AGENTS.md) and [`planning/README.md`](../planning/README.md) hold the rules themselves.
 

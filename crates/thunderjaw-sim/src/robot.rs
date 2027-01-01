@@ -2,6 +2,8 @@
 
 mod kinematic;
 
+#[cfg(doc)]
+use crate::Error;
 use crate::{Result, Touch, World};
 pub use kinematic::{Ackermann, DiffDrive, Drive, Kinematic, Limits, Omni};
 use serde::{Deserialize, Serialize};
@@ -10,7 +12,8 @@ use thunderjaw_core::{Action, Duration, Float, Solid, Transform3, Twist3, Vector
 /// Anything that takes orders and moves through a world.
 ///
 /// Most robots on wheels are a [`Kinematic`], and need a [`Drive`] and not
-/// this.
+/// this. An error that this crate does not know goes through
+/// [`Error::outside`].
 pub trait Robot<T: Float = f64>: Send {
     /// Where it is and how it moves, after the last step.
     fn state(&self) -> &BodyState<T>;

@@ -707,9 +707,8 @@ fn a_run_can_leave_the_faults_out() {
         }
         all
     };
-    let mut simulation = scenario.build().expect("it makes sense");
-    simulation.switch_faults(false);
-    let off = Run::with_simulation(scenario.clone(), simulation).expect("it makes sense");
+    let mut off = run(scenario.clone());
+    off.switch_faults(false);
     let (off, none) = (readings(off), readings(run(perfect)));
     assert_eq!(off, none);
     assert!(readings(run(scenario)).len() < none.len());

@@ -35,6 +35,8 @@ sensor/
 ├── lidar.rs        2D and 3D lidar by ray casting
 ├── depth.rs        depth camera, gives a DepthImage
 ├── detector.rs     detections with misses and false alarms
+├── radar.rs        Radar: direction, distance and closing speed of what flies or moves, all round (0.5.0)
+├── spotter.rs      Spotter: a camera that gives directions and no image, and PanTilt, the head that turns it (0.5.0)
 ├── beacon.rs       BeaconReceiver: range and bearing to known landmarks, each with or without its name
 └── joints.rs       JointEncoders for any robot with joints (0.4.0), and foot contact for dynamic robots
 radio.rs         Radio: messages between robots that can be late, lost or out of range, and a count of them (0.11.0, decided 1 January 2027)
@@ -46,10 +48,16 @@ scenario/
 check.rs         Check: a measure, a limit and when it counts; Verdict
 fingerprint.rs   one number for the state of a whole simulation
 simulation.rs    Simulation and its step, with its Report and every Collision in it; takes core's Command for a robot (velocity, thrusts, joints, stop) from the shell's controls, scripts and link; the Pacer takes those for the clock, and waypoints, goals and exploring go to nav
-run.rs           Run: a scenario being played, with its script and checks, and with its log once record.rs is there; the app, the runner and Python all step it; put adds a solid while it runs, and the log keeps it
+run.rs           Run: a scenario being played, with its script, its checks and its log; the app, the runner and Python all step it; put adds a solid while it runs, and the log keeps it
 lockstep.rs      Lockstep: a robot's own control loop against the simulator, one control period at a time; replays a log (0.7.0)
 gait.rs          speed, joint error, falls, foot slip and the other measures of a walk (0.7.0)
-record.rs        Recorder, Replay; logs are Thunderjaw's own format (decided 22 December 2026)
+record.rs        Recorder: writes the log of a run, or of a simulation that a program steps itself
+record/
+└── format.rs       what the bytes of a log are, in Thunderjaw's own format (decided 22 December 2026)
+replay.rs        Replay: a log read back, step by step or from any moment
+replay/
+├── read.rs         the header, the index and the blocks, each checked before it is used
+└── again.rs        running a log again and comparing two, which give a Comparison
 mcap.rs          feature mcap: writes a run log out as MCAP for outside tools, with Foxglove's message types (decided 22 December 2026; 0.4.0 is a proposal)
 bin/run.rs       the headless runner, thunderjaw-run; it refuses goals, which need a runner that has nav
 ```
@@ -186,7 +194,7 @@ The two classic control plants: swing a pendulum up, and balance a pole on a mov
 Points that move through the world so that the trackers have something to follow.
 
 - **How it works.** A target follows one of the tracking motion models with random accelerations, or a scripted route. The simulator keeps each target's true path, so a tracker's output can be scored against it.
-- **Limits.** A target is a point seen only by the detection sensor, and lidar rays do not hit it. For objects that lidar sees, use the moving obstacles described above, from 0.9.0 (gap G3).
+- **Limits.** A target is a point seen only by the detection sensor, and from 0.5.0 by the radar and the tracking camera. Lidar rays do not hit it. For objects that lidar sees, use the moving obstacles described above, from 0.9.0 (gap G3).
 
 ## Sensors
 
@@ -200,6 +208,8 @@ Each sensor reads the true state of the world and returns a measurement with rea
 | 2D lidar | `LaserScan` | Range along evenly spaced beams in a plane | Gaussian range noise, no return beyond maximum range | 0.2.0 |
 | Detection sensor | `Detection` | Position of each target in view | Each target missed with a set probability, plus false alarms | 0.3.0 |
 | Beacon sensor | `RangeBearing` for each landmark | Range and bearing to each known landmark in view, with its identity; each of the three can be left out | Gaussian noise on range and on bearing; nothing beyond maximum range | 0.3.0 |
+| Radar | `Sighting` for each target | Direction, distance and the speed toward or away, all round once a turn | Gaussian noise on each; misses that grow with distance, false alarms, and near targets that blur into one | 0.5.0 |
+| Tracking camera | `Sighting` for each target | Direction only, of what is in its picture | Gaussian noise; misses, false alarms, and nothing that is too small in the picture | 0.5.0 |
 | Joint encoders | `JointState` | Joint positions and velocities | Position rounded to the encoder's resolution | 0.4.0 |
 | Foot contact | Contact flags | Whether each foot is touching | A force threshold on the contact solver's result | 0.6.0 |
 | 3D lidar | `PointCloud` | Range along beams in several stacked rings | Gaussian range noise | 0.9.0 |
@@ -209,7 +219,7 @@ Each sensor reads the true state of the world and returns a measurement with rea
 
 - **One trait.** `Sensor::sense` is called when a reading is due. It takes what the sensor remembers, the scene (the world, the robot's true state, its own place, the time, and later the targets and the landmarks) and a generator for its noise. It returns a measurement, or nothing, and the simulation stamps it. A second generator, for faults, joins in 0.3.0 with the first sensor that has one of its own.
 - **Every step.** `Sensor::follow` is called after each step, for a sensor whose reading depends on the way and not only on where it ended (decided 1 January 2027). Wheel odometry is the one that needs it.
-- **Mounting.** Each sensor has a fixed transform from the robot's body, so a lidar can sit off-centre or tilted. Wheel odometry is of the whole robot and has none. The first reading comes one interval after the mounting.
+- **Mounting.** Each sensor has a fixed transform from the robot's body, so a lidar can sit off-centre or tilted. A head that turns joins in [0.5.0](#radar-and-tracking-camera). Wheel odometry is of the whole robot and has none. The first reading comes one interval after the mounting.
 - **Names.** A sensor draws from the run's seed, by the robot's name and its own, such as `rover/lidar`. One more sensor then changes no reading of another. A name can be given once on each robot.
 - **Readings.** The step's report holds every reading of the step, and gives those of one sensor back as the type that they are. A sensor of your own gives one of the types in `core`, or a list of numbers.
 - **How long they take.** On an Intel Xeon at 2.3 GHz a reading of the wheels, the IMU or the GPS takes 0.2 to 0.3 µs, and wheel odometry 0.1 µs more for each step. A scan of 360 beams takes 76 µs among 60 solids and 86 µs among 1,000.
@@ -286,6 +296,19 @@ What is left out decides whether a robot that was picked up and put down elsewhe
 | Name and direction | Lamps or radio beacons | 35 | 100 |
 
 Without names, the EKF takes each reading for the likeliest landmark, and each particle does the same for itself. The particle filter did not find a single one by itself, because its particles are all at the old place. The program has to see that no particle fits any more, three times in a row here, and spread them over the room again. Spreading 2,000 was too few: one survived, 94 robots were found again and the filter was far too sure of where. With 50,000 spread once, held against readings taken to be four times as rough, and 2,000 of them drawn by weight and moved by about 0.1 m each, half of the robots knew their place after 0.5 s, and after 1.5 s with distances only.
+
+### Radar and tracking camera
+
+Release 0.5.0, or later in 0.5.x. **Decided (1 January 2027):** a radar that looks all round, and a small camera that turns and zooms, for the [Sky watch](demos.md#sky-watch-050) demo. Everything below is a proposal, and so are the names.
+
+- **Radar (`Radar`).** Once a turn it gives the direction, the distance and the speed toward or away of each target. An echo gets weaker with the fourth power of the distance, and the chance to see a target falls with it. Two targets that are close in all four numbers give one reading between them.
+- **Camera (`Spotter`).** It gives the direction of each target in its picture, as a detector network behind a real camera would, and no image. Camera vision stays [out of scope](overview.md#non-goals). A target has to fill some pixels to be seen, so a narrow view reaches further than a wide one.
+- **The head (`PanTilt`)** turns and tilts at a limited speed on command and carries the camera. Until then every sensor is fixed to its robot.
+- **What they see.** Moving targets and robots that fly. The detection sensor sees only the first.
+- **Takes and gives.** A list of `Sighting`, in which the distance and the speed may be missing, as the parts of a beacon's reading may. `filters` has a measurement model for each.
+- **The radar in the trial.** One turn a second. Deviations of 2 m, 0.75° sideways, 1.5° in height and 0.5 m/s. It sees a small drone 96 times in 100 at 500 m, 85 at 700 m and 52 at 1 km, and gives three false alarms a turn. Targets within 5 m, 3° sideways, 6° in height and 1 m/s of each other give one reading. The angles and the turn are near those of small radars on sale ([EchoGuard](https://www.echodyne.com/media/zixmcptm/ts-echoguard-echodyne_6ja.pdf), [IRIS](https://www.robinradar.com/hubfs/IRIS%20product%20sheet%20042026.pdf)). The rest is a guess.
+- **The camera in the trial.** Ten pictures a second of 1,920 pixels across, 3° to 40° wide, on a head that turns at 60° a second. A deviation of 1 mrad, or half of that if it is fixed. It sees a drone that fills 8 pixels nine times in ten, and gives a false alarm in one picture of twenty. The 8 pixels fit [a test with a drone 289 mm wide](https://www.acin.tuwien.ac.at/file/publications/iat/pre_post_print/2024_ojdanic_spie.pdf), which a detector found reliably (a mean average precision above 0.9) once 38 mm could be told apart against clear sky. In front of a busy background it took 9.3 mm, so about 31 pixels.
+- **Limits.** All directions of a turn are taken at one instant. No birds, no wind, and the station knows its own place and heading exactly.
 
 ### Joint encoders and foot contact
 
@@ -399,9 +422,20 @@ at_most = 0.05
 
 - **How it works.** A command-line binary loads a scenario, steps it as fast as the machine allows and writes a log. Every release gate is a headless run that checks a number.
 
+```text
+thunderjaw-run <scenario> [--log <log>] [--seed <number>] [--no-faults] [--f32]
+thunderjaw-run --again <log>
+thunderjaw-run --compare <log> <log>
+```
+
+- **What it answers.** One line for each pass condition, such as `pass  gets there: 0.000266 at 16 s, with 0.00973 to spare`. It ends with 0 if all are met, with 1 if one is not or there is none, and with 2 if it could not run. So a script needs nothing but the exit code.
+- **Two more questions.** `--again` runs a log once more and `--compare` holds two against each other. Both end with 0 for the same run, and with 1 if the runs differ or a log was cut off.
+- **What it writes over.** An older log, once the new scenario is known to make sense, and no other file that holds something.
+- **From a clone,** `just run` builds it and passes on what follows.
+
 ### Recording and replay (`Recorder`, `Replay`)
 
-- **How it works.** The recorder writes each step's commands, true states and sensor outputs. Replay has two uses. Playing a log back draws a past run without simulating. Feeding a log's commands into a fresh simulation with the same seed must reproduce the log exactly, which is the determinism test behind the 0.2.0 gate.
+- **How it works.** `Run::record` writes each step's orders, collisions and readings, a fingerprint, and now and then the true poses. A `Recorder` does the same for a simulation that a program steps itself. `Replay` has two uses. Playing a log back gives the reports that the run gave, from the start or after a `seek` to any moment, without simulating. Giving a log's orders to a fresh simulation with the same seed must repeat the log exactly, which is the determinism test behind the 0.2.0 gate.
 - **What it enables.** A recorded stream of sensor data can be fed to any algorithm crate offline, since the crates take the same types whatever the source. From 0.7.0, logs recorded on the real quadruped replay through the same path.
 - **Limits.** Logs are written in Thunderjaw's own format (decided 22 December 2026, over MCAP). No outside tool opens a log directly, so Thunderjaw writes its own index, version rule and converters. Decided (22 December 2026): a log can be exported to MCAP, behind a feature, for tools such as Foxglove and PlotJuggler; its message types are described below. What a log holds, how it is laid out and which older logs open are described below.
 
@@ -415,17 +449,23 @@ at_most = 0.05
 
 ```text
 TJLOG, format number        9 bytes
-header                      length, then TOML: who wrote it, the names, the scenario
-a block with the world      length, checksum, first time, then the record
+header                      length, checksum, then TOML: who wrote it, the names, the scenario
+a block with the world      a head, then the record
 blocks of about a second    the same, with the records one after the other
 a block with the verdict    the same, with the result of each pass condition
-index                       length 0, then the time and place of every block
+index                       a head of length 0, then the time and place of every block
+the end                     the place of the index, TJLOG
 ```
 
 - **The verdict** is each pass condition's name, whether it passed, the value that decided it, its margin and its time. Replay can then show how a run went for any log. Without it, Replay would have to simulate the run again, which it cannot do for a real robot's log.
-- **The start never changes.** The first 9 bytes, the length of the header and the version named in it stay as they are in every format. A log that is too old or too new is then refused with the version that wrote it.
-- **A log that was cut off** has no index and no verdict. Its blocks are found one by one, so at most the last second is lost, and whatever opens it is told that it was cut off. The trial code ran such a log again and called it the same run, without a word about the missing end.
-- **Two logs are compared** by a command of the runner. It leaves the headers out, since they name the platform, and gives the first step where the runs part and what parted. Running one log again is another command.
-- **Size.** A minute with wheel odometry, IMU, GPS and a lidar of 360 beams takes 4.8 MB. It is not compressed. LZ4 would make it 3.1 MB in a small room, and less where many beams hit nothing. It can join under a new format number when logs get large, as with the 3D lidar in 0.9.0.
+- **The start never changes.** All that comes before the header and the version named in it stay as they are in every format. A log that is too old or too new is then refused with the version that wrote it.
+- **From any moment.** Each block begins with the true poses and ends with a step that has them, so after a `seek` the frames stand as if everything before had been read. Within a block they are there every 20 ms, unless `Keep` says otherwise. `Keep` can also leave out the readings, which are most of a log, and then there is still one number for what was read in each step.
+- **A log that was cut off** has no index, and no verdict unless only the index is missing. Its blocks are found one by one, so at most the last second is lost, and whatever opens it is told that it was cut off. It never counts as the same run as another one, for nobody knows how it went on (decided 1 January 2027). A run that was stopped early has an index and no verdict.
+- **A log that was damaged** is refused with the part that it is in, down to a single bit. The head of a block is its length, the time as it begins, a checksum of both and the block, and one of the head itself. So a length that was changed is not taken for the place where a log was cut off. Each length is held against the length of the file before any memory is taken for it.
+- **Two logs are compared** step by step, and so is a log with the run that its scenario gives once more. The answer is the first step where the two part, and what parted: the orders, the switch of the faults, the motion, the collisions, the readings, the notes, the verdict, or the length. The headers are left out, since they name the platform.
+- **What no scenario holds.** A robot of somebody's own cannot be made again from a log, so such a log is refused when it is to run again. A sensor of their own changes nothing else, so its readings are left out, and the answer names it.
+- **A lost reading** is not in the log as such (decided 1 January 2027). The gap shows, the faults are in the scenario, and a real robot could never say what it lost.
+- **Size.** A minute of the route of the 0.2.0 gate, with wheel odometry 50 times and a lidar of 360 beams 10 times a second, takes 4.3 MB. In the trial code a minute with an IMU and GPS as well took 4.8 MB. It is not compressed. LZ4 would have made that 3.1 MB in a small room, and less where many beams hit nothing. It can join under a new format number when logs get large, as with the 3D lidar in 0.9.0.
+- **How long it takes.** On an Intel Xeon at 2.3 GHz, writing that log adds 0.5 µs to a step of 1.3 µs, 0.4 µs of it for the log and the rest for the file. It opens in 0.13 ms, any moment in it is found in 0.08 ms, and all 16 s of it run again in 21 ms. `just bench sim record` measures it.
 
 **Decided (25 December 2026):** a scenario file can hold a `[program]` section, which names the program that drives it and that program's settings. `sim` keeps the section as it stands and does not look into it, so it still knows nothing of planners. The programs live in the unpublished `demos` crate, whose command-line binary is the second runner named above. A viewer or a program can put a solid into a run while it runs. The log keeps it, so the run can be played again with it.

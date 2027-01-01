@@ -496,6 +496,16 @@ fn a_change_during_a_run_counts_from_the_next_reading_on() {
         simulation.switch_faults(true);
         let wanted = [(255, 210), (265, 220)];
         assert_eq!(listen(&mut simulation, gps, 70), wanted);
+
+        // Each report says which it was in its step.
+        let mut on = |on: bool| {
+            simulation.switch_faults(on);
+            simulation.step().expect("nothing is wrong").faults_on
+        };
+        assert_eq!(
+            [true, false, false, true].map(&mut on),
+            [true, false, false, true]
+        );
     }
     check::<f32>();
     check::<f64>();

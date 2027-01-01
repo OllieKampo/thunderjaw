@@ -100,6 +100,7 @@ The 0.10.0 gate, made watchable.
 | Crossing targets | Two rows of walkers pass through each other. Nearest neighbour swaps their identities while global nearest neighbour holds most of them ([measured](tracking.md#when-the-solver-matters)) | 0.3.0 | Estimation |
 | Lighthouse (new) | Beacons (G11) that all look alike localise a robot; a particle filter and an EKF run side by side, and only the particle filter, which the demo spreads out again when nothing fits, survives a kidnapping ([measured](sim.md#beacon-sensor)) | 0.3.0 | Estimation |
 | Balance | LQR holds a cart-pole from noisy sensors through a shove; PID on the same plant keeps the pole up, but its cart runs away | 0.4.0 | Planning |
+| [Sky watch](#sky-watch-050) (decided 1 January 2027) | A ground station with a radar that looks all round and one small camera follows six drones. The camera turns to one after another, and the place of each shrinks from a wide shape to a dot | 0.5.0, or later in 0.5.x | Estimation |
 | Drone slalom (new) | The quadrotor plans with 3D Theta\* on a 3D grid of the true course (the voxel map arrives in 0.9.0) and flies it on its error-state EKF pose | 0.5.0 | Planning |
 | Pose puppet (new) | Inverse kinematics (G14) poses the quadruped: crouch, stand, lift a paw, all from a scenario script | 0.6.0 | Simulator |
 | Two-way trot (new) | A policy trained in Thunderjaw trots in MuJoCo and one trained in MuJoCo trots in Thunderjaw, side by side, the MuJoCo side as a recorded run; public as a video, since the MuJoCo-trained policy is private; the policy trained in the public gym is published from 0.8.0 (decided 22 December 2026) | 0.8.0 | Simulator |
@@ -108,6 +109,31 @@ The 0.10.0 gate, made watchable.
 | Closing the loop | A long loop bends with drift, then snaps straight when the robot recognises where it started | 0.10.0 | Mapping |
 
 Closing the loop is part of H4, and Lost robot runs in the same Mapping SLAM view on the same office floor, so both cost little once H4 exists.
+
+### Sky watch (0.5.0)
+
+**Decided (1 January 2027):** a supporting demo in which a station on the ground tracks several drones with a radar and a small camera that turns and zooms. It may follow in 0.5.x, so it never holds the release up. The details below are proposals.
+
+- **What it shows.** Two sensors that are each half blind know a place together. The radar sees every drone once a second and knows well how far away it is, but is vague about its height and its direction. The camera knows a direction very well and no distance.
+- **What a viewer sees.** Each drone starts as a wide shape in the air. The camera swings to the one it is least sure of, zooms in, and the shape shrinks to a dot. It grows again while the camera looks at the next.
+- **Parts.** The [radar, the camera and the turning head](sim.md#radar-and-tracking-camera), quadrotors on routes of their own, and the [tracker](tracking.md#readings-of-more-than-one-kind) with a constant-velocity model in space. Where the camera looks next is a part of the demo, as the handover is in Errand.
+- **On screen.** The sweep, the camera's cone and its picture with a box round each drone, a number on each drone, and how far each track is from the true place.
+- **Passes when.** Every drone is followed, and a drone that the camera has just looked at is within a stated distance of its track. The distance is measured with the lab when the demo is built.
+- **What it is not.** It only watches. The drones fly apart from each other, because the camera makes mix-ups in tight groups more likely.
+
+| Station | How far off the six drones were | Their height | Runs of 100 in which a drone's number changed |
+| --- | --- | --- | --- |
+| Radar alone, direction and distance | 7.3 m | 6.1 m | 3 |
+| Radar that also measures speed | 7.1 m | 6.0 m | 0 |
+| The same with a fixed camera, 60° wide | 7.1 m | 6.0 m | 2 |
+| The same with a camera that turns and zooms | 5.8 m | 4.7 m | 2 |
+
+Measured in a copy of the trial code on 1 January 2027: 100 runs of two minutes, seeds 0 to 99. One look took a drone from 6.6 m off to 1.0 m in the median, and its height from 4.4 m off to 0.25 m. There were about 27 looks a minute, turning included. With one camera for six drones the average gains only a fifth, so the demo shows each drone's own figure and not only the average. A fixed camera with a wide view adds nothing, because a drone 35 cm wide fills 8 of its 1,920 pixels only up to 80 m away.
+
+- **Drones in the trial.** Points that fly from place to place, 150 to 700 m from the station and 20 to 120 m high, at 6 to 15 m/s, and change their speed by 3 m/s² at the most. On the way they can come nearer.
+- **Sensors in the trial.** As on the [simulator's page](sim.md#radar-and-tracking-camera). A look ends after three pictures with the head pointed at the drone.
+- **Tracker in the trial.** The one of the [sketch](sketches/07-tracking.md), with an extended Kalman filter, the Hungarian solver and constant velocity that strays by 2 m/s in a second. It expects a new drone to fly at up to about 10 m/s, and gives a track up after 4 s and not 1 s. With 1 s a single missed turn of the radar is too much, and a number changed in 18 of 30 runs.
+- **Scoring.** Once a second from the sixth second on, against the true places. A track counts as a drone's within 40 m.
 
 ## What the demos ask of the plan
 

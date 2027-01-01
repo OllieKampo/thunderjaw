@@ -23,7 +23,8 @@ gate.rs          Mahalanobis gating: whether a reading is near enough to count, 
 model.rs         MotionModel, MeasurementModel
 equations.rs     the update equations, shared by both kinds of size (private)
 models/          ready-made models: constant velocity, constant acceleration, coordinated turn, unicycle, range-bearing (or either alone), GPS position, wheel odometry
-                 (as what drives the filter, or as a reading), the same with the offset of a GPS that wanders, turn rate, a body in space driven by its IMU
+                 (as what drives the filter, or as a reading), the same with the offset of a GPS that wanders, turn rate, a body in space driven by its IMU;
+                 what a radar and a camera see of a target in space (0.5.0)
 kalman.rs        KalmanFilter
 ekf.rs           Ekf
 ukf.rs           Ukf, with one setting for how far its points reach

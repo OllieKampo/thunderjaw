@@ -2,7 +2,9 @@
 
 use crate::SolidId;
 use std::fmt;
+use std::ops::Deref;
 use std::path::PathBuf;
+use std::sync::Arc;
 use thunderjaw_core::{Duration, RobotId, Time};
 
 /// What a function of this crate gives when it can fail.
@@ -157,7 +159,7 @@ pub enum Error {
         /// How long it was to be.
         duration: Duration,
     },
-    /// A run was to start with a simulation that has made steps.
+    /// A run or a log was to start with a simulation that has made steps.
     HasBegun {
         /// The time in it.
         time: Time,
@@ -188,9 +190,107 @@ pub enum Error {
         /// What it is.
         value: f64,
     },
+    /// A log was to begin for a run that has one.
+    IsRecorded,
+    /// A log was given another step than the next one.
+    NotTheNextStep {
+        /// When that one ends.
+        next: Time,
+        /// The time that it was given.
+        time: Time,
+    },
+    /// A robot or a sensor was added after a log began.
+    JoinedLate {
+        /// Its name.
+        name: String,
+    },
+    /// A log could not be written.
+    LogNotWritten {
+        /// What kind of trouble it was.
+        kind: std::io::ErrorKind,
+        /// What the system says of it.
+        reason: String,
+    },
+    /// A log could not be read.
+    LogNotRead {
+        /// What kind of trouble it was.
+        kind: std::io::ErrorKind,
+        /// What the system says of it.
+        reason: String,
+    },
+    /// Something was to be read as a log and is none.
+    NotALog,
+    /// A log was cut off before the first thing that can be read.
+    EndsTooSoon,
+    /// A log was to be run again, and it does not say what was played.
+    NoScenario,
+    /// A log is in the format of another version.
+    OtherLogFormat {
+        /// The number of its format.
+        format: u32,
+        /// The one that this version reads.
+        reads: u32,
+        /// The version that wrote it, if it says so.
+        written_by: Option<String>,
+    },
+    /// The numbers in a log are of another type than what was asked for.
+    OtherNumbers {
+        /// Theirs, such as `f32`.
+        found: String,
+        /// The other one.
+        asked: &'static str,
+    },
+    /// A log was changed after it was written, by a fault of the disk or by
+    /// somebody.
+    Damaged {
+        /// Where, such as `the part that begins at 3 s`.
+        part: String,
+    },
+    /// A robot or a sensor of your own gave an error of its own. Make one with
+    /// [`Error::outside`].
+    Outside(OutsideError),
+}
+
+/// The error of a robot or a sensor that is not of this crate, as it is.
+///
+/// It lends the error inside, and `downcast_ref` gives that as its own type.
+/// Two are equal only if one is a clone of the other, for nobody else knows
+/// what makes such errors the same.
+#[derive(Clone, Debug)]
+pub struct OutsideError(Arc<dyn std::error::Error + Send + Sync>);
+
+impl Deref for OutsideError {
+    type Target = dyn std::error::Error + Send + Sync;
+
+    fn deref(&self) -> &Self::Target {
+        &*self.0
+    }
+}
+
+impl PartialEq for OutsideError {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
 }
 
 impl Error {
+    /// Lets the error of a robot or a sensor of your own through a step. The
+    /// program that made the step gets it back as it is.
+    ///
+    /// ```
+    /// use thunderjaw_sim::Error;
+    ///
+    /// let error = "a hand".parse::<f64>().map_err(Error::outside);
+    /// let Err(Error::Outside(inside)) = error else {
+    ///     panic!("it is no number");
+    /// };
+    /// assert_eq!(inside.to_string(), "invalid float literal");
+    /// assert!(inside.downcast_ref::<std::num::ParseFloatError>().is_some());
+    /// ```
+    pub fn outside(error: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        Self::Outside(OutsideError(error.into().into()))
+    }
+
     /// The same error, and where in a scenario it is.
     pub(crate) fn within(self, place: String) -> Self {
         let error = Box::new(self);
@@ -200,6 +300,7 @@ impl Error {
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let seconds = |time: &Time| (*time - Time::ZERO).as_secs::<f64>();
         match self {
             Self::Core(error) => error.fmt(f),
             Self::NoDirection => write!(
@@ -267,15 +368,12 @@ impl fmt::Display for Error {
                  at a place on it"
             ),
             Self::TooManySensors => write!(f, "a simulation holds up to 65,536 sensors"),
-            Self::EndsBeforeItBegins { from, to } => {
-                let seconds = |time: &Time| (*time - Time::ZERO).as_secs::<f64>();
-                write!(
-                    f,
-                    "what begins at {} s ends at that time or later, and not at {} s",
-                    seconds(from),
-                    seconds(to)
-                )
-            }
+            Self::EndsBeforeItBegins { from, to } => write!(
+                f,
+                "what begins at {} s ends at that time or later, and not at {} s",
+                seconds(from),
+                seconds(to)
+            ),
             Self::StoppedHalfway => write!(
                 f,
                 "an earlier step failed half way, so this simulation cannot go on: make a new one"
@@ -309,8 +407,8 @@ impl fmt::Display for Error {
             ),
             Self::HasBegun { time } => write!(
                 f,
-                "a run starts with a simulation that has made no step, and this one is at {} s",
-                (*time - Time::ZERO).as_secs::<f64>()
+                "a run and its log start before the first step, and this simulation is at {} s",
+                seconds(time)
             ),
             Self::NeverActs { time, last } => write!(
                 f,
@@ -333,19 +431,99 @@ impl fmt::Display for Error {
                 "a robot on wheels starts on the floor and upright, so the {part} of its start \
                  is zero, and not {value}"
             ),
+            Self::IsRecorded => write!(f, "a run writes one log, and this one has one"),
+            Self::NotTheNextStep { next, time } => write!(
+                f,
+                "a log takes in every step, and the next one ends at {} s, not at {} s",
+                seconds(next),
+                seconds(time)
+            ),
+            Self::JoinedLate { name } => write!(
+                f,
+                "a log names all robots and sensors as it begins, and `{name}` was added later"
+            ),
+            Self::LogNotWritten { reason, .. } => write!(f, "the log cannot be written: {reason}"),
+            Self::LogNotRead { reason, .. } => write!(f, "the log cannot be read: {reason}"),
+            Self::NotALog => write!(f, "this is no log, for it does not begin as one"),
+            Self::EndsTooSoon => write!(
+                f,
+                "the log was cut off before its first step, so there is nothing to read"
+            ),
+            Self::NoScenario => write!(
+                f,
+                "the log has no scenario, so there is nothing to run again"
+            ),
+            Self::OtherLogFormat {
+                format,
+                reads,
+                written_by,
+            } => {
+                write!(f, "the log has the format {format}, ")?;
+                if let Some(version) = written_by {
+                    write!(f, "of Thunderjaw {version}, ")?;
+                }
+                write!(f, "and this version reads {reads}")
+            }
+            Self::OtherNumbers { found, asked } => write!(
+                f,
+                "the numbers in the log are {found}, and it was to be read as {asked}"
+            ),
+            Self::Damaged { part } => write!(f, "the log was damaged in {part}"),
+            Self::Outside(OutsideError(error)) => write!(f, "{error}"),
         }
     }
 }
 
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        // Its text is this error's own, so there is nothing behind it.
-        None
+        // The text of an error inside is this error's own, so what comes next
+        // is what lies behind that one.
+        match self {
+            Self::Outside(error) => error.source(),
+            Self::In { error, .. } => error.source(),
+            _ => None,
+        }
     }
 }
 
 impl From<thunderjaw_core::Error> for Error {
     fn from(error: thunderjaw_core::Error) -> Self {
         Self::Core(error)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Error;
+    use std::error::Error as _;
+    use std::num::ParseFloatError;
+
+    /// An error of somebody's own, with the one that led to it.
+    #[derive(Debug)]
+    struct NoSpeed(ParseFloatError);
+
+    impl std::fmt::Display for NoSpeed {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "the motor gives no speed")
+        }
+    }
+
+    impl std::error::Error for NoSpeed {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            Some(&self.0)
+        }
+    }
+
+    #[test]
+    fn what_led_to_an_error_is_told_wherever_it_happened() {
+        let behind = "a hand".parse::<f64>().expect_err("it is no number");
+        let error = Error::outside(NoSpeed(behind)).within("the robot rover".to_owned());
+        assert_eq!(
+            error.to_string(),
+            "the robot rover: the motor gives no speed"
+        );
+        let source = error.source().map(ToString::to_string);
+        assert_eq!(source.as_deref(), Some("invalid float literal"));
+        assert!(Error::EndsTooSoon.source().is_none());
     }
 }

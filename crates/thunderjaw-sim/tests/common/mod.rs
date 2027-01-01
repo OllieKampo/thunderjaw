@@ -1,7 +1,12 @@
 //! Solids and worlds for the tests, at random, and robots to carry a sensor.
 #![allow(dead_code, reason = "each test file uses a part of it")]
 
+pub mod draw;
+pub mod played;
+
 use std::f64::consts::FRAC_PI_2;
+use std::io;
+use std::sync::{Arc, Mutex};
 use thunderjaw_core::{
     Action, Duration, Float, Point3, Rng, RobotId, Rotation, Shape, Solid, Transform2, Transform3,
     Twist3, Vector3, VelocityCommand,
@@ -220,4 +225,35 @@ pub fn spread(numbers: impl Iterator<Item = f64> + Clone) -> (f64, f64) {
     let mean = numbers.clone().sum::<f64>() / count;
     let squares = numbers.map(|number| (number - mean) * (number - mean));
     (mean, (squares.sum::<f64>() / count).sqrt())
+}
+
+/// Takes what is written, and can be looked into meanwhile. It is full after
+/// so many bytes, if it is to be.
+#[derive(Clone, Default)]
+pub struct Shared {
+    pub bytes: Arc<Mutex<Vec<u8>>>,
+    pub room: Option<usize>,
+}
+
+impl Shared {
+    pub fn taken(&self) -> Vec<u8> {
+        self.bytes.lock().expect("no test fails with it").clone()
+    }
+}
+
+impl io::Write for Shared {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let mut taken = self.bytes.lock().expect("no test fails with it");
+        let room = self.room.map_or(bytes.len(), |room| room - taken.len());
+        if room == 0 && !bytes.is_empty() {
+            return Err(io::ErrorKind::StorageFull.into());
+        }
+        let bytes = &bytes[..bytes.len().min(room)];
+        taken.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
 }
