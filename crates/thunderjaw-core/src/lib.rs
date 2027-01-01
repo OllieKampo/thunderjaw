@@ -17,12 +17,15 @@
 //!   transform joins. `FrameTree` gives the step between any two frames.
 //! - [`Odometry`] and [`VelocityCommand`] say how a robot moves and how it
 //!   should. `Path` is where it should go.
+//! - A [`Command`] is what a robot or the clock is told, by the app, a script
+//!   or a program outside.
 //! - [`ImuSample`], [`PositionFix`], [`Detection`], `LaserScan`, `DepthImage`
 //!   and `PointCloud` are what its sensors give, and a [`TrackedObject`] is
 //!   what a tracker makes of them. `JointState` and `JointCommand` are about
 //!   its joints. Each has a `validate` that says what is wrong with a value.
 //! - [`Occupancy`] is what planners ask a world or a map: whether a place or
-//!   a way is free, and how far it is to the nearest obstacle.
+//!   a way is free, and how far it is to the nearest obstacle. An
+//!   `OccupancyCheck` tests whether the answers of a map fit together.
 //! - A [`Solid`] is a simple [`Shape`] and where it is: a wall, or a part of
 //!   a robot.
 //! - [`Error`] says why something was refused.
@@ -49,6 +52,7 @@ mod time;
 mod transform;
 
 pub use angles::{Angles, angle_between, wrap_angle};
+pub use data::{Action, ClockCommand, Command, RobotId};
 pub use data::{CameraIntrinsics, Detection, ImuNoise, ImuSample, PositionFix};
 #[cfg(feature = "alloc")]
 pub use data::{DepthImage, JointCommand, JointState, LaserScan, Path, PointCloud};
@@ -63,6 +67,8 @@ pub use math::{Float, GRAVITY, Matrix, Point, Point2, Point3, Rotation, Vector, 
 #[doc(no_inline)]
 pub use nalgebra;
 pub use noise::{Gaussian, Rng};
+#[cfg(feature = "alloc")]
+pub use occupancy::{BrokenRule, OccupancyCheck, OccupancyReport, OccupancyRule};
 pub use occupancy::{CellState, Occupancy};
 pub use shape::{Shape, Solid};
 pub use time::{Duration, Time};

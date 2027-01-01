@@ -2,7 +2,9 @@
 
 use std::cell::Cell;
 use std::sync::Arc;
-use thunderjaw_core::{CellState, Float, Occupancy, Point, Point2, Rng, Vector, Vector2};
+use thunderjaw_core::{
+    CellState, Float, Occupancy, OccupancyCheck, Point, Point2, Rng, Vector, Vector2,
+};
 
 /// A disc or a ball, by its middle and its radius.
 type Disc<const D: usize, T> = (Point<T, D>, T);
@@ -64,13 +66,17 @@ impl<const D: usize, T: Float> Discs<D, T> {
     }
 }
 
+fn is_finite<const D: usize, T: Float>(place: &Point<T, D>) -> bool {
+    place.iter().all(|number| number.is_finite())
+}
+
 /// Knows its free space and nothing else.
 impl<const D: usize, T: Float> Occupancy<D, T> for Discs<D, T> {
     fn is_free(&self, point: &Point<T, D>) -> bool {
-        self.nearest(point, point) > 0.0
+        is_finite(point) && self.nearest(point, point) > 0.0
     }
     fn is_segment_free(&self, from: &Point<T, D>, to: &Point<T, D>) -> bool {
-        self.nearest(from, to) > 0.0
+        is_finite(from) && is_finite(to) && self.nearest(from, to) > 0.0
     }
 }
 
@@ -91,6 +97,9 @@ impl<const D: usize, T: Float> Occupancy<D, T> for Measured<'_, D, T> {
     }
     fn clearance(&self, point: &Point<T, D>) -> Option<T> {
         self.1.set(self.1.get() + 1);
+        if !is_finite(point) {
+            return Some(T::zero());
+        }
         let far = |(middle, radius): &Disc<D, T>| (point - middle).norm() - *radius;
         let nearest = self.0.0.iter().map(far).fold(T::INFINITY, T::smaller);
         Some(nearest.larger(T::zero()))
@@ -107,6 +116,25 @@ fn way<const D: usize, T: Float>(rng: &mut Rng) -> [Point<T, D>; 2] {
     let from = place(rng);
     let by = Vector::<T, D>::from_fn(|_, _| T::lit(8.0 * rng.uniform::<f64>() - 4.0));
     [from, from + by]
+}
+
+#[test]
+fn the_answers_of_these_worlds_fit_together() {
+    fn check<const D: usize, T: Float>() {
+        let world = Discs::<D, T>::some(&mut Rng::new(1));
+        let high = Point::from([T::lit(20.0); D]);
+        let check = OccupancyCheck {
+            tries: 200,
+            ..OccupancyCheck::new(Point::origin(), high)
+        };
+        for report in [check.run(&world), check.run(&measured(&world))] {
+            assert!(report.broken.is_empty(), "{report}");
+        }
+    }
+    check::<2, f32>();
+    check::<2, f64>();
+    check::<3, f32>();
+    check::<3, f64>();
 }
 
 #[test]

@@ -7,6 +7,7 @@ its own, so that the crate and this share no code.
     uv run --no-project python crates/thunderjaw-core/tests/draw_table/make.py
 """
 
+import json
 import math
 from decimal import Decimal, getcontext
 from itertools import count
@@ -58,6 +59,16 @@ pub struct Draws {
 
 #[rustfmt::skip]
 pub const DRAWS: &[Draws] = &[
+"""
+NAMES_HEADER = """\
+];
+
+/// A seed, the name of a child, then of a child of that one, and so on, and
+/// its first uniform draws.
+pub type Named = (u64, &'static [&'static str], [f64; 4]);
+
+#[rustfmt::skip]
+pub const NAMED: &[Named] = &[
 """
 
 
@@ -147,6 +158,13 @@ class Generator:
 
     def child(self, index):
         return Generator(chacha(self.key, 2**63, index)[:32])
+
+    def named(self, name):
+        key, name = self.key, name.encode()
+        parts = [name[i : i + 8] for i in range(0, len(name), 8)]
+        for number in [len(name), *(int.from_bytes(p, "little") for p in parts)]:
+            key = chacha(key, 2**63 + 1, number)[:32]
+        return Generator(key)
 
     def uniform(self):
         return (next(self.words) >> 11) / 2**53
@@ -249,6 +267,9 @@ LIMITS = [1, 2, 10, 1000, *[2**62] * 6, *[2**63 + 1] * 6, 2**64 - 1]
 MEANS = [0.0, 0.5, 3.0, 20.0, 1234.5]
 CHANCES = [0.0, 0.1, 0.25, 0.5, 0.5, 0.5, 0.75, 1.0]
 NORMALS = 20_000
+# Shorter than 8 bytes, as long, and longer, and one after another.
+NAMES = [[""], ["rover"], ["platform"], ["rover/lidar"], ["warehouse-7/lidar"]]
+NAMES += [["käfer/gps"], ["rover", "lidar"], ["rover/lidar", "noise", ""]]
 # The first number has 0.75, 0.31832, 0.3183 and 0.1 of what the third has, around
 # the 1/π = 0.31831 where a step takes the third before it. In the two after them
 # the second is the first over again, but for what an f32 rounds.
@@ -324,6 +345,15 @@ def case(seed, children):
     )
 
 
+def named_case(seed, names):
+    generator = Generator(seed.to_bytes(8, "little") + bytes(24))
+    for name in names:
+        generator = generator.named(name)
+    uniform = [generator.uniform() for _ in range(4)]
+    texts = listed(json.dumps(name, ensure_ascii=False) for name in names)
+    return f"    ({seed}, {texts}, {uniform}),\n"
+
+
 def write(path, text):
     path.write_text(text, encoding="utf-8", newline="\n")
 
@@ -335,7 +365,9 @@ def main():
     heights = map(height, EDGES)
     text = LAYERS_HEADER + rows(EDGES) + LAYERS_MIDDLE + rows(heights) + "];\n"
     write(HERE.parents[1] / "src" / "noise" / "layers.rs", text)
-    write(HERE / "mod.rs", DRAWS_HEADER + "".join(case(*c) for c in CASES) + "];\n")
+    draws = "".join(case(*c) for c in CASES)
+    names = "".join(named_case(seed, n) for seed in (0, 2**64 - 1) for n in NAMES)
+    write(HERE / "mod.rs", DRAWS_HEADER + draws + NAMES_HEADER + names + "];\n")
 
 
 if __name__ == "__main__":

@@ -4,8 +4,8 @@ The shared types that every crate of
 [Thunderjaw](https://github.com/OllieKampo/thunderjaw), a robotics stack
 written from scratch in Rust, builds on: transforms, named frames, time,
 seeded noise, the data that robots and sensors give, the questions that
-planners ask about free space, and simple shapes. Types only, no
-algorithms.
+planners ask about free space, with a test for maps that answer them, and
+simple shapes. Types only, no algorithms.
 
 > **Status: early.** The types will still change in 0.2.0 and 0.3.0. To use
 > more than the types, depend on
