@@ -4,7 +4,7 @@ mod common;
 
 use common::played::{Played, Step, a_crash, a_log, millis, open, parts, play, random};
 use common::{Shared, between, nimble};
-use std::io::{Cursor, ErrorKind};
+use std::io::{Cursor, ErrorKind, Write};
 use thunderjaw_core::{Duration, Float, Rng, Time, Transform2, Transform3};
 use thunderjaw_sim::{Entry, Error, Keep, Lidar2, Recorder, Replay, Run, Scenario};
 
@@ -517,6 +517,45 @@ fn a_program_that_steps_by_hand_has_a_log_too() {
 
     let late = Recorder::new(Vec::new(), keep, &simulation, None).err();
     assert_eq!(late, Some(Error::HasBegun { time }));
+}
+
+/// A disk that fails once, as the first steps of a log come, and is well again.
+struct Hiccup(Shared, usize);
+
+impl Write for Hiccup {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        if self.1 > 0 && self.0.taken().len() >= self.1 {
+            self.1 = 0;
+            return Err(std::io::Error::other("it was busy"));
+        }
+        self.0.write(bytes)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_log_that_has_a_hole_is_given_up() {
+    let scenario = a_crash::<f64>();
+    let mut simulation = scenario.build().expect("it makes sense");
+    let (taken, whole) = (Shared::default(), of_a_run_alone(&scenario));
+    let disk = Hiccup(taken.clone(), parts(&whole).1[0].end);
+    let recorder = Recorder::new(disk, Keep::default(), &simulation, Some(&scenario));
+    let mut recorder = recorder.expect("it is well so far");
+    let before = taken.taken();
+    let mut failed = Vec::new();
+    for _ in 0..8 {
+        simulation.step().expect("nothing goes wrong");
+        failed.extend(recorder.step(&simulation).err());
+        recorder.note("battery", 0.5);
+    }
+    // The first second is written as the next one begins.
+    assert_eq!(failed.len(), 4);
+    assert!(failed.iter().all(|error| *error == failed[0]));
+    assert_eq!(recorder.finish(None).err().as_ref(), failed.first());
+    assert!(taken.taken() == before);
 }
 
 #[test]

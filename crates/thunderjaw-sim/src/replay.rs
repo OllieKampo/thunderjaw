@@ -106,7 +106,7 @@ impl<R: Read + Seek, T: Float> Replay<R, T> {
         let first = from.place;
         let was_cut_off = !is_closed(&mut from)?;
         let blocks = match was_cut_off {
-            false => read_index(&mut from, first)?,
+            false => read_index(&mut from)?,
             true => find_blocks(&mut from, first)?,
         };
         let Some(world) = blocks.first() else {
@@ -144,9 +144,8 @@ impl<R: Read + Seek, T: Float> Replay<R, T> {
             }
         }
         new.load(1)?;
-        if let Some(stands) = new.loaded.pop_front() {
-            new.pass(&stands)?;
-        }
+        // How the robots stand is in the frames already.
+        new.loaded.pop_front();
         new.first_notes = new.take_notes();
         Ok(new)
     }

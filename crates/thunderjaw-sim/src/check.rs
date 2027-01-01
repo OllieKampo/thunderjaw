@@ -366,12 +366,14 @@ mod tests {
         let results = vec![
             result("gets there", true, Some((0.0034, 0.0066))),
             result("touches nothing", false, Some((2.0, -2.0))),
+            result("keeps away", true, Some((0.5, 0.0))),
             result("is right", false, Some((f64::NAN, -f64::INFINITY))),
             result("is heard", false, None),
         ];
         let wanted = "\
 pass  gets there: 0.0034 at 8.094 s, with 0.0066 to spare
 FAIL  touches nothing: 2 at 8.094 s, which is 2 too far
+pass  keeps away: 0.5 at 8.094 s, with 0 to spare
 FAIL  is right: NaN at 8.094 s
 FAIL  is heard: never measured";
         assert_eq!(Verdict { results }.to_string(), wanted);

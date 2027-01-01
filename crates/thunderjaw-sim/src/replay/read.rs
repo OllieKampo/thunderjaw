@@ -134,7 +134,7 @@ pub(super) fn is_closed<R: Read + Seek>(from: &mut Source<R>) -> Result<bool> {
 }
 
 /// The blocks of a log that was closed, as its index has them.
-pub(super) fn read_index<R: Read + Seek>(from: &mut Source<R>, first: u64) -> Result<Vec<Block>> {
+pub(super) fn read_index<R: Read + Seek>(from: &mut Source<R>) -> Result<Vec<Block>> {
     from.go(from.length.saturating_sub(TAIL))?;
     let place = from.array()?.map_or(0, u64::from_le_bytes);
     let Some(index) = index_at(from, place)? else {
@@ -142,14 +142,8 @@ pub(super) fn read_index<R: Read + Seek>(from: &mut Source<R>, first: u64) -> Re
     };
     let ends = index.iter().skip(1).map(|(_, place)| *place).chain([place]);
     let blocks = index.iter().zip(ends);
-    let blocks: Vec<_> = blocks
-        .map(|(&(began, place), end)| Block { began, place, end })
-        .collect();
-    // The index is as it was written, so it is the header that is not.
-    match blocks.first() {
-        Some(block) if block.place == first => Ok(blocks),
-        _ => Err(damaged("its header")),
-    }
+    let blocks = blocks.map(|(&(began, place), end)| Block { began, place, end });
+    Ok(blocks.collect())
 }
 
 /// The index that begins at this byte. None if it does not, or not whole.

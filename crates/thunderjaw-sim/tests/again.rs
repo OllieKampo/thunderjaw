@@ -7,7 +7,7 @@ use common::{Shared, between, nimble, velocity};
 use thunderjaw_core::{Action, Float, Reading, Rng, Time, Transform2, Transform3};
 use thunderjaw_sim::{
     At, Comparison, DiffDrive, Difference, Error, Keep, Lidar2, Limits, Recorder, Run, Scenario,
-    What,
+    Simulation, What, World,
 };
 
 fn at(after: i64) -> Time {
@@ -74,16 +74,22 @@ fn sum(first: u64, bytes: &[u8]) -> [u8; 8] {
 }
 
 /// Puts other bytes in the place of these, where they come first after some
-/// place, and makes the checksums right again.
+/// place, and makes the checksum right again.
 fn edited(log: &[u8], after: usize, from: &[u8], to: &[u8]) -> Vec<u8> {
     assert_eq!(from.len(), to.len());
     let mut log = log.to_vec();
-    let (header, blocks, _) = parts(&log);
     let place = log[after..]
         .windows(from.len())
         .position(|bytes| bytes == from);
     let place = after + place.expect("it is in there");
     log[place..place + to.len()].copy_from_slice(to);
+    mend(&mut log, place);
+    log
+}
+
+/// Makes the checksum right of what has this place in it.
+fn mend(log: &mut [u8], place: usize) {
+    let (header, blocks, _) = parts(log);
     match blocks.iter().find(|block| block.contains(&place)) {
         Some(block) => {
             // The time as the block begins.
@@ -97,7 +103,6 @@ fn edited(log: &[u8], after: usize, from: &[u8], to: &[u8]) -> Vec<u8> {
             log[13..21].copy_from_slice(&sum);
         }
     }
-    log
 }
 
 #[test]
@@ -202,6 +207,59 @@ fn a_number_that_is_changed_in_a_step_is_found() {
         let difference = log.compare(&mut other).expect("both can be read");
         assert_eq!(parted(&difference), Some((compared, time(when))));
     }
+}
+
+/// Somebody can write a log that holds anything and has the right checksums.
+/// It is read, run again and compared, or refused, and never a panic.
+fn anything_is_read_or_refused(seed: u64, count: usize) {
+    let log = a_log();
+    let (_, blocks, index) = parts(&log);
+    let mut rng = Rng::new(seed);
+    let (mut refused, mut apart, mut same) = (0, 0, 0);
+    for _ in 0..count {
+        let mut other = log.clone();
+        for _ in 0..=rng.below(3) {
+            // As often in the steps as in the world and the verdict.
+            let block = blocks[rng.below(blocks.len() as u64) as usize].clone();
+            let place = block.start + 12 + rng.below(block.len() as u64 - 12) as usize;
+            let some = rng.below(256) as u8;
+            let byte = [0, 1, 0x7f, 0x80, 0xff, some, log[place] ^ 1];
+            other[place] = byte[rng.below(7) as usize];
+            mend(&mut other, place);
+        }
+        assert_eq!(parts(&other).2, index);
+        let answer = open::<f64>(&other).and_then(|mut other| {
+            let mut whole = open::<f64>(&log)?;
+            other.seek(Time::from_nanos(1_234_567_890))?;
+            while other.step()?.is_some() {}
+            Ok((other.rerun()?, other.compare(&mut whole)?))
+        });
+        match answer {
+            Err(error) => refused += usize::from(!error.to_string().is_empty()),
+            Ok((again, compared)) if again.is_same() && compared.is_same() => same += 1,
+            Ok((again, compared)) => {
+                apart += usize::from(!again.to_string().is_empty());
+                assert!(!compared.to_string().is_empty());
+            }
+        }
+    }
+    // Where the robots truly are is only there to be drawn.
+    let all = format!("{refused} refused, {apart} apart, {same} the same");
+    assert!(
+        Ord::min(Ord::min(refused, apart), same) > count / 20,
+        "{all}"
+    );
+}
+
+#[test]
+fn a_log_that_somebody_made_up_is_read_or_refused() {
+    anything_is_read_or_refused(6, 400);
+}
+
+#[test]
+#[ignore = "takes long without --release"]
+fn many_logs_that_somebody_made_up_are_read_or_refused() {
+    anything_is_read_or_refused(7, 200_000);
 }
 
 /// The log of a run with somebody at the controls, who is asked before each
@@ -426,6 +484,40 @@ fn a_run_that_was_stopped_runs_again_as_far_as_it_went() {
         parted(&compare(&stopped, &whole)),
         Some((What::Length, 2000))
     );
+}
+
+/// One that is stepped by hand need not follow the script, nor end when a run
+/// does.
+#[test]
+fn a_log_that_was_written_by_hand_runs_again_as_it_was() {
+    let scenario = a_crash::<f64>();
+    let mut simulation = scenario.build().expect("it makes sense");
+    let (to, keep) = (Vec::new(), Keep::default());
+    let recorder = Recorder::new(to, keep, &simulation, Some(&scenario));
+    let mut recorder = recorder.expect("it has room");
+    for _ in 0..14 {
+        simulation.step().expect("nothing goes wrong");
+        recorder.step(&simulation).expect("it has room");
+    }
+    let log = recorder.finish(None).expect("it has room");
+    let again = open::<f64>(&log).expect("it is a log").rerun();
+    let again = again.expect("it has all that it needs");
+    assert!(again.is_same(), "{again}");
+    assert_eq!(again.until, at(3500));
+}
+
+#[test]
+fn another_band_is_another_world() {
+    let write = |high| {
+        let mut world = World::new();
+        world.set_band(0.1, high).expect("it goes up");
+        let simulation = Simulation::<f64>::new(world, millis(10), 1).expect("it goes on");
+        let log = Recorder::new(Vec::new(), Keep::default(), &simulation, None);
+        log.and_then(|log| log.finish(None)).expect("it has room")
+    };
+    assert!(compare(&write(0.5), &write(0.5)).is_same());
+    let compared = compare(&write(0.5), &write(0.6));
+    assert_eq!(parted(&compared), Some((What::World, 0)));
 }
 
 /// What a program put in beside the scenario.
