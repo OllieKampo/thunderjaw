@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-wxeo5x`
 
-**Status:** Draft
+**Status:** Agreed 2027-01-01
 
 **Part of:** [the simulator without a window](../../roadmaps/sim.md), phase 6: G3, G11 and the second half of G8 of [0.2.0](../../milestones/0.2.md)
 
@@ -56,7 +56,7 @@ One TOML file says everything a run starts from, what the robots are told and wh
 
 ## Next step
 
-The plan waits for the developer's agreement. Then set its status, and start with step 1.
+Step 1: the scenario and its file.
 
 ## In progress
 
@@ -66,11 +66,12 @@ Nothing.
 
 - 2026-12-22 and 2026-12-28: the shape of the file, unknown words as errors, every setting saved, scripts at set times only, the two lists and what is refused, in [the decisions](../../decisions/sim.md) and on [the sim page](../../../docs/sim.md#scenarios-recording-and-replay).
 - 2027-01-01: tried outside the repository. All of it works with `toml` 1.2, which gives the line and the place in it, and keeps a seed of 64 bits. Loading the trial's route took 0.04 ms and 20 s of it with a lidar 6 ms. Four conditions cost 0.02 µs a step.
-- 2027-01-01, a proposal: `serde` is no longer a choice for `sim`. Files and logs are what the crate is for, `toml` was to be a plain dependency anyway, and it needs `serde`.
-- 2027-01-01, a proposal: a script holds `core`'s `Action` itself. The sketch had a type of its own for the goals, which are written otherwise in a file, and that can come with them in 0.4.0.
-- 2027-01-01, a proposal: a run cannot be stepped past its end, or the verdict would change after it was given.
-- 2027-01-01, a proposal: two pass conditions cannot have the same name, or the verdict would not say which one failed.
-- 2027-01-01, a proposal: a value that is not a number fails its condition. In the trial code it passed one that has to hold always, as every comparison with it is false.
+- 2027-01-01, the developer: a robot without a `body` gets one that fits its kind and its size, written out when the file is saved. The sketch gave all of them the same small cylinder, which on a car stands over the rear axle and leaves its front out, so it drives its nose through a wall. Refusing a robot without one was the other way.
+- 2027-01-01, the developer, with the plan: `serde` is no longer a choice for `sim`. Files and logs are what the crate is for, `toml` was to be a plain dependency anyway, and it needs `serde`.
+- 2027-01-01, the developer, with the plan: a script holds `core`'s `Action` itself. The sketch had a type of its own for the goals, which are written otherwise in a file, and that can come with them in 0.4.0.
+- 2027-01-01, the developer, with the plan: a run cannot be stepped past its end, or the verdict would change after it was given.
+- 2027-01-01, the developer, with the plan: two pass conditions cannot have the same name, or the verdict would not say which one failed.
+- 2027-01-01, the developer, with the plan: a value that is not a number fails its condition. In the trial code it passed one that has to hold always, as every comparison with it is false.
 
 ## Tried and dropped
 
@@ -78,4 +79,4 @@ Nothing.
 
 ## Open questions
 
-- What a robot without a `body` gets. Recommended: one that fits its kind and its size, written out when the file is saved. The sketch gave all of them the same small cylinder, which on a car stands over the rear axle and leaves its front out, so it drives its nose through a wall. The other way is to refuse a robot without one, which costs a line in each file.
+None.
