@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-wxeo5x`
 
-**Status:** Draft
+**Status:** Agreed 1 January 2027
 
 **Part of:** [the simulator without a window](../../roadmaps/sim.md), phase 4: G7 of [0.2.0](../../milestones/0.2.md)
 
@@ -64,7 +64,7 @@ A robot carries wheel odometry, an IMU, a GPS and a 2D lidar. Each reads the tru
 
 ## Next step
 
-The plan waits for the developer's agreement.
+Step 1: `Reading` and `Measurement` in `core`.
 
 ## In progress
 
