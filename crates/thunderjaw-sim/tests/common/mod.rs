@@ -1,6 +1,7 @@
 //! Solids and worlds for the tests, at random, and robots to carry a sensor.
 #![allow(dead_code, reason = "each test file uses a part of it")]
 
+pub mod bits;
 pub mod draw;
 pub mod played;
 

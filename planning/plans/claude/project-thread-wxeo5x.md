@@ -36,7 +36,7 @@ CI plays two whole scenarios on every system and holds each to the numbers store
 
 ## Commit points
 
-- [ ] `test(sim): hold two whole runs to stored numbers`: steps 1, 2
+- [x] `test(sim): hold two whole runs to stored numbers`: steps 1, 2
 - [ ] `ci: run the tests in WebAssembly and keep the log of a run that differs`: steps 3, 4
 - [ ] `docs: record the check on every platform`: step 5
 
@@ -48,7 +48,7 @@ CI plays two whole scenarios on every system and holds each to the numbers store
 
 ## Next step
 
-Write `scenarios/everything.toml` and `tests/whole_runs.rs`, steps 1 and 2.
+Run the tests in WebAssembly: `tools/wasm.py`, `tools/wasi.mjs`, `just wasm`, and the jobs in CI, steps 3 and 4.
 
 ## In progress
 
@@ -58,6 +58,7 @@ Nothing.
 
 - 2027-01-01, tried outside the repository with a first draft of the scenario: both runs, in `f32` and `f64`, gave the same numbers on x86-64 and in WebAssembly. They take 3.1 s without `--release`. The platform's sine in the lidar changed the number of the readings in all four.
 - 2027-01-01, by the developer, with the plan: all tests of `core` and `sim` run in WebAssembly, not only the stored numbers. That took 106 s on four cores, 9 s of it for the tests and the rest to build them. It finds what differs there, such as a `usize` of 32 bits.
+- 2027-01-01, the platform's sine planted in the lidar: the numbers for the readings of both runs differ. Run again without it, the logs part at the first scan in `f64`, and in `f32` at the first scan in which rounding shows it, after 7.5 s and 9.9 s.
 - 2027-01-01: three numbers a run and not one, as the core page has it. One more line then says whether the robots, the collisions or the sensors parted.
 - 2027-01-01: Node's WASI starts the tests. The app needs Node already, and it has the engine that Chrome has. Wasmtime would be one more tool to install.
 - 2027-01-01: the log that is kept has no readings, only a number for those of each step. `--again` needs no more.
