@@ -43,7 +43,7 @@
 - [x] `feat(sim): add a world that rays can be cast into`: steps 1 and 2
 - [x] `feat(sim): answer a map's questions in space`: step 3
 - [x] `feat(sim): answer a map's questions in the plane`: step 4
-- [ ] `test(sim): hold the world's answers to the last bit`: step 5
+- [x] `test(sim): hold the world's answers to the last bit`: step 5
 - [ ] `docs: record the simulator's world`: step 6
 
 ## Checks
@@ -56,7 +56,7 @@
 
 ## Next step
 
-The fourth commit point: `tests/same_bits.rs`, as in `core`, run by hand in WebAssembly as well.
+The last commit point: the records. Before it, the speed by hand (criterion 7), and faults planted in the new code.
 
 ## In progress
 
