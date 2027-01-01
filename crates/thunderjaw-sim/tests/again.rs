@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::played::{a_crash, a_log, millis, open, parts, play, random};
+use common::played::{HEAD, a_crash, a_log, millis, open, parts, play, random};
 use common::{Shared, between, nimble, velocity};
 use thunderjaw_core::{Action, Float, Reading, Rng, Time, Transform2, Transform3};
 use thunderjaw_sim::{
@@ -92,11 +92,12 @@ fn mend(log: &mut [u8], place: usize) {
     let (header, blocks, _) = parts(log);
     match blocks.iter().find(|block| block.contains(&place)) {
         Some(block) => {
+            let (head, block) = log[block.clone()].split_at_mut(HEAD);
             // The time as the block begins.
-            let began = log[block.start + 12..block.start + 20].try_into();
-            let began = u64::from_le_bytes(began.expect("it has eight"));
-            let sum = sum(began, &log[block.start + 20..block.end]);
-            log[block.start + 4..block.start + 12].copy_from_slice(&sum);
+            let began = head[4..12].try_into().expect("it has eight");
+            head[12..20].copy_from_slice(&sum(u64::from_le_bytes(began), block));
+            let own = sum(0, &head[..20]);
+            head[20..].copy_from_slice(&own);
         }
         None => {
             let sum = sum(0, &log[header]);
@@ -221,7 +222,13 @@ fn anything_is_read_or_refused(seed: u64, count: usize) {
         for _ in 0..=rng.below(3) {
             // As often in the steps as in the world and the verdict.
             let block = blocks[rng.below(blocks.len() as u64) as usize].clone();
-            let place = block.start + 12 + rng.below(block.len() as u64 - 12) as usize;
+            let place = block.start + 20 + rng.below(block.len() as u64 - 20) as usize;
+            // In the time as it begins, or in the block itself.
+            let place = if place < block.start + HEAD {
+                place - 16
+            } else {
+                place
+            };
             let some = rng.below(256) as u8;
             let byte = [0, 1, 0x7f, 0x80, 0xff, some, log[place] ^ 1];
             other[place] = byte[rng.below(7) as usize];

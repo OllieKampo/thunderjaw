@@ -48,6 +48,11 @@ impl<R: Read + Seek> Source<R> {
 
     fn go(&mut self, place: u64) -> Result<()> {
         self.place = place;
+        if place > self.length {
+            // There is nothing to read, and a file refuses a place that is
+            // far too large.
+            return Ok(());
+        }
         let gone = self.from.seek(SeekFrom::Start(place));
         gone.map(drop).map_err(|error| cannot_read(&error))
     }
@@ -119,6 +124,14 @@ pub(super) struct Block {
     end: u64,
 }
 
+impl Block {
+    /// What an error calls it.
+    fn name(&self) -> String {
+        let began = (self.began - Time::ZERO).as_secs::<f64>();
+        format!("the part that begins at {began} s")
+    }
+}
+
 /// How many bytes come after the index: where it is, and the end of a log.
 const TAIL: u64 = 8 + MAGIC.len() as u64;
 
@@ -133,65 +146,74 @@ pub(super) fn is_closed<R: Read + Seek>(from: &mut Source<R>) -> Result<bool> {
     Ok(from.array()? == Some(*MAGIC))
 }
 
-/// The blocks of a log that was closed, as its index has them.
-pub(super) fn read_index<R: Read + Seek>(from: &mut Source<R>) -> Result<Vec<Block>> {
-    from.go(from.length.saturating_sub(TAIL))?;
-    let place = from.array()?.map_or(0, u64::from_le_bytes);
-    let Some(index) = index_at(from, place)? else {
-        return Err(damaged("its index"));
-    };
-    let ends = index.iter().skip(1).map(|(_, place)| *place).chain([place]);
-    let blocks = index.iter().zip(ends);
-    let blocks = blocks.map(|(&(began, place), end)| Block { began, place, end });
-    Ok(blocks.collect())
-}
-
-/// The index that begins at this byte. None if it does not, or not whole.
-fn index_at<R: Read + Seek>(from: &mut Source<R>, place: u64) -> Result<Option<Vec<(Time, u64)>>> {
-    from.go(place)?;
-    let (zero, sum) = (from.array()?, from.array()?);
-    let size = (from.length.saturating_sub(TAIL)).saturating_sub(from.place);
-    let Some(index) = from.bytes(size)? else {
-        return Ok(None);
-    };
-    let is_whole = zero == Some([0; 4]) && sum == Some(checksum(0, &index).to_le_bytes());
-    Ok(postcard::from_bytes(&index).ok().filter(|_| is_whole))
-}
-
-/// The blocks of a log that was cut off: from one to the next, up to the last
-/// that is there as a whole.
-pub(super) fn find_blocks<R: Read + Seek>(from: &mut Source<R>, first: u64) -> Result<Vec<Block>> {
-    let (mut blocks, mut place) = (Vec::new(), first);
+/// The blocks of a log, and whether it was cut off. If it was, these are the
+/// ones that are there as a whole. The header has just been read.
+pub(super) fn find_blocks<R: Read + Seek>(from: &mut Source<R>) -> Result<(Vec<Block>, bool)> {
+    let first = from.place;
+    let is_closed = is_closed(from)?;
+    if is_closed {
+        from.go(from.length - TAIL)?;
+        let place = from.array()?.map_or(0, u64::from_le_bytes);
+        if let Some(index) = index_at(from, place)? {
+            let ends = index.iter().skip(1).map(|(_, place)| *place).chain([place]);
+            let blocks = index.iter().zip(ends);
+            let blocks = blocks.map(|(&(began, place), end)| Block { began, place, end });
+            return Ok((blocks.collect(), false));
+        }
+    }
+    // It was cut off, maybe where it just looks as if it ended, or its end was
+    // changed. That shows on the way from block to block.
+    let (mut blocks, mut place) = (Vec::<Block>::new(), first);
     loop {
         from.go(place)?;
-        let Some(head) = from.array()?.map(Head::from_bytes) else {
-            break;
+        let Some(head) = from.array()? else {
+            return Ok((blocks, true));
         };
-        let end = place + Head::SIZE as u64 + u64::from(head.length);
-        if head.length == 0 || end > from.length {
-            break;
+        let Some(head) = Head::from_bytes(&head) else {
+            return Err(match &blocks[..] {
+                _ if is_closed => damaged("its index"),
+                [] => damaged("its world"),
+                [_] => damaged("what comes after its world"),
+                [.., last] => damaged(format!("what comes after {}", last.name())),
+            });
+        };
+        if head.length == 0 {
+            return match index_at(from, place)? {
+                _ if is_closed => Err(damaged("its index")),
+                Some(_) => Err(damaged("its last bytes")),
+                None => Ok((blocks, true)),
+            };
+        }
+        let end = from.place + u64::from(head.length);
+        if end > from.length {
+            return Ok((blocks, true));
         }
         let began = head.began;
         blocks.push(Block { began, place, end });
         place = end;
     }
-    match index_at(from, place)? {
-        // It was closed and then changed.
-        Some(_) => Err(damaged("its last bytes")),
-        None => Ok(blocks),
-    }
+}
+
+/// The index that begins at this byte. None if it does not, or not whole.
+fn index_at<R: Read + Seek>(from: &mut Source<R>, place: u64) -> Result<Option<Vec<(Time, u64)>>> {
+    from.go(place)?;
+    let head = from.array()?.and_then(|head| Head::from_bytes(&head));
+    let size = (from.length.saturating_sub(TAIL)).saturating_sub(from.place);
+    let (Some(head), Some(index)) = (head, from.bytes(size)?) else {
+        return Ok(None);
+    };
+    let is_whole = head.checksum == Head::checksum(&index, head.began);
+    Ok(postcard::from_bytes(&index).ok().filter(|_| is_whole))
 }
 
 pub(super) fn read_block<R: Read + Seek, T: Float>(
     from: &mut Source<R>,
     block: &Block,
 ) -> Result<VecDeque<Record<'static, T>>> {
-    let broken = || {
-        let begins = (block.began - Time::ZERO).as_secs::<f64>();
-        damaged(format!("the part that begins at {begins} s"))
-    };
+    let broken = || damaged(block.name());
     from.go(block.place)?;
-    let head = from.array()?.map(Head::from_bytes).ok_or_else(broken)?;
+    let head = from.array()?.and_then(|head| Head::from_bytes(&head));
+    let head = head.ok_or_else(broken)?;
     let size = block.end.saturating_sub(from.place);
     let bytes = from.bytes(size)?.ok_or_else(broken)?;
     if size != u64::from(head.length) || head.checksum != Head::checksum(&bytes, head.began) {

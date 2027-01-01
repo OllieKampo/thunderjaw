@@ -491,3 +491,39 @@ impl From<thunderjaw_core::Error> for Error {
         Self::Core(error)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Error;
+    use std::error::Error as _;
+    use std::num::ParseFloatError;
+
+    /// An error of somebody's own, with the one that led to it.
+    #[derive(Debug)]
+    struct NoSpeed(ParseFloatError);
+
+    impl std::fmt::Display for NoSpeed {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "the motor gives no speed")
+        }
+    }
+
+    impl std::error::Error for NoSpeed {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            Some(&self.0)
+        }
+    }
+
+    #[test]
+    fn what_led_to_an_error_is_told_wherever_it_happened() {
+        let behind = "a hand".parse::<f64>().expect_err("it is no number");
+        let error = Error::outside(NoSpeed(behind)).within("the robot rover".to_owned());
+        assert_eq!(
+            error.to_string(),
+            "the robot rover: the motor gives no speed"
+        );
+        let source = error.source().map(ToString::to_string);
+        assert_eq!(source.as_deref(), Some("invalid float literal"));
+        assert!(Error::EndsTooSoon.source().is_none());
+    }
+}

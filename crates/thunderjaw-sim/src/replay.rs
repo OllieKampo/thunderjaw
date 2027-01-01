@@ -9,8 +9,8 @@ use crate::record::format::{FORMAT, Record, Step};
 use crate::{BodyState, Error, Header, Report, Result, Verdict, World};
 pub use again::{Comparison, Difference, What};
 use read::{
-    Block, Source, damaged, find_blocks, is_closed, place, read_block, read_header, read_index,
-    read_opening, version,
+    Block, Source, damaged, find_blocks, is_closed, place, read_block, read_header, read_opening,
+    version,
 };
 use std::borrow::Cow;
 use std::collections::VecDeque;
@@ -103,19 +103,15 @@ impl<R: Read + Seek, T: Float> Replay<R, T> {
             return Err(damaged("its header"));
         }
         let header = read_header(&opening.header)?;
-        let first = from.place;
-        let was_cut_off = !is_closed(&mut from)?;
-        let blocks = match was_cut_off {
-            false => read_index(&mut from)?,
-            true => find_blocks(&mut from, first)?,
-        };
+        let (blocks, was_cut_off) = find_blocks(&mut from)?;
         let Some(world) = blocks.first() else {
             return Err(Error::EndsTooSoon);
         };
-        let world = read_block(&mut from, world)
-            .ok()
-            .and_then(|mut world| world.pop_front());
-        let Some(Record::Start(start)) = world else {
+        let mut world = read_block(&mut from, world).map_err(|error| match error {
+            Error::Damaged { .. } => damaged("its world"),
+            other => other,
+        })?;
+        let Some(Record::Start(start)) = world.pop_front() else {
             return Err(damaged("its world"));
         };
         let (world, frames) = place(start)?;
@@ -152,8 +148,9 @@ impl<R: Read + Seek, T: Float> Replay<R, T> {
 
     /// The next step, or none at the end.
     ///
-    /// A block that was changed since it was written is refused. To go on
-    /// behind it, [`seek`](Self::seek) a later time.
+    /// If the block that it is in was changed since it was written, this says
+    /// so however often it is called. To go on behind it, [`seek`](Self::seek)
+    /// a later time.
     pub fn step(&mut self) -> Result<Option<Entry<T>>> {
         loop {
             match self.loaded.pop_front() {
@@ -185,9 +182,11 @@ impl<R: Read + Seek, T: Float> Replay<R, T> {
 
     fn load(&mut self, block: usize) -> Result<()> {
         self.loaded.clear();
-        self.next = self.blocks.len().min(block + 1);
+        self.next = block;
         if let Some(block) = self.blocks.get(block) {
             self.loaded = read_block(&mut self.from, block)?;
+            // Not before, or the next step would be one behind a damaged block.
+            self.next += 1;
         }
         Ok(())
     }
@@ -276,8 +275,9 @@ impl<R, T: Float> Replay<R, T> {
         self.was_cut_off
     }
 
-    /// How the run went. None if it was stopped before its end or the log was
-    /// cut off, and for a simulation that had nothing to pass.
+    /// How the run went. None if it was stopped before its end, if the log was
+    /// cut off before this was written, and for a simulation that had nothing
+    /// to pass.
     pub fn verdict(&self) -> Option<&Verdict<T>> {
         self.verdict.as_ref()
     }

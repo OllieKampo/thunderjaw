@@ -203,8 +203,12 @@ impl<W: Write, T: Float> Recorder<W, T> {
 
         let place = self.written;
         let index = postcard::to_allocvec(&self.blocks).expect("it is only numbers");
-        self.write(&0_u32.to_le_bytes())?;
-        self.write(&checksum(0, &index).to_le_bytes())?;
+        let head = Head {
+            length: 0,
+            began: self.now,
+            checksum: Head::checksum(&index, self.now),
+        };
+        self.write(&head.to_bytes())?;
         self.write(&index)?;
         // Last, where a reader looks first.
         self.write(&place.to_le_bytes())?;

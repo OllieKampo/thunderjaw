@@ -2,14 +2,35 @@
 
 use super::Shared;
 use super::draw::Draw;
-use std::io::Cursor;
+use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use thunderjaw_core::{Action, Duration, Float, FrameTree, Rng, RobotId, VelocityCommand};
 use thunderjaw_sim::{BodyState, Error, Keep, Replay, Report, Run, Scenario};
 
-pub type Log<T> = Replay<Cursor<Vec<u8>>, T>;
+pub type Log<T> = Replay<InMemory, T>;
 
 pub fn open<T: Float>(log: &[u8]) -> Result<Log<T>, Error> {
-    Replay::open(Cursor::new(log.to_vec()))
+    Replay::open(InMemory(Cursor::new(log.to_vec())))
+}
+
+/// Bytes that are read as a file is, which refuses a place that is too large
+/// for it.
+pub struct InMemory(Cursor<Vec<u8>>);
+
+impl Read for InMemory {
+    fn read(&mut self, to: &mut [u8]) -> io::Result<usize> {
+        self.0.read(to)
+    }
+}
+
+impl Seek for InMemory {
+    fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+        match to {
+            SeekFrom::Start(place) if i64::try_from(place).is_err() => {
+                Err(io::ErrorKind::InvalidInput.into())
+            }
+            _ => self.0.seek(to),
+        }
+    }
 }
 
 pub fn millis(millis: i64) -> Duration {
@@ -143,6 +164,10 @@ pub fn a_log() -> Vec<u8> {
     play(&a_crash::<f64>(), Keep::default(), 1).log
 }
 
+/// How many bytes stand before those of a block: its length, the time as it
+/// begins, a checksum of both of these, and one of those three.
+pub const HEAD: usize = 28;
+
 /// Where the parts of a log are, found by nothing but the lengths in it: the
 /// header, each block with its first byte and the one after it, and the index.
 pub fn parts(log: &[u8]) -> (std::ops::Range<usize>, Vec<std::ops::Range<usize>>, usize) {
@@ -153,7 +178,7 @@ pub fn parts(log: &[u8]) -> (std::ops::Range<usize>, Vec<std::ops::Range<usize>>
     let header = 21..21 + length(9);
     let (mut blocks, mut at) = (Vec::new(), header.end);
     while length(at) > 0 {
-        blocks.push(at..at + 20 + length(at));
+        blocks.push(at..at + HEAD + length(at));
         at = blocks[blocks.len() - 1].end;
     }
     (header, blocks, at)

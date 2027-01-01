@@ -3,12 +3,16 @@
 //! ```text
 //! TJLOG, format number       9 bytes
 //! header                     length, checksum, then TOML: who wrote it, the names, the scenario
-//! a block with the world     length, checksum, first time, then the record
+//! a block with the world     a head, then the record
 //! blocks of about a second   the same, with the records one after the other
 //! a block with the verdict   the same
-//! index                      length 0, checksum, then the time and the place of every block
+//! index                      a head of length 0, then the time and the place of every block
 //! the end                    the place of the index, TJLOG
 //! ```
+//!
+//! A head is the length, the time as the block begins, a checksum of that time
+//! and of the block, and one of these three. So a length that was changed is
+//! told from a log that was cut off.
 //!
 //! Lengths are `u32`, and checksums, times and places have 64 bits, all with
 //! the lowest byte first. The records and the index are in postcard. A length
@@ -151,17 +155,19 @@ pub(crate) struct Step<'a, T: Float> {
     pub(crate) truth: Option<Cow<'a, [BodyState<T>]>>,
 }
 
-/// What stands before each block.
+/// What stands before each block, and before the index.
 pub(crate) struct Head {
+    /// Zero before the index, which ends where the log does.
     pub(crate) length: u32,
-    /// Of the time and the block.
-    pub(crate) checksum: u64,
     /// The time as the block begins. Its steps come after it.
     pub(crate) began: Time,
+    /// Of the time and the block.
+    pub(crate) checksum: u64,
 }
 
 impl Head {
-    pub(crate) const SIZE: usize = 20;
+    /// With its own checksum, which comes last.
+    pub(crate) const SIZE: usize = 28;
 
     /// None if the block is too long for its length to be written.
     pub(crate) fn of(block: &[u8], began: Time) -> Option<Self> {
@@ -176,30 +182,35 @@ impl Head {
         checksum(began.as_nanos() as u64, block)
     }
 
-    pub(crate) fn from_bytes(bytes: [u8; Self::SIZE]) -> Self {
-        let (length, rest) = bytes.split_first_chunk().expect("it has 20 bytes");
-        let (checksum, began) = rest.split_first_chunk().expect("it has 16 bytes");
-        Self {
+    /// None if it is not as it was written.
+    pub(crate) fn from_bytes(bytes: &[u8; Self::SIZE]) -> Option<Self> {
+        let (length, rest) = bytes.split_first_chunk()?;
+        let (began, rest) = rest.split_first_chunk()?;
+        let (checksum, own) = rest.split_first_chunk()?;
+        let is_whole = own == self::checksum(0, &bytes[..20]).to_le_bytes();
+        is_whole.then(|| Self {
             length: u32::from_le_bytes(*length),
+            began: Time::from_nanos(i64::from_le_bytes(*began)),
             checksum: u64::from_le_bytes(*checksum),
-            began: Time::from_nanos(i64::from_le_bytes(began.try_into().expect("it has 8"))),
-        }
+        })
     }
 
     pub(crate) fn to_bytes(&self) -> [u8; Self::SIZE] {
         let mut bytes = [0; Self::SIZE];
         bytes[..4].copy_from_slice(&self.length.to_le_bytes());
-        bytes[4..12].copy_from_slice(&self.checksum.to_le_bytes());
-        bytes[12..].copy_from_slice(&self.began.as_nanos().to_le_bytes());
+        bytes[4..12].copy_from_slice(&self.began.as_nanos().to_le_bytes());
+        bytes[12..20].copy_from_slice(&self.checksum.to_le_bytes());
+        let own = self::checksum(0, &bytes[..20]);
+        bytes[20..].copy_from_slice(&own.to_le_bytes());
         bytes
     }
 }
 
 /// A checksum of some bytes, and of a number that comes before them.
 ///
-/// It takes eight bytes at a time, for a [`Fingerprint`], which takes each by
-/// itself, would add a quarter to what a log costs. Each of its steps can be
-/// undone, so bytes that differ in one bit never have the same sum.
+/// It takes eight bytes at a time. A [`Fingerprint`] takes each by itself, and
+/// that would be a large part of what a log costs. Each step of this one can
+/// be undone, so bytes that differ in one bit never have the same sum.
 pub(crate) fn checksum(first: u64, bytes: &[u8]) -> u64 {
     /// 2^64 by the golden ratio, which spreads each bit over many.
     const FACTOR: u64 = 0x9e37_79b9_7f4a_7c15;

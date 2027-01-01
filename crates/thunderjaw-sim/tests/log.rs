@@ -2,9 +2,9 @@
 
 mod common;
 
-use common::played::{Played, Step, a_crash, a_log, millis, open, parts, play, random};
+use common::played::{HEAD, Played, Step, a_crash, a_log, millis, open, parts, play, random};
 use common::{Shared, between, nimble};
-use std::io::{Cursor, ErrorKind, Write};
+use std::io::{BufWriter, Cursor, ErrorKind, Write};
 use thunderjaw_core::{Duration, Float, Rng, Time, Transform2, Transform3};
 use thunderjaw_sim::{Entry, Error, Keep, Lidar2, Recorder, Replay, Run, Scenario};
 
@@ -194,20 +194,20 @@ fn a_log_that_was_cut_off_opens_up_to_its_last_whole_block() {
     }
 }
 
-/// Opens a log and reads all of it.
-fn read_all(log: &[u8]) -> Result<usize, Error> {
+/// Opens a log and reads all of it. Gives how many steps there are, and whether
+/// it was cut off.
+fn read_all(log: &[u8]) -> Result<(usize, bool), Error> {
     let mut log = open::<f64>(log)?;
     let mut count = 0;
     while log.step()?.is_some() {
         count += 1;
     }
-    assert!(!log.was_cut_off());
-    Ok(count)
+    Ok((count, log.was_cut_off()))
 }
 
 /// Changes one bit, and looks at the error that it gives.
 fn flip(log: &mut [u8], bit: usize) {
-    let (_, blocks, index) = parts(log);
+    let (_, blocks, _) = parts(log);
     let (header, place) = (parts(log).0, bit / 8);
     log[place] ^= 1 << (bit % 8);
     let error = read_all(log).expect_err("a bit is another one");
@@ -222,7 +222,6 @@ fn flip(log: &mut [u8], bit: usize) {
         _ if place < blocks[2].end => "the log was damaged in the part that begins at 1 s",
         _ if place < blocks[3].end => "the log was damaged in the part that begins at 2 s",
         _ if place < blocks[4].end => "the log was damaged in the part that begins at 2.5 s",
-        _ if place < index + 12 => "the log was damaged in its index",
         _ if place < log.len() - 5 => "the log was damaged in its index",
         _ => "the log was damaged in its last bytes",
     };
@@ -232,11 +231,13 @@ fn flip(log: &mut [u8], bit: usize) {
 #[test]
 fn one_bit_that_changed_is_told_with_its_place() {
     let mut log = a_log();
-    assert_eq!(read_all(&log), Ok(10));
+    assert_eq!(read_all(&log), Ok((10, false)));
     for place in 0..log.len() {
         // Another bit in each byte.
         flip(&mut log, 8 * place + place * 5 % 8);
     }
+    // All of the last ones, which say where the index is.
+    (8 * (log.len() - 13)..8 * log.len()).for_each(|bit| flip(&mut log, bit));
 }
 
 #[test]
@@ -245,6 +246,113 @@ fn every_bit_that_changed_is_told_with_its_place() {
     let mut log = a_log();
     for bit in 0..8 * log.len() {
         flip(&mut log, bit);
+    }
+}
+
+/// Cuts a log off at some places, changes one bit at a time and looks at what
+/// that gives.
+fn flip_what_was_cut_off(is_quick: bool) {
+    let log = a_log();
+    let (_, blocks, index) = parts(&log);
+    let [second, third] = [2, 3].map(|block| blocks[block].start);
+    let heads = || blocks.iter().map(|block| block.start).chain([index]);
+    let is_in_a_head = |place| heads().any(|start| (start..start + HEAD).contains(&place));
+    // Of most places only one in seven, and of that one bit.
+    let bits = |bit: &usize| !is_quick || is_in_a_head(bit / 8) || bit % 57 == 0;
+    for (cut, whole) in [
+        // At the end of a part.
+        (third, third),
+        // In a part, whose head is there.
+        (second + HEAD + 9, second + HEAD),
+        // In the head of one.
+        (third + HEAD - 1, third),
+        (index + HEAD + 3, index + HEAD),
+    ] {
+        let mut log = log[..cut].to_vec();
+        let before = read_all(&log);
+        assert!(before.as_ref().is_ok_and(|(_, was_cut_off)| *was_cut_off));
+        for bit in (0..8 * cut).filter(bits) {
+            log[bit / 8] ^= 1 << (bit % 8);
+            let after = read_all(&log);
+            log[bit / 8] ^= 1 << (bit % 8);
+            if bit / 8 >= whole {
+                // What is not there as a whole is lost anyway.
+                assert_eq!(after, before, "bit {bit} of {cut} bytes");
+                continue;
+            }
+            let told = after.expect_err("a bit is another one").to_string();
+            if is_in_a_head(bit / 8) {
+                let before = heads().take_while(|start| start + HEAD <= bit / 8).count();
+                let wanted = [
+                    "its world",
+                    "what comes after its world",
+                    "what comes after the part that begins at 0 s",
+                    "what comes after the part that begins at 1 s",
+                    "what comes after the part that begins at 2 s",
+                    "what comes after the part that begins at 2.5 s",
+                ];
+                assert_eq!(told, format!("the log was damaged in {}", wanted[before]));
+            }
+        }
+    }
+}
+
+#[test]
+fn one_bit_that_changed_is_not_taken_for_the_place_of_a_cut() {
+    flip_what_was_cut_off(true);
+}
+
+#[test]
+#[ignore = "takes long without --release"]
+fn every_bit_that_changed_is_not_taken_for_the_place_of_a_cut() {
+    flip_what_was_cut_off(false);
+}
+
+#[test]
+fn a_damaged_part_is_told_of_until_somebody_goes_behind_it() {
+    let Played { mut log, steps, .. } = play(&a_crash::<f64>(), Keep::default(), 1);
+    let (_, blocks, _) = parts(&log);
+    log[blocks[2].start + HEAD + 40] ^= 1;
+    let mut log = open::<f64>(&log).expect("its first and last parts are well");
+    let part = "the part that begins at 1 s".to_owned();
+    let damaged = Error::Damaged { part };
+    for step in &steps[..4] {
+        let entry = log.step().expect("it is as it was written");
+        same_step(&entry.expect("it is there"), step);
+    }
+    for _ in 0..3 {
+        assert_eq!(log.step().err(), Some(damaged.clone()));
+    }
+    assert_eq!(log.seek(Time::ZERO + millis(1500)), Err(damaged.clone()));
+    assert_eq!(log.step().err(), Some(damaged));
+    log.seek(Time::ZERO + millis(2250))
+        .expect("this part is well");
+    let entry = log.step().expect("it is as it was written");
+    same_step(&entry.expect("it is there"), &steps[8]);
+}
+
+#[test]
+fn a_log_that_was_cut_off_after_the_word_that_ends_one_is_no_other() {
+    let scenario = a_crash::<f64>();
+    let taken = Shared::default();
+    let mut run = Run::new(scenario).expect("it makes sense");
+    run.record(taken.clone(), Keep::default())
+        .expect("there is room");
+    for _ in 0..6 {
+        run.step().expect("nothing goes wrong");
+        run.note("TJLOG", 1.0);
+    }
+    run.finish().expect("nothing goes wrong");
+    run.close_log().expect("there is room");
+    let log = taken.taken();
+    let ends = (0..log.len()).filter(|end| log[..*end].ends_with(b"TJLOG"));
+    // The first one is where it begins.
+    let ends: Vec<_> = ends.skip(1).collect();
+    assert_eq!(ends.len(), 6);
+    for end in ends {
+        let (_, blocks, _) = parts(&log);
+        let count = if end < blocks[2].start { 0 } else { 4 };
+        assert_eq!(read_all(&log[..end]), Ok((count, true)));
     }
 }
 
@@ -346,12 +454,12 @@ fn what_is_no_log_of_this_type_is_refused_with_the_reason() {
 
 #[test]
 fn a_reader_that_fails_is_told_of() {
-    struct Broken(Cursor<Vec<u8>>, u64);
+    /// It can be read so many times.
+    struct Broken(Cursor<Vec<u8>>, usize);
     impl std::io::Read for Broken {
         fn read(&mut self, to: &mut [u8]) -> std::io::Result<usize> {
-            if self.0.position() >= self.1 {
-                return Err(std::io::Error::other("the cable is out"));
-            }
+            let left = self.1.checked_sub(1);
+            self.1 = left.ok_or_else(|| std::io::Error::other("the cable is out"))?;
             self.0.read(to)
         }
     }
@@ -361,11 +469,12 @@ fn a_reader_that_fails_is_told_of() {
         }
     }
     let log = a_log();
-    for good in [0, 9, 200, log.len() as u64 - 30] {
-        let broken = Broken(Cursor::new(log.clone()), good);
-        let error = Replay::<_, f64>::open(broken)
-            .err()
-            .expect("it cannot be read");
+    let open = |good| Replay::<_, f64>::open(Broken(Cursor::new(log.clone()), good));
+    let count = (0..).find(|good| open(*good).is_ok()).expect("it is a log");
+    // The header, the end, the index, the world, and the last and first part.
+    assert_eq!(count, 15);
+    for good in 0..count {
+        let error = open(good).err().expect("it cannot be read");
         assert!(matches!(
             &error,
             Error::LogNotRead {
@@ -429,12 +538,14 @@ fn a_full_disk_ends_the_log_and_not_the_run() {
     assert_eq!(log.ends(), Time::ZERO + millis(1000));
     while log.step().expect("it is as it was written").is_some() {}
 
-    // Full at the last moment.
-    let disk = on(whole - 1);
-    let mut run = Run::new(scenario).expect("it makes sense");
-    run.record(disk, Keep::default()).expect("there is room");
-    run.finish().expect("all steps are made");
-    assert!(run.close_log().is_err_and(|error| is_full(&error)));
+    // Full at the last moment, and also if all of it is written only then.
+    for buffer in [0, 1 << 20] {
+        let disk = BufWriter::with_capacity(buffer, on(whole - 1));
+        let mut run = Run::new(scenario.clone()).expect("it makes sense");
+        run.record(disk, Keep::default()).expect("there is room");
+        run.finish().expect("all steps are made");
+        assert!(run.close_log().is_err_and(|error| is_full(&error)));
+    }
 }
 
 /// The log of a run that nobody takes a part in.
