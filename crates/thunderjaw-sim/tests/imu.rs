@@ -4,8 +4,8 @@ mod common;
 
 use common::{Puppet, alone, between, listen, nimble, spread, velocity};
 use thunderjaw_core::{
-    Duration, Float, GRAVITY, ImuNoise, ImuSample, Rng, Rotation, Solid, Transform2, Transform3,
-    Twist3, Vector3,
+    Duration, Float, GRAVITY, ImuNoise, ImuSample, Measurement, Rng, Rotation, Solid, Transform2,
+    Transform3, Twist3, Vector3,
 };
 use thunderjaw_sim::{Imu, World};
 
@@ -344,38 +344,38 @@ fn each_one_has_a_bias_of_its_own_from_the_start() {
             gyroscope: noise([0.0, 0.0, gyroscope]),
             accelerometer: noise([0.0, 0.0, accelerometer]),
         };
-        let start = nimble(Transform2::identity());
-        let (mut simulation, rover) = alone::<T>(World::new(), STEP, 1, start);
-        let biases: Vec<[f64; 6]> = (0..2000)
-            .map(|i| {
+        // Ten robots with a thousand each.
+        let mut biases: Vec<[f64; 6]> = Vec::new();
+        for seed in 0..10 {
+            let start = nimble(Transform2::identity());
+            let (mut simulation, rover) = alone::<T>(World::new(), STEP, seed, start);
+            for i in 0..1000 {
                 let here = Transform3::identity();
                 let imu = simulation.mount(rover, &i.to_string(), here, 500.0, imu);
-                imu.expect("it can be mounted")
-            })
-            .collect::<Vec<_>>()
-            .into_iter()
-            .map({
-                let first = simulation.step().expect("nothing is wrong").clone();
-                let second = simulation.step().expect("nothing is wrong").clone();
-                move |imu| {
-                    // The same in every reading.
-                    let both = [&first, &second].map(|report| {
-                        let reading = report.readings_of(imu).next();
-                        parts(reading.expect("it reads in every step").value)
-                    });
-                    assert_eq!(both[0], both[1]);
-                    let (turn, push) = both[0];
+                imu.expect("it can be mounted");
+            }
+            let mut read = || -> Vec<[f64; 6]> {
+                let report = simulation.step().expect("nothing is wrong");
+                let readings = report.readings.iter().map(|(_, reading)| {
+                    let sample = ImuSample::from_reading(&reading.value);
+                    let (turn, push) = parts(sample.expect("all are IMUs"));
                     let push = push - Vector3::z() * GRAVITY;
                     [turn.x, turn.y, turn.z, push.x, push.y, push.z]
-                }
-            })
-            .collect();
+                });
+                readings.collect()
+            };
+            let first = read();
+            // The same in every reading.
+            assert_eq!(first, read());
+            biases.extend(first);
+        }
+        assert_eq!(biases.len(), 10_000);
         for axis in 0..6 {
             let wanted = if axis < 3 { gyroscope } else { accelerometer };
             let (mean, deviation) = spread(biases.iter().map(|bias| bias[axis]));
-            assert!(mean.abs() < 0.08 * wanted, "{mean} along {axis}");
+            assert!(mean.abs() < 0.03 * wanted, "{mean} along {axis}");
             let off = (deviation / wanted - 1.0).abs();
-            assert!(off < 0.05, "{deviation} along {axis}, and not {wanted}");
+            assert!(off < 0.03, "{deviation} along {axis}, and not {wanted}");
         }
     }
     check::<f32>();

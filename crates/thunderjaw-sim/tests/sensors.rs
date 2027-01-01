@@ -428,8 +428,8 @@ fn a_report_gives_no_reading_to_who_asks_for_something_else() {
     assert_eq!(other.interval(probe), Some(STEP));
 }
 
-/// Gives the number of its reading, and at some of them none, something that
-/// is not valid, or an error.
+/// Gives the number of its reading, and at some of them none or something
+/// that is not valid.
 struct Moody;
 
 impl Sensor for Moody {
@@ -460,6 +460,55 @@ fn a_sensor_can_have_nothing_to_tell_but_nothing_that_is_not_valid() {
         "number 1 of `numbers` is NaN, and must be finite"
     );
     assert_eq!(simulation.step().err(), Some(Error::StoppedHalfway));
+}
+
+/// Breaks after so many calls of `follow`, or so many of `sense`.
+struct Breaks {
+    follows: u32,
+    senses: u32,
+}
+
+impl Sensor for Breaks {
+    type Output = Vec<f64>;
+    type State = [u32; 2];
+
+    fn follow(&self, [follows, _]: &mut [u32; 2], _: &Scene, _: &mut Rng) -> Result<()> {
+        *follows += 1;
+        fails_if("follow", *follows > self.follows)
+    }
+
+    fn sense(&self, count: &mut [u32; 2], _: &Scene, _: &mut Rng) -> Result<Option<Vec<f64>>> {
+        count[1] += 1;
+        fails_if("read", count[1] > self.senses)?;
+        Ok(None)
+    }
+}
+
+fn fails_if(what: &'static str, it_does: bool) -> Result<()> {
+    let who = "a broken sensor";
+    match it_does {
+        true => Err(Error::CannotObey { who, what }),
+        false => Ok(()),
+    }
+}
+
+#[test]
+fn a_sensor_that_fails_ends_the_simulation() {
+    // It reads in every other step.
+    for (follows, senses, steps, what) in [(3, 9, 3, "follow"), (9, 2, 5, "read")] {
+        let (mut simulation, rover) = with_one(1);
+        let hz = 0.5 / STEP.as_secs::<f64>();
+        let breaks = Breaks { follows, senses };
+        let mounted = simulation.mount(rover, "breaks", Transform3::identity(), hz, breaks);
+        mounted.expect("it can be mounted");
+        for _ in 0..steps {
+            simulation.step().expect("nothing is wrong yet");
+        }
+        let who = "a broken sensor";
+        let wanted = Error::CannotObey { who, what };
+        assert_eq!(simulation.step().err(), Some(wanted));
+        assert_eq!(simulation.step().err(), Some(Error::StoppedHalfway));
+    }
 }
 
 #[test]
