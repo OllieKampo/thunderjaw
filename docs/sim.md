@@ -37,6 +37,7 @@ sensor/
 ├── detector.rs     detections with misses and false alarms
 ├── beacon.rs     range and bearing to known landmarks
 └── joints.rs       JointEncoders for any robot with joints (0.4.0), and foot contact for dynamic robots
+radio.rs         Radio: messages between robots that can be late, lost or out of range, and a count of them (0.11.0, decided 1 January 2027)
 scenario.rs      Scenario: world, robots, sensors and seed, read from TOML, with a script of timed commands, disturbances and pass conditions
 check.rs         Check: a measure, a limit and when it counts; Verdict
 fingerprint.rs   one number for the state of a whole simulation
@@ -298,6 +299,19 @@ faults = { delay = 0.03, jitter = 0.02, loss = 0.05 }
 - **How a run still repeats.** Late readings wait in a queue ordered by arrival time, then sensor, then a count. Each sensor draws its faults from a stream of its own, so switching them off leaves its noise as it was.
 - **What is refused** before the first step: a delay or a jitter below zero, and a loss outside 0 to 1. The trial code took a loss of 5.0 and dropped every reading without a word.
 - **Off with one switch.** A sensor without a `faults` entry has none, and the runner's `--no-faults` turns off those that a file sets.
+
+## Radio between robots (`radio.rs`)
+
+Release 0.11.0. **Decided (1 January 2027):** a scenario can put a radio between its robots, which is off by default. Studies of robot teams that explore with limited communication need messages that can fail, and a robot that works but is not heard.
+
+- **What goes through it.** Every message from one robot to another: what robots [tell each other](nav.md#what-robots-tell-each-other-sharers), and messages of a program's own. Those are plain bytes, to one robot or to all, such as a bid for a task.
+- **What can be set.** The range, what a wall costs, random loss, a delay and a data rate, in a `[radio]` section of the scenario.
+- **Where it is.** In `sim`, which has the walls, the clock and the random streams. The server in [`link`](link.md) passes messages through the same radio, so robots driven by one program and by several are treated alike. `link` still depends on `core` alone.
+- **What it counts.** For each pair of robots, the messages and the bytes sent, heard and lost, and the longest time that one did not hear the other. The log keeps the counts, and a pass condition or the lab can use them.
+- **How a run still repeats.** Each pair draws from a stream of its own in each direction, which goes by the robots' names. Late messages wait in a queue, as late readings do.
+- **Limits.** It decides for each message whether and when it arrives. It does not model waves, or robots that disturb each other by sending at the same time.
+
+Settled when 0.11.0 opens: what a wall costs, which may be a part of the range or decibels in a model of signal strength. The world says today whether a way is free, and not how many walls stand in it, so that question is new as well.
 
 ## Scenarios, recording and replay
 

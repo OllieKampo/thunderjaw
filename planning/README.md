@@ -92,12 +92,13 @@ These are deferred on purpose, so that 1.0.0 stays reachable. Each is an additio
 | `tracking` | Interacting multiple models, JPDA |
 | `cloud` | Generalised ICP, NDT, PLY and PCD files |
 | `mapping` | Elevation maps for legged robots, octree storage, graph-based maps (proposal) |
-| `slam` | 3D lidar SLAM, lidar-inertial odometry, `faer` in place of the crate's own sparse solver if maps outgrow it, robots that work out from what they see where they stand to each other (decided 25 December 2026) |
+| `slam` | 3D lidar SLAM, lidar-inertial odometry, `faer` in place of the crate's own sparse solver if maps outgrow it, robots that work out from what they see where they stand to each other (decided 25 December 2026), and with that, robots that hand each other pieces of their graphs and join them (decided 1 January 2027) |
 | `planning` | Hybrid A\*, state lattices, further local planners |
 | `control` | Model predictive control |
 | `dynamics` | Contact between robots and between a robot's own parts, closed kinematic loops, model-based leg control and hand-built gaits |
 | `gym` | More robots and tasks; Thunderjaw's own PPO, on a borrowed neural-network crate (decided 19 December 2026) |
 | `link` | Fleet-level commands |
+| `sim`, `mapping`, `nav` | Buildings with several levels, joined by stairs or ramps, with a map and an Explorer for each level, and a radio that loses more through a floor (decided 1 January 2027) |
 | `lab` | A process protocol so programs in any language can be scored: each trial's parameters and seed go in, its scores come out (decided 19 December 2026) |
 
 The Python package continues after 1.0.0 as well. Its own 1.0.0 comes once it has had outside use, as decided on 14 December 2026. A Python client for `link` comes earlier, in 0.11.0, for the Fleet demo (decided 21 December 2026).

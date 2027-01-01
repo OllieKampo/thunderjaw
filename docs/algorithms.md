@@ -50,7 +50,7 @@ The loop first closes at 0.4.0, a robot first walks at 0.7.0, and from 0.10.0 a 
 | 0.8.0 | Environments, batched stepping, randomisation, the velocity-tracking task | A walking policy trained in Thunderjaw |
 | 0.9.0 | 3D lidar and depth camera; moving obstacles, with person-shaped movers; nearest-neighbour index, voxel downsampling, outlier removal, normals, RANSAC planes, clustering, ICP, scan-to-cloud and depth-to-cloud conversion; occupancy grid, voxel map, ray traversal, distance field; dynamic window local planner, fed tracked obstacles with velocities; Pareto search in lab | A map built from lidar at known poses, and planning on that map. Objects picked out of a point cloud |
 | 0.10.0 | Monte Carlo localisation, IMU-levelled scans, scan matching, pose graph, Gauss-Newton and Levenberg-Marquardt, loop closure, the 2D pipeline; SLAM as the Navigator's pose and map source; the frontier Explorer | A robot that maps a place it has never seen and navigates it using only its own sensors |
-| 0.11.0 | Commands, telemetry, sessions, outside clock control; shared frontiers between Explorers | Several robots commanded by an outside program |
+| 0.11.0 | Commands, telemetry, sessions, outside clock control; shared frontiers between Explorers; a radio between robots that loses messages | Several robots commanded by an outside program, and a team that explores while it cannot always hear each other |
 | 1.0.0 | None | The same set, frozen and documented |
 
 ## What the planned set can build

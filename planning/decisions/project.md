@@ -4,6 +4,8 @@ Choices that constrain later work, newest first. This file covers the project as
 
 Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
 
+2027-01-01 · Buildings with several levels are listed as work for after 1.0.0, with levels joined by stairs or ramps, a map and an Explorer for each level, and a radio that loses more through a floor. Ground robots stay on one level until then. It touches `sim`, `mapping` and `nav`. Leaving it out of the plan was the alternative. Proposal accepted.
+
 2026-12-27 · Thunderjaw uses no part of aloy, the developer's general-purpose library, so that the two projects stay distinct. Point clouds get an index and a disjoint set of their own ([perception](perception.md)), Python takes only Thunderjaw's own transforms, and the whole lab stays here. This replaces the entries of 23 and 24 December 2026 on another library. At the developer's word, older entries no longer name aloy, and one about it alone is gone. Their old wording is in the git history. The developer's own decision.
 
 2026-12-27 · The developer publishes 0.1.0 by hand, since crates.io lets CI publish a crate only after a person has. From 0.2.0 CI does it, without a stored token. The tag follows the publish, so a fault found there can still be mended. Proposal accepted.

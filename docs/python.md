@@ -45,8 +45,8 @@ As proposed, the training dependencies of the RSL-RL adapter are an optional ext
 | `thunderjaw.gym` | Step batched environments, define a task over batched arrays, train through the RSL-RL adapter | Batched observations, actions and rewards, in `f32` |
 | `thunderjaw.cloud` | Call every processing and registration function | N×3 point arrays |
 | `thunderjaw.mapping` | Build, update and query the map types | Grid and voxel snapshots |
-| `thunderjaw.slam` | Run localisation, scan matching, the pose graph and the full pipeline | Poses and graph edges |
-| `thunderjaw.link` | Start the command server on a simulation; from 0.11.0, also connect to one as a client, command its robots and read their status (decided 21 December 2026) | None |
+| `thunderjaw.slam` | Run localisation, scan matching, the pose graph and the full pipeline, and read the kept scans (decided 1 January 2027) | Poses, graph edges and kept scans |
+| `thunderjaw.link` | Start the command server on a simulation; from 0.11.0, also connect to one as a client, command its robots and read their status (decided 21 December 2026), and send messages from robot to robot (decided 1 January 2027) | None |
 | `thunderjaw.lab` | Define and run experiments over scenarios, Rust objectives or Python functions, and read every trial's results | Trial parameters and scores |
 
 Three things stay Rust-only: `no_std` use, the quadruped's robot loop linked as a library, and per-environment callbacks inside batched training.
