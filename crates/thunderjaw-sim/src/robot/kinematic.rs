@@ -100,7 +100,7 @@ pub trait Drive<T: Float = f64>: Send {
 /// while touches.is_empty() {
 ///     rover.advance(&world, step, &mut touches)?;
 /// }
-/// assert!((rover.state().pose.translation.x - 1.7_f64).abs() < 1e-6);
+/// assert!((rover.state().pose.translation.x - 1.7_f64).abs() < 1e-5);
 /// assert_eq!(rover.state().velocity().norm(), 0.0);
 /// # Ok::<(), thunderjaw_sim::Error>(())
 /// ```
@@ -186,7 +186,7 @@ impl<D: Drive<T>, T: Float> Robot<T> for Kinematic<D, T> {
         // A steady velocity leads along an arc, which `travel` follows
         // exactly.
         let met_before = touches.len();
-        let pose = world.travel(&self.body, &now.pose, &(twist * seconds), touches)?;
+        let pose = world.travel(&self.body, &now.pose, &twist, step, touches)?;
         let twist = match touches.len() == met_before {
             true => twist,
             false => Twist3::zero(),

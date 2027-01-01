@@ -1,13 +1,13 @@
-//! What a ray and a body met, written and read back with the `serde` feature
+//! What rays, bodies and robots met, and more, written and read back with the `serde` feature
 //! on.
 #![cfg(feature = "serde")]
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::fmt::Debug;
-use thunderjaw_core::{Point3, Solid, Transform3, Twist3, Vector3};
+use thunderjaw_core::{Duration, Point3, RobotId, Solid, Time, Transform3, Twist3, Vector3};
 use thunderjaw_sim::{
-    Ackermann, BodyState, DiffDrive, Limits, Omni, RayHit, SolidId, Touch, World,
+    Ackermann, BodyState, Collision, DiffDrive, Limits, Omni, RayHit, SolidId, Touch, World,
 };
 
 /// Writes a value and reads it again, which gives the same one.
@@ -39,10 +39,21 @@ fn what_a_body_ran_into_comes_back_as_it_was() {
     let body = Solid::block([0.4, 0.4, 0.4], 0.0, 0.0, 0.0);
     let ahead = Twist3::planar(5.0, 0.3, 0.1);
     let mut touches = Vec::new();
-    let end = world.travel(&body, &Transform3::identity(), &ahead, &mut touches);
+    let end = world.travel(
+        &body,
+        &Transform3::identity(),
+        &ahead,
+        Duration::from_secs(1.0),
+        &mut touches,
+    );
     assert!(end.is_ok() && touches.len() == 1);
     let touch: Touch = touches[0];
     comes_back(&touch);
+    comes_back(&Collision {
+        time: Time::from_nanos(123_456_789),
+        robot: RobotId(3),
+        touch,
+    });
 }
 
 #[test]

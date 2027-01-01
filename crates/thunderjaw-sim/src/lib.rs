@@ -16,13 +16,16 @@
 
 mod clock;
 mod error;
+mod fingerprint;
 mod geom;
 mod robot;
+mod simulation;
 mod world;
 
 pub use clock::{Clock, Pacer};
 pub use error::{Error, Result};
 pub use robot::{Ackermann, BodyState, DiffDrive, Drive, Kinematic, Limits, Omni, Robot};
+pub use simulation::{Collision, Report, Simulation};
 pub use world::{RayHit, SolidId, Touch, World};
 
 /// Runs the README's example as a test.

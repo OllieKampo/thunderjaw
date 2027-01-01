@@ -42,7 +42,7 @@ Robots drive through the world on a fixed clock: on two wheels, like a car, and 
 - [x] `feat(sim): find what stops a body on its way`: step 1
 - [x] `feat(sim): add the clock and the pacer`: step 2
 - [x] `feat(sim): add robots that drive in three ways`: step 3
-- [ ] `feat(sim): step a simulation and report collisions`: steps 4 and 5
+- [x] `feat(sim): step a simulation and report collisions`: steps 4 and 5
 - [ ] `perf(sim): time a step`: step 6
 - [ ] `docs: record the clock and the robots`: step 7
 
@@ -55,7 +55,7 @@ Robots drive through the world on a fixed clock: on two wheels, like a car, and 
 
 ## Next step
 
-The fourth commit point: `simulation.rs`, with `tests/collisions.rs` and the stored fingerprints.
+The fifth commit point: `benches/step.rs` and `just bench`.
 
 ## In progress
 
@@ -72,7 +72,8 @@ Nothing.
 - 2027-01-01: a car has a speed and an acceleration of its own and no limit on its turn, for its steering is that limit. The trial code had one and never read it. Nor did anything read a wheel's radius, so it waits for the odometry.
 - 2027-01-01: `criterion` (0.8.2) for the benchmarks of every crate. It compares a run with the last one and says whether a change is more than noise. `divan` has had no release since April 2025, and `gungraun` needs Valgrind, which does not run on Windows.
 - 2027-01-01: parry's `query::contact` was right about whether two shapes overlap in all of 480,000 pairs, upright, lying and leaning. Apart, its distance was off by up to 15 µm.
-
+- 2027-01-01: a robot leaves a gap of one or two micrometres. Right at a solid, rounding decided whether it overlapped, and one round robot in 1000 could not turn where it had bumped. With the gap, none of 64,000 was held.
+- 2027-01-01: `closest_points` and not `contact` tells whether a robot is still within 1 cm. `contact` gives nothing for one in 1000 pairs that all but touch, and a robot that pushed on was then reported in every step.
 - 2027-01-01: a change that is too quick is shared out as well, so both speeds arrive together. Each at its own pace, as in the trial code, a robot that swaps speed for turn can go beyond its wheels' limit on the way.
 - 2027-01-01: LaValle in place of Siegwart. The book is free to read online, and gives both models about the frames used here.
 - 2027-01-01: between two looks a corner may brush past another by half of what the robot goes in a step, 1 mm at 1 m/s and 2 ms. A look at every distance on the way would close that, and was not built.
