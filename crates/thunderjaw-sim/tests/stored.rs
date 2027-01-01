@@ -7,8 +7,8 @@ use serde::de::DeserializeOwned;
 use std::fmt::Debug;
 use thunderjaw_core::{Duration, Point3, RobotId, Solid, Time, Transform3, Twist3, Vector3};
 use thunderjaw_sim::{
-    Ackermann, BodyState, Collision, DiffDrive, Gps, Imu, Lidar2, Limits, Omni, Outage, RayHit,
-    SolidId, Touch, WheelOdometry, World,
+    Ackermann, BodyState, Collision, DiffDrive, Faults, Gps, Imu, Lidar2, Limits, Omni, Outage,
+    RayHit, SolidId, Touch, WheelOdometry, World,
 };
 
 /// Writes a value and reads it again, which gives the same one.
@@ -119,4 +119,16 @@ fn a_sensors_settings_come_back_as_they_were() {
     let text = serde_json::to_string(&gps).expect("it can be written");
     let misspelt = text.replace("level_noise", "levle_noise");
     assert!(serde_json::from_str::<Gps>(&misspelt).is_err());
+
+    let faults = Faults {
+        delay: Duration::from_millis(30),
+        jitter: Duration::from_nanos(20_000_001),
+        loss: 0.05,
+    };
+    comes_back(&faults);
+    comes_back(&Faults::<f32>::default());
+    let text = serde_json::to_string(&faults).expect("it can be written");
+    assert_eq!(text, r#"{"delay":0.03,"jitter":0.020000001,"loss":0.05}"#);
+    let misspelt = text.replace("loss", "lost");
+    assert!(serde_json::from_str::<Faults>(&misspelt).is_err());
 }

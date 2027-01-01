@@ -1,12 +1,15 @@
 //! What sensors share: how one is written, what it may look at, and how it
 //! is mounted on a robot.
 
+mod fault;
 mod gps;
 mod imu;
 mod lidar;
 mod odometry;
 
 use crate::{BodyState, Result, Robot, World};
+pub(crate) use fault::Delivery;
+pub use fault::Faults;
 pub use gps::{Gps, Outage};
 pub use imu::Imu;
 pub use lidar::Lidar2;
@@ -226,6 +229,7 @@ pub(crate) struct Mounted<T: Float> {
     /// How many steps were made when it was mounted.
     pub(crate) since: i64,
     pub(crate) noise: Rng,
+    pub(crate) delivery: Delivery<T>,
     pub(crate) sensor: Box<dyn AnySensor<T>>,
 }
 

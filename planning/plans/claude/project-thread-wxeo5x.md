@@ -34,7 +34,7 @@ A reading of any sensor can arrive late, or not at all, as on a real robot. It i
 1. **Late and lost readings** (`sensor/fault.rs`, `sensor.rs`, `simulation.rs`, `error.rs`).
    - `Faults<T>` has `delay` and `jitter`, each a `Duration`, and `loss`. By default all are zero.
    - `Simulation::set_faults(sensor, faults)` checks and sets them, and `switch_faults(on)` is the switch, on from the start.
-   - Each sensor has a queue of its own, which keeps its memory. Because nothing overtakes, a new reading goes to the back with the later of its own arrival and that of the one before it. After every step those at the front that have arrived go into the report. A sensor without faults, and with nothing on its way, skips the queue.
+   - Each sensor has a queue of its own, which keeps its memory. A new reading goes to the back. After every step those at the front that have arrived go into the report, and the first that has not holds up the rest, so nothing overtakes. A sensor without faults, and with nothing on its way, skips the queue.
    - The draws come from `seed.named("rover/gps").named("faults")`, the jitter's and the loss's for every reading, also if one of them is zero.
    - Tests in `tests/faults.rs`: criteria 1 to 7, with the GPS, a lidar and a sensor of the test's own.
 2. **Stored readings and a benchmark.** A row `late` in `tests/same_bits.rs`, and a late IMU in `benches/sense.rs`.
@@ -42,7 +42,7 @@ A reading of any sensor can arrive late, or not at all, as on a real robot. It i
 
 ## Commit points
 
-- [ ] `feat(sim): deliver readings late, or not at all`: step 1
+- [x] `feat(sim): deliver readings late, or not at all`: step 1
 - [ ] `perf(sim): time late readings, and store what they give`: step 2
 - [ ] `docs: record late and lost readings`: step 3
 
@@ -54,7 +54,7 @@ A reading of any sensor can arrive late, or not at all, as on a real robot. It i
 
 ## Next step
 
-Step 1.
+Step 2.
 
 ## In progress
 
