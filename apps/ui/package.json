@@ -1,0 +1,41 @@
+{
+  "name": "thunderjaw-ui",
+  "description": "The front end of the Thunderjaw app: it draws what Rust sends and passes on what the person does.",
+  "private": true,
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "build": "vite build",
+    "format": "biome check --write",
+    "lint": "biome check --error-on-warnings",
+    "test": "vitest run --project unit",
+    "types": "tsc",
+    "window": "vitest run --project window --no-file-parallelism"
+  },
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "^6.0.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.2",
+    "@fontsource/barlow-condensed": "^6.0.2",
+    "@tauri-apps/api": "2.13",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^22.20.8",
+    "@types/pngjs": "^6.0.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "happy-dom": "^21.0.4",
+    "pngjs": "^7.0.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

@@ -61,7 +61,7 @@ class Release:
 
 
 def output(*command: str) -> str:
-    result = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE, text=True)
+    result = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE, encoding="utf-8")
     if result.returncode != 0:
         sys.exit(result.returncode)
     return result.stdout.strip()

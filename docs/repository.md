@@ -11,7 +11,7 @@ One Cargo workspace holds the published crates, the app and everything that test
 ```text
 thunderjaw/
 ├── Cargo.toml              workspace members, the one version every crate carries, shared dependency versions, lints
-├── AGENTS.md               map of the repository, commands and rules; crates/, apps/desktop/ and python/ add their own
+├── AGENTS.md               map of the repository, commands and rules; crates/, apps/ and python/ add their own
 ├── crates/
 │   ├── thunderjaw-core/
 │   ├── thunderjaw-filters/
@@ -29,9 +29,9 @@ thunderjaw/
 │   ├── thunderjaw-lab/
 │   └── thunderjaw/         umbrella crate
 ├── apps/
-│   ├── shell/              shared Rust crate: Tauri commands, frame encoding
+│   ├── shell/              shared Rust crate: frame encoding, and which frame goes to the window when; without Tauri
 │   ├── ui/                 shared front-end package: 3D view, plots, panels, video export from Replay
-│   ├── desktop/            the one Tauri app: a workspace each for estimation, planning, mapping and simulator
+│   ├── desktop/            the one Tauri app, with its commands: a workspace each for estimation, planning, mapping and simulator
 │   └── web/                the Planner race built for the browser (0.4.0)
 ├── demos/                  unpublished crate: the headline demos as whole programs, and the program that plays them (decided 25 December 2026)
 ├── python/                 the Python package and its binding crate, shown under Python bindings
@@ -97,7 +97,9 @@ The `wasm32` column is the target, not a result. For `sim` and `dynamics` it dep
 
 `serde` is left out of the table because every crate offers it as an optional feature.
 
-The binding crate under `python/` is left out of the table because it is not published. It uses every crate above with `pyo3` and `numpy`, and no published crate depends on it or on either of those two. The demos crate is left out for the same reason. It uses Thunderjaw through the umbrella crate, and the binding crate uses it.
+The two crates under `apps/` are left out of the table because they are not published. They share the workspace's one lock file, so the app and a program in the same checkout use the same versions. The window's crate needs a newer Rust than the published crates promise, and Node and a web view to be built, so `just check` and the check on the oldest Rust leave it out, and `just check-app` checks it (decided 1 January 2027).
+
+The binding crate under `python/` is left out of the table because it is not published. It uses every crate in the table with `pyo3` and `numpy`, and no published crate depends on it or on either of those two. The demos crate is left out for the same reason. It uses Thunderjaw through the umbrella crate, and the binding crate uses it.
 
 ## What is public
 

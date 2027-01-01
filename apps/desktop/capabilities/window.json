@@ -1,0 +1,6 @@
+{
+  "identifier": "window",
+  "description": "All that the window may ask of Rust: the app's own commands.",
+  "windows": ["main"],
+  "permissions": ["allow-open", "allow-drawn", "allow-tell"]
+}

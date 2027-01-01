@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Thunderjaw",
+  "identifier": "io.github.olliekampo.thunderjaw",
+  "build": { "frontendDist": "../ui/dist" },
+  "app": {
+    "windows": [
+      {
+        "title": "Thunderjaw",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 800,
+        "minHeight": 500
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": { "active": false }
+}

@@ -60,6 +60,37 @@ jobs:
       # passes on Linux, macOS and Windows.
       - run: uvx --from rust-just just check
 
+  app:
+    name: App (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each has a web view of its own. macos.yml has the third.
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/ui/package.json
+          cache: npm
+          cache-dependency-path: apps/ui/package-lock.json
+      - uses: Swatinem/rust-cache@v2
+      - name: Install the web view that the window is drawn by
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev xvfb
+      - run: uvx --from rust-just just check-app
+      - name: Keep the pictures of the window
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: window-${{ matrix.os }}
+          path: target/window
+          if-no-files-found: ignore
+          retention-days: 14
+
   oldest:
     name: Oldest Rust version
     runs-on: ubuntu-latest

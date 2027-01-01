@@ -47,5 +47,20 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/ui/package.json
+          cache: npm
+          cache-dependency-path: apps/ui/package-lock.json
       - uses: Swatinem/rust-cache@v2
       - run: uvx --from rust-just just check
+      # In the same job, since a second Mac is hard to get.
+      - run: uvx --from rust-just just check-app
+      - name: Keep the pictures of the window
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: window-macos-latest
+          path: target/window
+          if-no-files-found: ignore
+          retention-days: 14

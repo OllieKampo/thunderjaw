@@ -1,8 +1,11 @@
 [workspace]
 resolver = "3"
-# crates/ holds the published crates, one folder each. The app, the demos
-# and the Python binding crate join the workspace as they are built.
-members = ["crates/*"]
+# crates/ holds the published crates, one folder each, and apps/ the app. The
+# demos and the Python binding crate join the workspace as they are built.
+members = ["crates/*", "apps/shell", "apps/desktop"]
+# The window needs Node and, on Linux, the packages of a web view. A plain
+# `cargo build` and every recipe but those for the app leave it out.
+default-members = ["crates/*", "apps/shell"]
 # sketches/ is the frozen trial code behind the API sketches, a workspace
 # of its own that no check here builds.
 exclude = ["sketches"]
@@ -24,6 +27,8 @@ authors = ["Ollie Kampo"]
 # Our own crates, at the version above: `just rules` refuses another. A crate
 # on crates.io is found by its version, and here by its path.
 thunderjaw-core = { path = "crates/thunderjaw-core", version = "0.2.0", default-features = false }
+# Not published: what the app's window runs behind it.
+thunderjaw-shell = { path = "apps/shell", version = "0.2.0" }
 # Every result is the same on every platform, so both choices matter.
 # libm-force takes sin, exp and the rest from the libm crate everywhere.
 # Without the default features, "std" is off: it brings matrix kernels that
