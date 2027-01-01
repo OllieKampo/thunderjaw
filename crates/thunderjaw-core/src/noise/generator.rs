@@ -8,6 +8,10 @@
 //!   distribution" (1964), as given there.
 //! - A Poisson count and a random order follow Knuth, "The Art of Computer
 //!   Programming", volume 2, sections 3.4.1 and 3.4.2.
+//! - A name becomes a key by the cascade of Bellare, Canetti and Krawczyk,
+//!   "Pseudorandom functions revisited: the cascade construction and its
+//!   concrete security" (1996). It is sound where no input begins another,
+//!   so the length of the name goes first.
 
 use super::layers::{EDGES, HEIGHTS};
 use crate::Float;
@@ -20,19 +24,35 @@ use rand_chacha::rand_core::{Rng as _, SeedableRng};
 /// would take thousands of years to come this far.
 const CHILD_KEY: u128 = 1 << 67;
 
+/// Where the key is that a part of a name leads to: one block on, so that a
+/// name and a number never lead to the same.
+const NAME_KEY: u128 = CHILD_KEY + 16;
+
+/// A key for another generator: 32 bytes of this key's stream, from this word
+/// of 32 bits on.
+fn key_at(key: [u8; 32], stream: u64, word: u128) -> [u8; 32] {
+    let mut words = ChaCha8Rng::from_seed(key);
+    words.set_stream(stream);
+    words.set_word_pos(word);
+    let mut key = [0; 32];
+    words.fill_bytes(&mut key);
+    key
+}
+
 /// The source of every random draw in Thunderjaw, started from a seed.
 ///
 /// A seed gives the same draws on every platform and in every release that
 /// does not say otherwise in its changelog. A clone gives the same draws as
 /// the original from here on. For draws of its own, a sensor, a robot or an
-/// environment gets a [`child`](Self::child).
+/// environment gets a child, by its [name](Self::named) or by a
+/// [number](Self::child).
 ///
 /// ```
 /// use thunderjaw_core::Rng;
 ///
 /// let run = Rng::new(42);
-/// let mut lidar = run.child(0);
-/// let mut wheels = run.child(1);
+/// let mut lidar = run.named("rover/lidar");
+/// let mut wheels = run.named("rover/wheels");
 ///
 /// // A range of 4 m that is measured with a deviation of 2 cm.
 /// let range = lidar.gaussian(4.0, 0.02);
@@ -70,11 +90,39 @@ impl Rng {
     /// other, whatever the order in which they draw. A child has children of
     /// its own.
     pub fn child(&self, index: u64) -> Self {
-        let mut words = ChaCha8Rng::from_seed(self.key);
-        words.set_stream(index);
-        words.set_word_pos(CHILD_KEY);
-        let mut key = [0; 32];
-        words.fill_bytes(&mut key);
+        Self::from_key(key_at(self.key, index, CHILD_KEY))
+    }
+
+    /// The generator of one sensor, robot or environment, by its name.
+    ///
+    /// As with a [`child`](Self::child), it depends on this one's seed and on
+    /// the name alone. A number says where something stands in a list, so
+    /// taking the first sensor out gives every other one the noise of the
+    /// one before it. With names, each keeps its own.
+    ///
+    /// ```
+    /// use thunderjaw_core::Rng;
+    ///
+    /// let run = Rng::new(42);
+    /// let mut before = run.named("rover/lidar");
+    /// let _ = run.named("rover/gps").uniform::<f64>();
+    /// let mut after = run.named("rover/lidar");
+    /// assert_eq!(before.uniform::<f64>(), after.uniform::<f64>());
+    /// ```
+    ///
+    /// Two names do not lead to the same generator, nor do a name and a
+    /// number, or the name `ab` and the child `b` of a child `a`. Only chance
+    /// could give two of them the same key, which has 256 bits.
+    pub fn named(&self, name: &str) -> Self {
+        let bytes = name.as_bytes();
+        let step = |key, number| key_at(key, number, NAME_KEY);
+        let key = bytes
+            .chunks(8)
+            .fold(step(self.key, bytes.len() as u64), |key, part| {
+                let mut number = [0; 8];
+                number[..part.len()].copy_from_slice(part);
+                step(key, u64::from_le_bytes(number))
+            });
         Self::from_key(key)
     }
 
@@ -210,6 +258,8 @@ impl Rng {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
+    use std::format;
 
     #[test]
     fn the_words_are_those_of_the_published_algorithm() {
@@ -239,6 +289,31 @@ mod tests {
         assert!(draws.next().is_none());
         words.sort_unstable();
         assert!(words.windows(2).all(|w| w[0] != w[1]), "a word came twice");
+    }
+
+    #[test]
+    fn no_two_names_or_numbers_lead_to_the_same_generator() {
+        let run = Rng::new(7);
+        let mut keys = BTreeSet::new();
+        let mut add = |rng: Rng| assert!(keys.insert(rng.key), "{:?} came twice", rng.key);
+        add(run.clone());
+        for number in 0..100_000 {
+            add(run.child(number));
+            add(run.named(&format!("robot {number}/lidar")));
+        }
+        // One name begins another, or differs only by zeros at its end, or
+        // is another with a child, or has the bytes of a number.
+        let names = ["", "a", "ab", "a\0", "a\0\0\0\0\0\0\0", "\0", "\u{1}"];
+        let longer = ["abcdefgh", "abcdefghijklmnop", "abcdefgh\0"];
+        names
+            .into_iter()
+            .chain(longer)
+            .for_each(|name| add(run.named(name)));
+        add(run.named("").named(""));
+        add(run.named("a").named("b"));
+        add(run.named("abcdefgh").named("ijklmnop"));
+        add(run.named("a").child(1));
+        add(run.child(1).named("a"));
     }
 
     #[test]

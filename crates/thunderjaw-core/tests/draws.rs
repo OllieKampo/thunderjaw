@@ -3,7 +3,7 @@
 
 mod draw_table;
 
-use draw_table::{DRAWS, Draws};
+use draw_table::{DRAWS, Draws, NAMED};
 use thunderjaw_core::nalgebra::{self, RealField};
 use thunderjaw_core::{Float, Gaussian, Matrix, Rng, Vector};
 
@@ -36,6 +36,16 @@ fn numbers_and_counts_are_those_of_the_second_program() {
         let mut list = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
         generator(row).shuffle(&mut list);
         assert_eq!(list, row.shuffled);
+    }
+}
+
+#[test]
+fn a_name_leads_where_the_second_program_goes() {
+    for (seed, names, wanted) in NAMED {
+        let run = Rng::new(*seed);
+        let mut rng = names.iter().fold(run, |parent, name| parent.named(name));
+        let found = [(); 4].map(|()| rng.uniform::<f64>());
+        assert_eq!(found, *wanted, "{names:?} from {seed}");
     }
 }
 
@@ -387,15 +397,17 @@ fn a_gaussian_takes_a_normal_draw_for_each_number() {
 #[test]
 fn a_child_is_the_same_whatever_its_parent_has_drawn() {
     let first = |mut rng: Rng| [(); 4].map(|()| rng.uniform::<f64>());
+    let children = |parent: &Rng| {
+        let numbered = [0, 1, u64::MAX].map(|index| first(parent.child(index)));
+        let named = ["", "gps", "rover/lidar"].map(|name| first(parent.named(name)));
+        (numbered, named)
+    };
     let mut parent = Rng::new(11);
-    let children = [0, 1, u64::MAX].map(|index| first(parent.child(index)));
+    let before = children(&parent);
     for _ in 0..10_000 {
         parent.gaussian(0.0, 1.0);
     }
-    assert_eq!(
-        children,
-        [0, 1, u64::MAX].map(|index| first(parent.child(index)))
-    );
+    assert_eq!(children(&parent), before);
     // A clone goes on from where the original is.
     assert_eq!(first(parent.clone()), first(parent));
 }

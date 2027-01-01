@@ -5,6 +5,7 @@
 
 use serde::{Serialize, de::DeserializeOwned};
 use std::fmt::Debug;
+use thunderjaw_core::{Action, ClockCommand, Command, RobotId};
 use thunderjaw_core::{CameraIntrinsics, DepthImage, Duration, LaserScan};
 use thunderjaw_core::{CellState, Shape, Solid};
 use thunderjaw_core::{Detection, ImuNoise, ImuSample, PositionFix, TrackId, TrackedObject};
@@ -115,6 +116,143 @@ fn motion_comes_back() {
     let mut way = path(Some(vec![0.1, 0.2, 0.3]));
     way.poses = vec![level; 3];
     assert_casts!(way, Path);
+}
+
+/// One command of every kind.
+fn commands<T: Float>() -> [Command<T>; 6] {
+    let tell = |action| Command::Robot {
+        robot: RobotId(300),
+        action,
+    };
+    [
+        tell(Action::Velocity(command())),
+        tell(Action::Stop),
+        Command::Clock(ClockCommand::Pause),
+        Command::Clock(ClockCommand::Resume),
+        Command::Clock(ClockCommand::Advance(Duration::from_nanos(20_000_001))),
+        Command::Clock(ClockCommand::Speed(untidy(0.5))),
+    ]
+}
+
+#[test]
+fn commands_come_back() {
+    fn check<T: Float>() {
+        commands::<T>().iter().for_each(|command| {
+            comes_back(command);
+        });
+    }
+    check::<f32>();
+    check::<f64>();
+    for command in commands() {
+        assert_casts!(command, Command);
+    }
+    assert_casts!(Action::Velocity(command()), Action);
+    assert_casts!(Action::Stop, Action);
+}
+
+#[test]
+fn an_older_log_still_says_the_same() {
+    // The bytes hold the place of each kind in its list. If this fails, a kind
+    // was put before another, and every stored log would be misread.
+    let robot = RobotId(3);
+    let velocity = VelocityCommand {
+        turn: 1.0_f32,
+        ..Default::default()
+    };
+    let action = Action::Velocity(velocity);
+    let one = 1.0_f32.to_le_bytes();
+    let half = 0.5_f64.to_le_bytes();
+    let check = |command: Command<f32>, bytes: &[u8]| {
+        assert_eq!(postcard::to_allocvec(&command).unwrap(), bytes);
+        assert_eq!(postcard::from_bytes(bytes), Ok(command));
+    };
+    let clock = |command, bytes: &[u8]| check(Command::Clock(command), bytes);
+
+    let bytes = [&[0, 3, 0][..], &[0; 12], &one].concat();
+    check(Command::Robot { robot, action }, &bytes);
+    let action = Action::Stop;
+    check(Command::Robot { robot, action }, &[0, 3, 1]);
+    clock(ClockCommand::Pause, &[1, 0]);
+    clock(ClockCommand::Resume, &[1, 1]);
+    let advance = ClockCommand::Advance(Duration::from_nanos(5));
+    clock(advance, &[1, 2, 10]);
+    let bytes = [&[1, 3][..], &half].concat();
+    clock(ClockCommand::Speed(0.5), &bytes);
+}
+
+#[test]
+fn a_script_says_what_a_robot_should_do() {
+    #[derive(serde::Deserialize, Debug)]
+    #[serde(bound = "")]
+    struct Entry<T: Float> {
+        order: Action<T>,
+    }
+
+    fn check<T: Float>() {
+        // As the design writes them in a scenario file.
+        let entry: Entry<T> = read("order = { velocity = { forward = 0.5, turn = 0.5 } }").unwrap();
+        let half = T::lit(0.5);
+        let wanted = VelocityCommand {
+            forward: half,
+            turn: half,
+            ..Default::default()
+        };
+        assert_eq!(entry.order, Action::Velocity(wanted));
+        let entry: Entry<T> = read("order = \"stop\"").unwrap();
+        assert_eq!(entry.order, Action::Stop);
+
+        for (order, wanted) in [
+            (
+                "\"go\"",
+                "unknown variant `go`, expected `velocity` or `stop`",
+            ),
+            (
+                "{ velocity = { forwards = 1 } }",
+                "unknown field `forwards`",
+            ),
+            ("{ velocity = { turn = nan } }", "number 1 of `turn` is NaN"),
+        ] {
+            let found = refused::<Entry<T>>(&format!("order = {order}"));
+            assert!(found.starts_with(wanted), "{found}");
+        }
+    }
+    check::<f32>();
+    check::<f64>();
+}
+
+#[test]
+fn commands_are_checked_as_they_are_read() {
+    let found: Command = read("clock = { speed = 2 }").unwrap();
+    assert_eq!(found, Command::Clock(ClockCommand::Speed(2.0)));
+    let found: Command = read("robot = { robot = 1, action = \"stop\" }").unwrap();
+    let (robot, action) = (RobotId(1), Action::Stop);
+    assert_eq!(found, Command::Robot { robot, action });
+    for (text, wanted) in [
+        (
+            "clock = { speed = 0 }",
+            "number 1 of `speed` is 0, and must be above zero",
+        ),
+        (
+            "clock = { speed = inf }",
+            "number 1 of `speed` is inf, and must be finite",
+        ),
+        (
+            "clock = { advance = -1 }",
+            "number 1 of `advance` is -1, and must be zero or more",
+        ),
+        ("clock = \"stop\"", "unknown variant `stop`"),
+        ("time = \"pause\"", "unknown variant `time`"),
+        ("robot = { action = \"stop\" }", "missing field `robot`"),
+    ] {
+        let found = refused::<Command>(text);
+        assert!(found.starts_with(wanted), "{found}");
+    }
+    let more = "{\"robot\": {\"robot\": 1, \"action\": \"stop\", \"when\": 2}}";
+    let found = serde_json::from_str::<Command>(more).expect_err("it is not valid");
+    assert!(
+        found.to_string().starts_with("unknown field `when`"),
+        "{found}"
+    );
 }
 
 fn imu<T: Float>() -> ImuSample<T> {

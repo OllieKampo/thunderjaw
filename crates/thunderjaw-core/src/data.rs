@@ -1,10 +1,11 @@
 //! The plain data that the crates hand each other: how a robot moves, what
-//! its sensors see, and its joints.
+//! its sensors see, its joints, and what it is told to do.
 //!
 //! The fields are public, so a value that a program made itself has not been
 //! checked. Each type has a `validate` that says what is wrong with one, and
 //! a stored value goes through it as it is read.
 
+mod command;
 #[cfg(feature = "alloc")]
 mod joints;
 mod motion;
@@ -12,6 +13,7 @@ mod sensing;
 #[cfg(feature = "serde")]
 mod stored;
 
+pub use command::{Action, ClockCommand, Command, RobotId};
 #[cfg(feature = "alloc")]
 pub use joints::{JointCommand, JointState};
 #[cfg(feature = "alloc")]
