@@ -50,10 +50,13 @@ export class Driver {
     const driver = new Driver(app, port);
     try {
       await driver.until("the app answers", () => driver.#ask("GET", "/status"));
-      const session = await driver.#ask("POST", "/session", { capabilities: {} });
+      // A script that runs while the page is loaded never answers, and the app
+      // runs one to start a session. Each is given up soon, and not after the
+      // 30 s of the standard, and asked again.
+      const session = await driver.until("it starts a session", () =>
+        driver.#ask("POST", "/session", { capabilities: {} }, 3_000),
+      );
       driver.#session = `/session/${(session as { sessionId: string }).sessionId}`;
-      // A script that runs while the page is loaded never answers. It is given
-      // up soon, and not after the 30 s of the standard, and asked again.
       await driver.#ask("POST", `${driver.#session}/timeouts`, { script: 2_000 });
       await driver.until("there is something in the window", () =>
         driver.page<boolean>("return document.getElementById('app')?.hasChildNodes()"),
@@ -123,11 +126,17 @@ export class Driver {
     );
   }
 
-  async #ask(method: string, path: string, body?: unknown): Promise<unknown> {
+  async #ask(
+    method: string,
+    path: string,
+    body?: unknown,
+    patience = PATIENCE,
+  ): Promise<unknown> {
     const answer = await fetch(this.#address + path, {
       method,
       headers: { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(patience),
     });
     const { value } = (await answer.json()) as { value: unknown };
     if (!answer.ok) {
