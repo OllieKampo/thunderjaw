@@ -35,6 +35,11 @@ lint:
 test crate="":
     cargo test {{ if crate == "" { "--workspace --exclude thunderjaw-app" } else if crate == "umbrella" { "-p thunderjaw" } else { "-p thunderjaw-" + crate } }} --all-features
 
+# Time the hot paths: `just bench`, `just bench sim`, or those with a word in
+# their names, `just bench sim "in the open"`. Each is compared with its last run.
+bench crate="" name="":
+    cargo bench {{ if crate == "" { "--workspace --exclude thunderjaw-app" } else { "-p thunderjaw-" + crate } }} --all-features --bench "*" -- "{{ name }}"
+
 # Run the tests on the oldest Rust version the crates support. It builds
 # everything again, so `check` leaves it out and CI gives it a job.
 oldest:

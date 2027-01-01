@@ -1,8 +1,21 @@
-//! What a ray met, written and read back with the `serde` feature on.
+//! What rays, bodies and robots met, and more, written and read back with the `serde` feature
+//! on.
 #![cfg(feature = "serde")]
 
-use thunderjaw_core::{Point3, Solid, Vector3};
-use thunderjaw_sim::{RayHit, SolidId, World};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use std::fmt::Debug;
+use thunderjaw_core::{Duration, Point3, RobotId, Solid, Time, Transform3, Twist3, Vector3};
+use thunderjaw_sim::{
+    Ackermann, BodyState, Collision, DiffDrive, Limits, Omni, RayHit, SolidId, Touch, World,
+};
+
+/// Writes a value and reads it again, which gives the same one.
+fn comes_back<V: Serialize + DeserializeOwned + PartialEq + Debug>(value: &V) {
+    let text = serde_json::to_string(value).expect("it can be written");
+    let back: V = serde_json::from_str(&text).expect("it can be read");
+    assert_eq!(back, *value, "{text}");
+}
 
 #[test]
 fn what_a_ray_met_comes_back_as_it_was() {
@@ -12,10 +25,63 @@ fn what_a_ray_met_comes_back_as_it_was() {
     for along in [Vector3::new(1.0, 0.1, 0.0), -Vector3::z()] {
         let hit = world.cast_ray(&Point3::new(0.0, 0.0, 0.3), &along, 10.0);
         let hit: RayHit = hit.expect("the ray is fine").expect("it meets something");
-        let text = serde_json::to_string(&hit).expect("it can be written");
-        let back: RayHit = serde_json::from_str(&text).expect("it can be read");
-        assert_eq!(back, hit, "{text}");
+        comes_back(&hit);
     }
     let number = serde_json::to_string(&SolidId::GROUND).expect("it can be written");
     assert_eq!(number, "4294967295");
+}
+
+#[test]
+fn what_a_body_ran_into_comes_back_as_it_was() {
+    let mut world = World::new();
+    let wall = Solid::block([0.2, 4.0, 1.0], 3.0, 0.0, 0.1);
+    world.add(wall).expect("it makes sense");
+    let body = Solid::block([0.4, 0.4, 0.4], 0.0, 0.0, 0.0);
+    let ahead = Twist3::planar(5.0, 0.3, 0.1);
+    let mut touches = Vec::new();
+    let end = world.travel(
+        &body,
+        &Transform3::identity(),
+        &ahead,
+        Duration::from_secs(1.0),
+        &mut touches,
+    );
+    assert!(end.is_ok() && touches.len() == 1);
+    let touch: Touch = touches[0];
+    comes_back(&touch);
+    comes_back(&Collision {
+        time: Time::from_nanos(123_456_789),
+        robot: RobotId(3),
+        touch,
+    });
+}
+
+#[test]
+fn a_drives_settings_and_a_state_come_back_as_they_were() {
+    let limits = Limits {
+        speed: 0.1,
+        acceleration: 0.2,
+        turn: 0.3,
+        turn_acceleration: 0.7,
+    };
+    let wheels = DiffDrive {
+        wheel_base: 0.31,
+        limits,
+    };
+    comes_back(&wheels);
+    comes_back(&Omni { limits });
+    comes_back(&Ackermann::<f64>::default());
+    comes_back(&Ackermann::<f32>::default());
+    let mut state = BodyState::at_rest(Transform3::from_translation(0.1, 0.2, 0.3));
+    state.twist = Twist3::planar(0.1, 0.0, 0.7);
+    state.acceleration = Vector3::new(0.1, 0.2, 0.0);
+    comes_back(&state);
+
+    // A name that is misspelt counts as none.
+    let text = serde_json::to_string(&wheels).expect("it can be written");
+    let misspelt = text.replace("turn_acc", "turn_ack");
+    assert!(
+        serde_json::from_str::<DiffDrive>(&misspelt).is_err(),
+        "{misspelt}"
+    );
 }

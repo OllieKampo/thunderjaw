@@ -4,6 +4,24 @@ Choices that constrain later work, newest first. This file covers `thunderjaw-si
 
 Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
 
+2027-01-01 · A simulation's fingerprint counts what a robot remembers beside where it is and how it moves, such as where a car's wheels point. Two cars that differ only there part later. So a `Drive` remembers an array of numbers and not any type. Orders and collisions that go on stay out, since runs are compared after every step. A proposal, made after the review.
+
+2027-01-01 · For how deep two shapes are in each other, `sim` calls the two parts of parry3d's `query::contact` itself, the search for the nearest points (GJK) and the one for the depth (EPA), and keeps the memory of the second. `contact` allocates it anew each time, so every step of a robot that pushes did. A test holds the two to the same bits. A proposal, made after the review.
+
+2027-01-01 · A robot without forces stops right at what it runs into, and not where the step began. The way is halved until the place is known to a micrometre. The trial code left up to one step in between, 20 mm at 1 m/s and steps of 20 ms, then crept on, and told of one bump two or three times. A finer step near solids was the alternative, which still leaves a part of it. Proposal accepted.
+
+2027-01-01 · It stops with a gap of one or two micrometres. Right at the solid, rounding decided whether the two overlapped, and held it there: one round robot in 1,000 could not turn where it had bumped. With the gap none of 64,000 was held. Within the gap, a robot is stopped only by what it moves toward, so it can slide along a wall and leave it. A proposal, made while the collisions were built.
+
+2027-01-01 · A collision is new after the robot was 1 cm away from that solid, measured to the solid, and each solid counts by itself. The speed in it is that of the body at the point that hit, so a robot that turns into a wall does not report zero. The trial code measured from where the robot had bumped and kept one solid only, so in a corner the two walls took turns. This makes the entry of 22 December 2026 on the world and its robots exact. Proposal accepted.
+
+2027-01-01 · Whether a robot is still within 1 cm comes from parry3d's `query::closest_points` and not from its `query::contact` (0.31.1), which gives nothing for one in 1,000 pairs of round shapes that all but touch. A robot that pushed on was then reported in every step. Whether two overlap still comes from `contact`, which was right in 480,000 pairs. A proposal, made while the collisions were built.
+
+2027-01-01 · A robot on two wheels and a car refuse an order to go sideways, as it is given. Leaving that part out in silence, as the trial code did, would show a mistake in a script only in where the robot ends up. Proposal accepted.
+
+2027-01-01 · A change of speed that is too quick is shared out between going and turning, as speeds that are too high are, so both arrive together and no wheel is too fast on the way. Each at its own pace, as in the trial code, was the alternative. A proposal, made while the robots were built.
+
+2027-01-01 · A car has limits on its speed, its acceleration and its steering, and none on its turn, since the steering is that limit. No setting holds a wheel's radius until the odometry reads it. The trial code had both settings and read neither. Proposal accepted.
+
 2027-01-01 · In 2D a solid that stands in the band, 5 cm to 1 m high unless it is set, is in the way with its whole shadow on the floor. It is one rule, it errs on the safe side, and it is exact for whatever stands upright. Under a plank that leans on a wall, a robot is kept out from end to end. Counting only the part within the band, about 40 lines more, was the alternative. The trial code measured to the solid itself, up and down as well: a beam 1.1 m up left a clearance of 10 cm, so a robot 60 cm wide was refused where a point got through. Proposal accepted.
 
 2027-01-01 · The world's 2D questions are answered by code of `sim`'s own, and only its rays and its 3D questions by parry3d. With a panel 20 m tall in place of the way, parry3d took 0.9 µs to say how near the way comes to one solid (`query::distance`) and 1.7 to 7.2 µs, depending on the shape, for where it is first hit (`query::cast_shapes`). The whole question among 40 solids takes 0.16 µs here. Proposal accepted.

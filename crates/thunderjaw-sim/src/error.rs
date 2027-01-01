@@ -1,7 +1,8 @@
 //! What can go wrong in this crate, in one type.
 
+use crate::SolidId;
 use std::fmt;
-use thunderjaw_core::Float;
+use thunderjaw_core::{Duration, Float, RobotId};
 
 /// What a function of this crate gives when it can fail.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
@@ -37,6 +38,43 @@ pub enum Error {
         /// What was given for the higher one.
         high: f64,
     },
+    /// A body was to go so far in one step that what it meets on the way is
+    /// not looked for.
+    TooFar {
+        /// How far it was to go, in metres.
+        far: f64,
+        /// How far a body of its width may go.
+        most: f64,
+    },
+    /// A step does not go forward in time.
+    NotAStep {
+        /// How long it is.
+        step: Duration,
+    },
+    /// Something was told to do what it has no way to do.
+    CannotObey {
+        /// What was told, such as `a car`.
+        who: &'static str,
+        /// What it cannot do, such as `go sideways`.
+        what: &'static str,
+    },
+    /// An order is for a robot that is not there.
+    NoSuchRobot {
+        /// The robot's place.
+        robot: RobotId,
+        /// How many there are.
+        count: usize,
+    },
+    /// A robot starts where something solid is.
+    StartsInside {
+        /// What it is in. This is [`SolidId::GROUND`] for the floor.
+        solid: SolidId,
+    },
+    /// A robot was added to as many as a [`RobotId`] can tell apart.
+    TooManyRobots,
+    /// A step failed before this one, so some robots moved and others did
+    /// not.
+    StoppedHalfway,
 }
 
 impl fmt::Display for Error {
@@ -55,6 +93,38 @@ impl fmt::Display for Error {
                 f,
                 "a band is two finite heights with the lower one first, and these are {low} \
                  and {high}"
+            ),
+            Self::TooFar { far, most } => write!(
+                f,
+                "a body of this width may go up to {most} m in one step, and this one was to \
+                 go {far} m"
+            ),
+            Self::NotAStep { step } => write!(
+                f,
+                "a step takes some time, one nanosecond or more, and not {} s",
+                step.as_secs::<f64>()
+            ),
+            Self::CannotObey { who, what } => write!(f, "{who} cannot {what}"),
+            Self::NoSuchRobot { robot, count } => write!(
+                f,
+                "there is no robot {}: there are {count}, counted from 0",
+                robot.0
+            ),
+            Self::StartsInside {
+                solid: SolidId::GROUND,
+            } => write!(
+                f,
+                "a robot starts on the floor or above it, and this one reaches below it"
+            ),
+            Self::StartsInside { solid } => write!(
+                f,
+                "a robot starts where nothing is, and this one is in solid {}",
+                solid.as_u32()
+            ),
+            Self::TooManyRobots => write!(f, "a simulation holds up to 65,536 robots"),
+            Self::StoppedHalfway => write!(
+                f,
+                "an earlier step failed half way, so this simulation cannot go on: make a new one"
             ),
         }
     }
@@ -83,4 +153,18 @@ pub(crate) fn finite<T: Float>(part: &'static str, numbers: &[T]) -> Result<()> 
             value: numbers[place].to_f64(),
         })),
     }
+}
+
+/// Refuses a setting that is not finite, or not above zero.
+pub(crate) fn above_zero<T: Float>(part: &'static str, number: T) -> Result<()> {
+    finite(part, &[number])?;
+    if number > T::zero() {
+        return Ok(());
+    }
+    Err(Error::Core(thunderjaw_core::Error::OutOfRange {
+        part,
+        place: 1,
+        value: number.to_f64(),
+        valid: "above zero",
+    }))
 }

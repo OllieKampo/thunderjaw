@@ -4,9 +4,11 @@ mod cylinder;
 mod plane;
 mod shadow;
 mod space;
+mod travel;
 
 use crate::error::finite;
-use crate::{Error, Result, geom};
+use crate::geom::{self, Form};
+use crate::{Error, Result};
 use cylinder::meet_cylinder;
 use parry3d_f64::math::Pose;
 use parry3d_f64::partitioning::Bvh;
@@ -15,6 +17,8 @@ use parry3d_f64::shape::{FeatureId, SharedShape};
 use shadow::Shadow;
 use std::fmt;
 use thunderjaw_core::{Float, Point, Point3, Shape, Solid, Vector3};
+
+pub use travel::Touch;
 
 /// Which solid of a world something is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -118,7 +122,8 @@ impl World {
     pub fn add<T: Float>(&mut self, solid: Solid<T>) -> Result<SolidId> {
         solid.validate()?;
         let solid = solid.cast();
-        let (shape, at) = geom::solid(&solid);
+        let form = Form::of(&solid.shape);
+        let (at, shape) = (form.place(&solid.at), form.shared());
         // Memory is full long before this is.
         let id = self.placed.len() as u32;
         let shadow = Shadow::of(&solid);

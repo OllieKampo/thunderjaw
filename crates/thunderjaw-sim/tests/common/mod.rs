@@ -1,7 +1,8 @@
 //! Solids and worlds for the tests, at random.
+#![allow(dead_code, reason = "each test file uses a part of it")]
 
 use std::f64::consts::FRAC_PI_2;
-use thunderjaw_core::{Float, Rng, Rotation, Shape, Solid, Transform3, Vector3};
+use thunderjaw_core::{Float, Point3, Rng, Rotation, Shape, Solid, Transform3, Vector3};
 use thunderjaw_sim::World;
 
 /// A number between two others.
@@ -85,4 +86,22 @@ pub fn some_world<T: Float>(seed: u64, count: usize, size: f64) -> World {
         world.add(solid.cast::<T>()).expect("it makes sense");
     }
     world
+}
+
+/// How far a place is from a solid, in closed form, and zero within it.
+pub fn outside(solid: &Solid<f64>, place: &Point3<f64>) -> f64 {
+    let place = solid.at.to_child(*place).coords;
+    let up = place.z.abs();
+    match solid.shape {
+        Shape::Box { size } => (place.abs() - size * 0.5).map(|off| off.larger(0.0)).norm(),
+        Shape::Sphere { radius } => (place.norm() - radius).larger(0.0),
+        Shape::Cylinder { radius, height } => {
+            let (side, end) = (place.xy().norm() - radius, up - height * 0.5);
+            Vector3::new(side.larger(0.0), end.larger(0.0), 0.0).norm()
+        }
+        Shape::Capsule { radius, height } => {
+            let over = (up - (height * 0.5 - radius)).larger(0.0);
+            (Vector3::new(place.x, place.y, over).norm() - radius).larger(0.0)
+        }
+    }
 }

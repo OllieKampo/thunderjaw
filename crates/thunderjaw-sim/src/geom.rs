@@ -3,10 +3,15 @@
 
 use parry3d_f64::bounding_volume::Aabb;
 use parry3d_f64::math::{Pose, Rotation as Quaternion, Vector as Vec3};
-use parry3d_f64::query::Ray;
-use parry3d_f64::shape::{Ball, Capsule, Cuboid, Cylinder, SharedShape};
+use parry3d_f64::query::epa::EPA;
+use parry3d_f64::query::gjk::{self, CsoPoint, GJKResult, VoronoiSimplex};
+use parry3d_f64::query::{self, Contact, Ray};
+use parry3d_f64::shape::{
+    Ball, Capsule, Cuboid, Cylinder, HalfSpace, Shape as ParryShape, SharedShape,
+};
+use std::cell::RefCell;
 use std::f64::consts::FRAC_PI_2;
-use thunderjaw_core::{Point2, Point3, Shape, Solid, Vector3};
+use thunderjaw_core::{Point2, Point3, Shape, Transform3, Vector3};
 
 pub(crate) fn to_parry(vector: &Vector3<f64>) -> Vec3 {
     Vec3::new(vector.x, vector.y, vector.z)
@@ -45,24 +50,150 @@ pub(crate) fn apart(one: &Aabb, other: &Aabb) -> f64 {
     gap.max(Vec3::ZERO).length()
 }
 
-/// The shape as parry has it, and where that is.
-pub(crate) fn solid(solid: &Solid<f64>) -> (SharedShape, Pose) {
-    let turn = &solid.at.rotation.coords;
-    let turn = Quaternion::from_xyzw(turn.x, turn.y, turn.z, turn.w);
-    let at = Pose::from_parts(to_parry(&solid.at.translation), turn);
+/// A shape as parry has it, without an allocation.
+pub(crate) enum Form {
+    Box(Cuboid),
+    Sphere(Ball),
+    Cylinder(Cylinder),
+    Capsule(Capsule),
+}
+
+impl Form {
     // Parry holds half of every length, and of a capsule the straight part.
-    match solid.shape {
-        Shape::Box { size } => (SharedShape::new(Cuboid::new(to_parry(&size) * 0.5)), at),
-        Shape::Sphere { radius } => (SharedShape::new(Ball::new(radius)), at),
-        Shape::Cylinder { radius, height } => {
-            // Its cylinder lies along y.
-            let upright = Quaternion::from_rotation_x(FRAC_PI_2);
-            let at = Pose::from_parts(at.translation, turn * upright);
-            (SharedShape::new(Cylinder::new(height * 0.5, radius)), at)
+    pub(crate) fn of(shape: &Shape<f64>) -> Self {
+        match *shape {
+            Shape::Box { size } => Self::Box(Cuboid::new(to_parry(&size) * 0.5)),
+            Shape::Sphere { radius } => Self::Sphere(Ball::new(radius)),
+            Shape::Cylinder { radius, height } => {
+                Self::Cylinder(Cylinder::new(height * 0.5, radius))
+            }
+            Shape::Capsule { radius, height } => {
+                Self::Capsule(Capsule::new_z(height * 0.5 - radius, radius))
+            }
         }
-        Shape::Capsule { radius, height } => {
-            let straight = height * 0.5 - radius;
-            (SharedShape::new(Capsule::new_z(straight, radius)), at)
+    }
+
+    pub(crate) fn shape(&self) -> &dyn ParryShape {
+        match self {
+            Self::Box(shape) => shape,
+            Self::Sphere(shape) => shape,
+            Self::Cylinder(shape) => shape,
+            Self::Capsule(shape) => shape,
         }
+    }
+
+    pub(crate) fn shared(self) -> SharedShape {
+        match self {
+            Self::Box(shape) => SharedShape::new(shape),
+            Self::Sphere(shape) => SharedShape::new(shape),
+            Self::Cylinder(shape) => SharedShape::new(shape),
+            Self::Capsule(shape) => SharedShape::new(shape),
+        }
+    }
+
+    /// Where parry has it, if its frame is here.
+    pub(crate) fn place(&self, at: &Transform3<f64>) -> Pose {
+        let turn = &at.rotation.coords;
+        let turn = Quaternion::from_xyzw(turn.x, turn.y, turn.z, turn.w);
+        let turn = match self {
+            // Parry's cylinder lies along y.
+            Self::Cylinder(_) => turn * Quaternion::from_rotation_x(FRAC_PI_2),
+            _ => turn,
+        };
+        Pose::from_parts(to_parry(&at.translation), turn)
+    }
+}
+
+/// The floor, as all that is below z = 0, and where that is.
+pub(crate) const FLOOR: (Pose, HalfSpace) = (Pose::IDENTITY, HalfSpace { normal: Vec3::Z });
+
+thread_local! {
+    /// The memory for measuring how deep two shapes are in each other. Each
+    /// measurement clears it first, so nothing gets from one to the next.
+    static DEPTH: RefCell<EPA> = RefCell::new(EPA::new());
+}
+
+/// Where a solid and a body touch or overlap, or are nearest if that is within
+/// `near`.
+///
+/// It gives what parry's `contact` gives. That one allocates for every pair
+/// that overlaps, which a robot that pushes does in every step.
+pub(crate) fn contact(
+    at: &Pose,
+    solid: &dyn ParryShape,
+    body_at: &Pose,
+    body: &dyn ParryShape,
+    near: f64,
+) -> Option<Contact> {
+    let is_ball = solid.as_ball().is_some() || body.as_ball().is_some();
+    let (false, Some(one), Some(other)) = (is_ball, solid.as_support_map(), body.as_support_map())
+    else {
+        // A ball and the floor have closed forms. Parry knows each pair of
+        // these shapes.
+        return query::contact(at, solid, body_at, body, near).ok()?;
+    };
+    let between = at.inv_mul(body_at);
+    let toward = between.translation.try_normalize().unwrap_or(Vec3::X);
+    let mut simplex = VoronoiSimplex::new();
+    simplex.reset(CsoPoint::from_shapes(&between, one, other, toward));
+    let found = match gjk::closest_points(&between, one, other, near, true, &mut simplex) {
+        GJKResult::ClosestPoints(one, other, normal) => Some((one, other, normal)),
+        GJKResult::Intersection => {
+            DEPTH.with_borrow_mut(|depth| depth.closest_points(&between, one, other, &simplex))
+        }
+        _ => None,
+    };
+    let (point1, point2, normal1) = found?;
+    let mut contact = Contact::new(
+        point1,
+        between.inverse_transform_point(point2),
+        normal1,
+        between.rotation.inverse() * -normal1,
+        (point2 - point1).dot(normal1),
+    );
+    contact.transform_by_mut(at, body_at);
+    Some(contact)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use thunderjaw_core::{Rng, Rotation};
+
+    /// Parry is asked what it gives, to the last bit, over pairs that are
+    /// apart, overlap a little and are deep in each other.
+    #[test]
+    fn a_contact_is_the_one_that_parry_gives() {
+        let mut rng = Rng::new(3);
+        let mut between = |low: f64, high: f64| low + (high - low) * rng.uniform::<f64>();
+        let (mut apart, mut deep) = (0, 0);
+        for i in 0..8000 {
+            let mut some = |kind: usize| {
+                let (radius, height) = (between(0.1, 0.6), between(1.2, 2.0));
+                let shape = match kind {
+                    0 => Shape::Box {
+                        size: Vector3::new(radius, between(0.1, 1.0), height),
+                    },
+                    1 => Shape::Sphere { radius },
+                    2 => Shape::Cylinder { radius, height },
+                    _ => Shape::Capsule { radius, height },
+                };
+                let mut angle = || between(-3.0, 3.0);
+                let rotation = Rotation::from_euler_angles(angle(), angle(), angle());
+                let mut along = || between(-0.8, 0.8);
+                let at = Transform3::new(rotation, Vector3::new(along(), along(), along()));
+                let form = Form::of(&shape);
+                (form.place(&at), form)
+            };
+            let ((at, solid), (body_at, body)) = (some(i % 4), some(i / 4 % 4));
+            let (solid, body) = (solid.shape(), body.shape());
+            let near = [0.0, 1e-6, 0.2][i % 3];
+            let found = contact(&at, solid, &body_at, body, near);
+            let parrys = query::contact(&at, solid, &body_at, body, near);
+            assert_eq!(found, parrys.expect("it knows both"), "{at:?} {body_at:?}");
+            apart += usize::from(found.is_some_and(|found| found.dist > 0.0));
+            deep += usize::from(found.is_some_and(|found| found.dist < 0.0));
+        }
+        assert!(apart > 200 && deep > 2000, "{apart} {deep}");
     }
 }

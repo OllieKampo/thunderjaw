@@ -61,7 +61,7 @@ thunderjaw-filters/
 │   └── ...                 one module per algorithm or concept
 ├── examples/               one small program per headline feature
 ├── tests/                  integration tests that run simulator scenarios
-└── benches/                benchmarks for the hot paths
+└── benches/                benchmarks for the hot paths, which `just bench` runs
 ```
 
 - **Flat public surface.** `lib.rs` re-exports every public type, so users write `thunderjaw_filters::Ekf` and never a deep module path.
