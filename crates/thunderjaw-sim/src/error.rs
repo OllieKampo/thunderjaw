@@ -222,6 +222,8 @@ pub enum Error {
     NotALog,
     /// A log was cut off before the first thing that can be read.
     EndsTooSoon,
+    /// A log was to be run again, and it does not say what was played.
+    NoScenario,
     /// A log is in the format of another version.
     OtherLogFormat {
         /// The number of its format.
@@ -446,6 +448,10 @@ impl fmt::Display for Error {
             Self::EndsTooSoon => write!(
                 f,
                 "the log was cut off before its first step, so there is nothing to read"
+            ),
+            Self::NoScenario => write!(
+                f,
+                "the log has no scenario, so there is nothing to run again"
             ),
             Self::OtherLogFormat {
                 format,

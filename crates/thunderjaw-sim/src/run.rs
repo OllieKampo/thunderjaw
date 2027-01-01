@@ -196,6 +196,23 @@ impl<T: Float> Run<T> {
         Ok(self.simulation.report())
     }
 
+    /// Makes a step that a log has, with the orders that are in it in place of
+    /// the script's. Says whether those of the script are among them.
+    pub(crate) fn repeat(&mut self, then: &Report<T>) -> Result<bool> {
+        let now = self.simulation.clock().now();
+        let due = self.script.partition_point(|(time, ..)| *time <= now);
+        let due = self.script.drain(..due);
+        // The script's come last.
+        let due: Vec<_> = due.map(|(_, robot, order)| (robot, order)).collect();
+        for (robot, order) in &then.orders {
+            self.simulation.send(*robot, *order)?;
+        }
+        self.simulation.switch_faults(then.faults_on);
+        self.simulation.step()?;
+        self.judge.look(&self.simulation);
+        Ok(then.orders.ends_with(&due))
+    }
+
     /// Whether the duration of the scenario is over. If it is not a number of
     /// whole steps, the last one goes beyond it.
     pub fn is_over(&self) -> bool {

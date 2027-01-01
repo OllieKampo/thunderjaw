@@ -40,17 +40,21 @@ impl Fingerprint {
     /// byte first.
     pub(crate) fn numbers<'a, T: Float>(&mut self, numbers: impl IntoIterator<Item = &'a T>) {
         for number in numbers {
-            // The bits of a NaN may differ between platforms.
-            let number = match number.to_f64() {
-                number if number.is_nan() => f64::NAN,
-                number => number,
-            };
-            self.bytes(&number.to_bits().to_le_bytes());
+            self.bytes(&bits(*number).to_le_bytes());
         }
     }
 
     pub(crate) fn number(&self) -> u64 {
         self.0
+    }
+}
+
+/// The bits of a number as an `f64`. Every NaN has the same ones here, for
+/// they may differ between platforms.
+pub(crate) fn bits<T: Float>(number: T) -> u64 {
+    match number.to_f64() {
+        number if number.is_nan() => f64::NAN.to_bits(),
+        number => number.to_bits(),
     }
 }
 

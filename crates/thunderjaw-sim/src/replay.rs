@@ -1,11 +1,13 @@
 //! Reading a log back.
 
+mod again;
 mod read;
 
 #[cfg(doc)]
 use crate::Keep;
 use crate::record::format::{FORMAT, Record, Step};
 use crate::{BodyState, Error, Header, Report, Result, Verdict, World};
+pub use again::{Comparison, Difference, What};
 use read::{
     Block, Source, damaged, find_blocks, is_closed, place, read_block, read_header, read_index,
     read_opening, version,

@@ -46,7 +46,7 @@ pub use check::{Check, CheckResult, Measure, Measured, Verdict, When};
 pub use clock::{Clock, Pacer};
 pub use error::{Error, OutsideError, Result};
 pub use record::{Header, Keep, Recorder};
-pub use replay::{Entry, Replay};
+pub use replay::{Comparison, Difference, Entry, Replay, What};
 pub use robot::{Ackermann, BodyState, DiffDrive, Drive, Kinematic, Limits, Omni, Robot};
 pub use run::Run;
 pub use scenario::{

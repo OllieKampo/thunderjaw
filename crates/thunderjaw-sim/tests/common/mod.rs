@@ -2,6 +2,7 @@
 #![allow(dead_code, reason = "each test file uses a part of it")]
 
 pub mod draw;
+pub mod played;
 
 use std::f64::consts::FRAC_PI_2;
 use std::io;

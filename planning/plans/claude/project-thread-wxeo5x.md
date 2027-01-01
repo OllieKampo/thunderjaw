@@ -40,7 +40,7 @@ A run can be written to a log, read back from any moment, run again and compared
 
 - [x] `feat(sim): let through the error of somebody's own robot`: step 1
 - [x] `feat(sim): write a run to a log and read it from any moment`: steps 2 and 3
-- [ ] `feat(sim): run a log again and compare two`: step 4
+- [x] `feat(sim): run a log again and compare two`: step 4
 - [ ] `feat(sim): add the runner`: step 5
 - [ ] `docs: record logs and the runner`: step 6
 
@@ -54,7 +54,7 @@ A run can be written to a log, read back from any moment, run again and compared
 
 ## Next step
 
-The next commit point: `rerun` and `compare` in `replay.rs`.
+The runner, `src/bin/run.rs`, with `just run`.
 
 ## In progress
 
