@@ -10,10 +10,12 @@ neither, so `just check` leaves the app out.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -61,6 +63,14 @@ def web_view_problem(version: str | None) -> str | None:
     )
 
 
+def screen(environment: Mapping[str, str], platform: str) -> list[str]:
+    """Return what gives a window a screen, where there is none, as in CI."""
+    shown = environment.get("DISPLAY") or environment.get("WAYLAND_DISPLAY")
+    if platform != "linux" or shown:
+        return []
+    return ["xvfb-run", "--auto-servernum", "--server-args=-screen 0 1440x900x24"]
+
+
 def problems() -> list[str]:
     """Say what is missing on this computer, and how to get it."""
     wanted = json.loads((FRONT_END / "package.json").read_text(encoding="utf-8"))
@@ -103,6 +113,8 @@ def check() -> list[list[str]]:
         ["npm", "run", "build"],
         ["cargo", "clippy", *window, "--all-targets", "--all-features"]
         + ["--", "-D", "warnings"],
+        ["cargo", "build", *window, "--features", "driver"],
+        [*screen(os.environ, sys.platform), "npm", "run", "window"],
     ]
 
 
@@ -124,8 +136,10 @@ def run(commands: list[list[str]]) -> None:
     for command in commands:
         print("+", *command, flush=True)
         # On Windows npm is a script, which only its full name starts.
-        program = shutil.which(command[0]) or command[0]
-        folder = FRONT_END if command[0] == "npm" else ROOT
+        program = shutil.which(command[0])
+        if program is None:
+            sys.exit(f"app: {command[0]} is not installed, and this needs it")
+        folder = FRONT_END if "npm" in command else ROOT
         result = subprocess.run([program, *command[1:]], cwd=folder)
         if result.returncode != 0:
             sys.exit(result.returncode)

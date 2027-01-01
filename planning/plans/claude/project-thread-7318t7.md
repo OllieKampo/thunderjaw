@@ -35,9 +35,9 @@ One command opens the app's window from a clone. Rust steps a scene at a fixed p
 ## Approach
 
 1. **The shell, `apps/shell`** (`thunderjaw-shell`, unpublished, without Tauri). `frame.rs` packs a frame: a version, the step and the time, an origin in `f64`, then what is drawn, in `f32` from that origin. Each number sits where a typed array can read it. `pace.rs` turns real time that it is handed into steps. `stand_in.rs` is the circle in closed form. `run.rs` joins them and takes `Command`s.
-2. **The front end, `apps/ui`** (npm, TypeScript, React, Vite, three.js). `frame.ts` reads a frame, `view.ts` draws it, `palette.css` holds the colours, and `Shell.tsx` the bars. The drawing's three typefaces are bundled. It draws only when something changed.
+2. **The front end, `apps/ui`** (npm, TypeScript, React, Vite, three.js). `frame.ts` reads a frame, `scene.ts` draws it, `palette.css` holds the colours, and `Shell.tsx` the bars. The drawing's three typefaces are bundled. It draws only when something changed.
 3. **The window, `apps/desktop`** (`thunderjaw-app`, Tauri 2.13). Three commands: open the channel, say that a frame was drawn, and pass on a `Command`. `just app` checks what is needed, builds both and starts them, optimised.
-4. **The checks.** `just check-app` runs the front end's types, format and tests, Clippy for the window, and the window's test. CI runs it on each system. `tests/driver.ts` speaks WebDriver to a server inside the app, which `tauri-plugin-wdio-webdriver` brings behind a feature that is off.
+4. **The checks.** `just check-app` runs the front end's types, format and tests, Clippy for the window, and the window's test. CI runs it on each system. `window/driver.ts` speaks WebDriver to a server inside the app, which `tauri-plugin-wdio-webdriver` brings behind a feature that is off.
 5. **The rules.** `just rules` holds the app to the workspace's version and lints, and the shell to `core` alone.
 6. **Records.** The run-app skill, `apps/AGENTS.md`, the app and repository pages, the decisions, the milestone, the roadmap and the changelog.
 
@@ -46,21 +46,21 @@ One command opens the app's window from a clone. Rust steps a scene at a fixed p
 - [x] `feat(app): step a stand-in scene and pack its frames`: step 1, and its part of 5
 - [x] `feat(app): draw the frames that Rust sends`: step 2
 - [x] `feat(app): open the window`: step 3, and the rest of 5
-- [ ] `test(app): start the window in CI and press its buttons`: step 4
+- [x] `test(app): start the window in CI and press its buttons`: step 4
 - [ ] `docs(app): add the run-app skill and record the window`: step 6
 
-After the fourth, a draft pull request opens, since only GitHub has Windows and macOS machines. Its rules check stays red while this plan exists.
+After the fourth a draft pull request opens, since only GitHub has Windows and macOS machines. Its rules check is red while this plan exists.
 
 ## Checks
 
 - Metres, radians and seconds, in the world's frame. The pace and the circle have closed forms.
 - `f32` against `f64` far from the origin.
-- Pictures of both themes, looked at on all three systems.
+- Pictures of both themes, of each system.
 - Deliberate faults: a wrong offset in the frame, x and y swapped, a lost pause.
 
 ## Next step
 
-The fourth commit point: `apps/ui/window/window.test.ts` on top of `driver.ts`, started by `tools/app.py` with `xvfb-run` where there is no screen, and the jobs in `ci.yml` and `macos.yml`. Then open the draft pull request and see what Windows and macOS make of it.
+Open the draft pull request, start `macos.yml` by hand on the branch, and see what Windows and macOS make of the window's test. Look at the pictures they keep. Then comes the fifth commit point.
 
 ## In progress
 

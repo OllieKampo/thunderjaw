@@ -34,6 +34,15 @@ class WebView(unittest.TestCase):
         self.assertIn("sudo apt install pkg-config libwebkit2gtk-4.1-dev", missing)
 
 
+class Screen(unittest.TestCase):
+    def test_only_linux_without_one_is_given_one(self) -> None:
+        self.assertEqual(app.screen({}, "linux")[0], "xvfb-run")
+        for shown in ({"DISPLAY": ":0"}, {"WAYLAND_DISPLAY": "wayland-0"}):
+            self.assertEqual(app.screen(shown, "linux"), [])
+        for platform in ("win32", "darwin"):
+            self.assertEqual(app.screen({}, platform), [])
+
+
 class TheDriver(unittest.TestCase):
     def test_it_is_not_in_the_app_that_people_start(self) -> None:
         self.assertIsNone(app.driver_problem("thunderjaw-app v0.2.0\ntauri v2.13.1"))

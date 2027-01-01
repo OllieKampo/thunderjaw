@@ -1,0 +1,151 @@
+/**
+ * Starts the app and works its window as a person would.
+ *
+ * The app answers WebDriver (https://www.w3.org/TR/webdriver2/) by itself if
+ * it was built with its feature `driver`, and is told a port. This speaks the
+ * few words of it that are needed. It is the same on every system.
+ */
+import { type ChildProcess, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { createServer } from "node:net";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const target = join(import.meta.dirname, "../../../target/debug");
+const program = process.platform === "win32" ? "thunderjaw-app.exe" : "thunderjaw-app";
+
+/** How long anything may take to come, in milliseconds. */
+const PATIENCE = 30_000;
+
+/** By which WebDriver names an element in its answers. */
+const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
+
+export class Driver {
+  #app: ChildProcess;
+  #address: string;
+  #session = "";
+  /** What the app printed, for when something goes wrong. */
+  log = "";
+
+  private constructor(app: ChildProcess, port: number) {
+    this.#app = app;
+    this.#address = `http://127.0.0.1:${port}`;
+    const keep = (text: Buffer) => {
+      this.log += text;
+    };
+    app.stdout?.on("data", keep);
+    app.stderr?.on("data", keep);
+  }
+
+  /** Opens the window, with more in its environment if it is given. */
+  static async start(environment: Record<string, string> = {}): Promise<Driver> {
+    const path = join(target, program);
+    if (!existsSync(path)) {
+      throw new Error(`there is no ${path}; \`just check-app\` builds it`);
+    }
+    const port = await freePort();
+    const app = spawn(path, {
+      env: { ...process.env, ...environment, TAURI_WEBDRIVER_PORT: String(port) },
+    });
+    const driver = new Driver(app, port);
+    try {
+      await driver.until("the app answers", () => driver.#ask("GET", "/status"));
+      const session = await driver.#ask("POST", "/session", { capabilities: {} });
+      driver.#session = `/session/${(session as { sessionId: string }).sessionId}`;
+      // A script that runs while the page is loaded never answers. It is given
+      // up soon, and not after the 30 s of the standard, and asked again.
+      await driver.#ask("POST", `${driver.#session}/timeouts`, { script: 2_000 });
+      await driver.until("there is something in the window", () =>
+        driver.page<boolean>("return document.getElementById('app')?.hasChildNodes()"),
+      );
+    } catch (problem) {
+      await driver.stop();
+      throw problem;
+    }
+    return driver;
+  }
+
+  /** Closes the window. */
+  async stop(): Promise<void> {
+    if (this.#app.exitCode === null && this.#app.signalCode === null) {
+      const gone = new Promise((done) => this.#app.once("exit", done));
+      this.#app.kill();
+      await gone;
+    }
+  }
+
+  /** Runs the body of a function in the page, and gives what it returns. */
+  async page<T>(script: string, ...args: unknown[]): Promise<T> {
+    const asked = { script, args };
+    return (await this.#ask("POST", `${this.#session}/execute/sync`, asked)) as T;
+  }
+
+  /** The text of the first element that fits. */
+  async text(selector: string): Promise<string> {
+    const script = "return document.querySelector(arguments[0])?.textContent ?? ''";
+    return this.page(script, selector);
+  }
+
+  /** Presses the button with this label, with the mouse. */
+  async press(label: string): Promise<void> {
+    const asked = { using: "css selector", value: `button[aria-label="${label}"]` };
+    const found = await this.#ask("POST", `${this.#session}/element`, asked);
+    const element = (found as Record<string, string>)[ELEMENT];
+    await this.#ask("POST", `${this.#session}/element/${element}/click`, {});
+  }
+
+  /** A picture of what the window shows, as a PNG. */
+  async picture(): Promise<Buffer> {
+    const picture = await this.#ask("GET", `${this.#session}/screenshot`);
+    return Buffer.from(picture as string, "base64");
+  }
+
+  /** Waits until `check` gives something that counts as true, and gives it. */
+  async until<T>(what: string, check: () => Promise<T>): Promise<T> {
+    const end = Date.now() + PATIENCE;
+    let last: unknown;
+    while (Date.now() < end) {
+      if (this.#app.exitCode !== null || this.#app.signalCode !== null) {
+        throw new Error(`the app ended before ${what}. It printed:\n${this.log}`);
+      }
+      try {
+        const answer = await check();
+        if (answer) {
+          return answer;
+        }
+      } catch (problem) {
+        last = problem;
+      }
+      await sleep(50);
+    }
+    throw new Error(
+      `waited ${PATIENCE / 1000} s until ${what}. Last problem: ${last}. The app printed:\n${this.log}`,
+    );
+  }
+
+  async #ask(method: string, path: string, body?: unknown): Promise<unknown> {
+    const answer = await fetch(this.#address + path, {
+      method,
+      headers: { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const { value } = (await answer.json()) as { value: unknown };
+    if (!answer.ok) {
+      throw new Error(`${method} ${path}: ${JSON.stringify(value)}`);
+    }
+    return value ?? true;
+  }
+}
+
+/** A port that nothing listens on. */
+function freePort(): Promise<number> {
+  return new Promise((done, fail) => {
+    const server = createServer();
+    server.once("error", fail);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      server.close(() => done(port));
+    });
+  });
+}
