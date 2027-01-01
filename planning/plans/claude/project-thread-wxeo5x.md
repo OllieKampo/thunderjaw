@@ -1,0 +1,81 @@
+# Plan: `claude/project-thread-wxeo5x`
+
+**Status:** Draft
+
+**Part of:** [the simulator without a window](../../roadmaps/sim.md), phase 6: G3, G11 and the second half of G8 of [0.2.0](../../milestones/0.2.md)
+
+## Objective
+
+One TOML file says everything a run starts from, what the robots are told and when, and what counts as a pass. The runner, the app, and later gates and demos start from it.
+
+## Scope
+
+- **In:** the scenario type and its file, scripts, pass conditions, a run that ends in a verdict, and the gate's scenario.
+- **Out:**
+  - The log, the command and its `--no-faults` (phase 7), and stored numbers for whole scenarios (phase 8).
+  - Goals, generated worlds and the `[program]` section (0.4.0). Each is an unknown word until then.
+  - The line of a mistake that only shows as the run is put together, such as a robot that is not there. The error names the entry, and the app adds the line in its phase 3.
+
+## Acceptance criteria
+
+1. **Unchanged.** 1,000 random scenarios, with every kind of solid, robot, sensor, order and condition, come back from their text as they were, and write the same text again. A run of each of 20 gives the same reports as one of the scenario built in code.
+2. **Every setting is in a saved file,** those left at their default too. Only zeros of a place and empty lists are left out. A stored file holds this.
+3. **What is left out** has its default, and a robot without a body gets one that fits its kind: round for two wheels and for the one that goes any way, a box over both axles for a car.
+4. **A mistake in the text** is refused with its line: an unknown word, a missing one, a wrong type, a number that makes no sense for a shape or an order, and another format.
+5. **A mistake in what it says** is refused before the first step, with the entry's name or its place in the list: a robot that is not there, a name used twice, a robot in a wall or above the floor, a sensor's settings, rate or faults, an order that the robot cannot carry out, one that would never act, a condition without a limit, with one that is not finite, or with limits that nothing can meet.
+6. **The script.** An order acts on the first step that begins at or after its time, and those of the same time in the order of the file.
+7. **The verdict** has for each condition the value that decided it, its margin and its time, for `at_end`, `always` and `once`, with either limit or both. Something never measured fails, and so does a value that is not a number.
+8. **The gate's scenario,** `scenarios/route.toml`, passes in `f32` and `f64`. With a wall across its route it fails both its conditions.
+9. A step of a run with four conditions costs at most 0.1 µs more than one of its simulation. `just check`, `just oldest` and `just package` pass, and the tests in WebAssembly by hand.
+
+## Approach
+
+1. **The file** (`scenario.rs`, `error.rs`, `simulation.rs`, the settings of robots and sensors).
+   - `Scenario` holds the seed, the step, the duration, the world's solids and the robots with their sensors and faults. `from_toml`, `to_toml`, `load` and `save` read and write it, and `build` gives a `Simulation`. A place is `At`: `x`, `y`, `z`, `yaw`, `pitch`, `roll`.
+   - `Simulation::find_robot` and `find_sensor` give the ids of what a file names.
+   - An error found by `build` says where: ``sensor `rover/lidar`: ...``.
+   - `toml` and `serde` become plain dependencies of `sim`, and its `serde` feature goes.
+2. **The run** (`run.rs`, `check.rs`).
+   - `Scenario` gains `script`, a list of `Cue` with `core`'s `Action`, and `pass`, a list of `Check`.
+   - `Run::new` looks everything up. `step` gives out the orders that are due, steps, and looks at each condition. `send` adds an order from outside, `note` gives a number of the program's own, `finish` goes to the end, and `verdict` says how it stands.
+   - `Run::with_simulation` takes one to which the program added a robot or a sensor of its own.
+3. **The gate's scenario** (`scenarios/route.toml`, `tests/route.rs`, `benches/`): along walls and round a corner, with wheel odometry and a lidar.
+4. **Records.** The sim and repository pages, decisions in a new file for scenarios and logs, the goals, the roadmap and the changelog.
+
+## Commit points
+
+- [ ] `feat(sim): read and write a scenario as a file`: step 1
+- [ ] `feat(sim): follow a script, and say whether the run passed`: step 2
+- [ ] `feat(sim): add the scenario of the gate`: step 3
+- [ ] `docs: record scenarios, scripts and pass conditions`: step 4
+
+## Checks
+
+- Places and angles by `docs/conventions.md`. The route's end is worked out by hand in its file.
+- Every test in `f32` and `f64`. Faults planted in the new code, one at a time.
+
+## Next step
+
+The plan waits for the developer's agreement. Then set its status, and start with step 1.
+
+## In progress
+
+Nothing.
+
+## Decisions
+
+- 2026-12-22 and 2026-12-28: the shape of the file, unknown words as errors, every setting saved, scripts at set times only, the two lists and what is refused, in [the decisions](../../decisions/sim.md) and on [the sim page](../../../docs/sim.md#scenarios-recording-and-replay).
+- 2027-01-01: tried outside the repository. All of it works with `toml` 1.2, which gives the line and the place in it, and keeps a seed of 64 bits. Loading the trial's route took 0.04 ms and 20 s of it with a lidar 6 ms. Four conditions cost 0.02 µs a step.
+- 2027-01-01, a proposal: `serde` is no longer a choice for `sim`. Files and logs are what the crate is for, `toml` was to be a plain dependency anyway, and it needs `serde`.
+- 2027-01-01, a proposal: a script holds `core`'s `Action` itself. The sketch had a type of its own for the goals, which are written otherwise in a file, and that can come with them in 0.4.0.
+- 2027-01-01, a proposal: a run cannot be stepped past its end, or the verdict would change after it was given.
+- 2027-01-01, a proposal: two pass conditions cannot have the same name, or the verdict would not say which one failed.
+- 2027-01-01, a proposal: a value that is not a number fails its condition. In the trial code it passed one that has to hold always, as every comparison with it is false.
+
+## Tried and dropped
+
+Nothing.
+
+## Open questions
+
+- What a robot without a `body` gets. Recommended: one that fits its kind and its size, written out when the file is saved. The sketch gave all of them the same small cylinder, which on a car stands over the rear axle and leaves its front out, so it drives its nose through a wall. The other way is to refuse a robot without one, which costs a line in each file.
