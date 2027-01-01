@@ -1,0 +1,76 @@
+---
+name: run-app
+description: Open the desktop app's window, look at it and press its buttons, on a computer with a screen or in a session without one. Use when asked to run, start, open or screenshot the app, after a change under apps/, or to see a change working in the real window and not only in tests.
+---
+
+# Run the app
+
+## With a screen
+
+`just app` builds the app and opens its window. It says what is missing,
+if anything is, and how to get it. The first build takes a few minutes.
+
+## Without a screen, as in a cloud session
+
+1. On Debian or Ubuntu, as root:
+
+   ```sh
+   apt-get update && apt-get install -y libwebkit2gtk-4.1-dev xvfb
+   ```
+
+2. `just check-app` builds the app with the driver that lets a program
+   work its window, and runs the window's test. Its pictures are in
+   `target/window/`. Look at them.
+
+3. To look at something the test does not, write a script outside the
+   repository, such as `/tmp/look.mts`. Put the repository's path in:
+
+   ```ts
+   import { writeFileSync } from "node:fs";
+   const { Driver } = await import("/path/to/thunderjaw/apps/ui/window/driver.ts");
+   const window = await Driver.start();
+   try {
+     await window.press("Pause");
+     await window.press("Switch to the dark theme");
+     console.log(await window.text(".status"));
+     writeFileSync("/tmp/look.png", await window.picture());
+   } finally {
+     await window.stop();
+   }
+   ```
+
+   Run it from the repository, then open the picture:
+
+   ```sh
+   xvfb-run -a -s "-screen 0 1440x900x24" node /tmp/look.mts
+   ```
+
+   `press` takes a button's label, `text` a CSS selector, `page` the body
+   of a function to run in the page, and `until` waits for something.
+
+After a change, build again first: `npm run build` in `apps/ui` for the
+front end, then
+`cargo build --package thunderjaw-app --features driver`, which takes the
+built front end in. A front end that was not built again is the usual
+reason why a change does not show.
+
+## What to look at
+
+- The window has both themes. It starts in the system's.
+- If something went wrong, the status bar says so.
+- Without a graphics card the processor draws, which is slower and gives
+  the same picture.
+- To see large frames, pass
+  `Driver.start({ THUNDERJAW_POINTS: "100000" })`. To see the window
+  without WebGL on Linux, pass `{ MESA_GLES_VERSION_OVERRIDE: "2.0" }`.
+
+## When it does not work
+
+- **The window stays blank or flickers on Linux,** mostly with an NVIDIA
+  card: WebKitGTK and the driver disagree. Tauri lists
+  [what to set](https://v2.tauri.app/develop/debug/linux-graphics/), such
+  as `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+- **A script gets no answer:** the page was still being loaded. `Driver`
+  gives up after two seconds, and `until` asks again.
+- **Windows or macOS:** CI runs the window's test there and keeps its
+  pictures with the run. Start the `macOS` workflow by hand for a branch.

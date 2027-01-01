@@ -47,7 +47,7 @@ One command opens the app's window from a clone. Rust steps a scene at a fixed p
 - [x] `feat(app): draw the frames that Rust sends`: step 2
 - [x] `feat(app): open the window`: step 3, and the rest of 5
 - [x] `test(app): start the window in CI and press its buttons`: step 4
-- [ ] `docs(app): add the run-app skill and record the window`: step 6
+- [x] `docs(app): add the run-app skill and record the window`: step 6
 
 After the fourth a draft pull request opens, since only GitHub has Windows and macOS machines. Its rules check is red while this plan exists.
 
@@ -60,7 +60,7 @@ After the fourth a draft pull request opens, since only GitHub has Windows and m
 
 ## Next step
 
-Open the draft pull request, start `macos.yml` by hand on the branch, and see what Windows and macOS make of the window's test. Look at the pictures they keep. Then comes the fifth commit point.
+The `finish-branch` skill, from its first step. The window's test passed on Linux, Windows and macOS on 1 January 2027. The pictures of Windows and macOS could not be fetched from the session, so the developer is asked to look at them.
 
 ## In progress
 
