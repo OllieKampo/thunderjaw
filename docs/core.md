@@ -20,7 +20,7 @@ data/
 ├── joints.rs    JointState, JointCommand, FootContacts (0.6.0)
 ├── command.rs   Command, Action, ClockCommand and RobotId (0.2.0); here so link needs only core (decided)
 ├── telemetry.rs Telemetry, Activity, GroundTruth (0.11.0); here for the same reason
-└── sharing.rs   Post, Claim, Tile: what robots tell each other (0.11.0)
+└── sharing.rs   Post, Claim, Tile: what robots tell each other, and Message, bytes of a program's own (0.11.0)
 occupancy.rs     the Occupancy trait and CellState (free, occupied, unknown); under it, check.rs is the test kit for maps
 shape.rs         Shape and Solid: the shapes that sim and dynamics share
 grid.rs          Grid and Bounds: how space is cut into cells, and which cells a segment passes (cells_between, also for map updates); holds no data (0.4.0)
