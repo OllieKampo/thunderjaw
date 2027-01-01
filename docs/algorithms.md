@@ -122,7 +122,7 @@ These are proposals to start the demo planning from, not a plan. Each is a scene
 
 | Demo | What a viewer sees | Chain | Earliest | Also needs |
 | --- | --- | --- | --- | --- |
-| Crossing targets | A dozen targets weave through false alarms. Nearest neighbour swaps identities at each crossing while global nearest neighbour holds them, with a swap counter on each | Detection sensor, both associators | 0.3.0 | Nothing |
+| Crossing targets | Two rows of walkers pass through each other among false alarms. Nearest neighbour swaps identities while global nearest neighbour holds most of them, with a swap counter on each (the scene changed on 1 January 2027, when single crossings were [measured](tracking.md#when-the-solver-matters)) | Detection sensor, both associators | 0.3.0 | Nothing |
 | Planner race | Six planners search one drawn world at once, each search animated, with nodes opened and path length counting up | All six planners | 0.4.0 | Nothing |
 | Balance | A cart-pole held upright by LQR from noisy sensors, then shoved. PID on the same plant keeps the pole up, but its cart runs away | Kalman filter, LQR, PID | 0.4.0 | Nothing |
 | Shove test | A quadruped trots under a trained policy. The viewer pushes it, turns the floor to ice and adds a payload, and watches it recover or fall | Dynamics, contact, actuators, disturbances | 0.7.0 | Nothing |

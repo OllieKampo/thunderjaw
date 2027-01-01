@@ -52,6 +52,15 @@ Workspace names are working titles. The app is not a published crate.
 - **Two plots.** One is the error in metres. The other is surprise, which is how wrong a filter is for how sure it says it is, with a line that an honest one stays below in 95 of 100 cases. A filter that is overconfident shows there long before its error is large.
 - **Pick up and move.** A button puts the robot down where the person clicks. The filters are not told. It gives the order that a [script](sim.md#the-script-and-the-pass-conditions) can give too, so the run can be saved with it.
 
+### Tracking
+
+**Decided (1 January 2027).** The view has the layout of [its drawing](views.md#tracking), on the shell's panels.
+
+- **Two panes** show a tracker each on the same detections. The title of a pane is a menu that picks its solver, greedy or Hungarian. Everything else is set once for both, so a difference between the panes comes from the solver alone. There is no single scene with both, because they follow the same targets and would cover each other.
+- **What is drawn.** Each track with its number, its gate, the last half second of detections, the true paths, and a ring where a target's number changed. Tracks that are not yet confirmed can be shown as well.
+- **Settings.** At the right are the motion model, the filter and the numbers of the tracker: what the gate keeps, how often it expects to see a target and a false alarm, how sure it has to be of a track, and after how long without a detection a track is lost. Below them is the detector, with how often it really sees a target and raises a false alarm. So a person can tell the tracker something wrong and watch what happens.
+- **The dock** lists the tracks with the target that each one follows, plots the swaps so far, and has the [score](tracking.md#track-management-trackrs-trackerrs) of both trackers side by side: swaps, missed targets, false tracks and the error.
+
 ### How an app is built
 
 - **Simulation runs in Rust at a fixed step.** The front end never advances the world, so an app session and a headless run of the same scenario give the same result.

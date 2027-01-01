@@ -4,9 +4,9 @@ A drawing of each view of the app, in the workspace it belongs to. The [app page
 
 Read the drawings as wireframes:
 
-- **A layout is a proposal until its release opens.** Those of the shell, Scenarios and Replay in 0.2.0 and of Localisation in 0.3.0 are settled, and their drawings show them. Where each headline demo runs is decided.
+- **A layout is a proposal until its release opens.** Those of the shell, Scenarios and Replay in 0.2.0 and of Localisation and Tracking in 0.3.0 are settled, and their drawings show them. Where each headline demo runs is decided.
 - **The numbers are samples.** Figures on screen are there for layout. A pass threshold in square brackets is not set yet: the Lab views show how thresholds will be measured.
-- **They show the design as it stood on 22 December 2026**, except those four. Three were drawn on 28 December, and Localisation on 1 January 2027. Where a later decision differs from a drawing, the decision holds.
+- **They show the design as it stood on 22 December 2026**, except those five. Three were drawn on 28 December, and the two of 0.3.0 on 1 January 2027. Where a later decision differs from a drawing, the decision holds.
 
 Each drawing is kept twice in [`views/`](views/). The image is what this page shows, in the dark theme, and it is stored with Git LFS. The HTML file beside it is the drawing itself: it opens in a browser from a clone of the repository, its theme button switches to the light theme, and its tabs lead to the other drawings. The HTML files ask Google Fonts for their three typefaces, and fall back to the system's fonts without a connection.
 
@@ -68,7 +68,7 @@ As HTML: [`estimation-localisation.html`](views/estimation-localisation.html) an
 
 ### Tracking
 
-0.3.0. Runs Crossing targets: nearest neighbour against global nearest neighbour on the same detections. This is also the 0.3.0 gate.
+0.3.0, as [decided on 1 January 2027](app.md#tracking). Runs Crossing targets: the greedy solver (nearest neighbour) against the Hungarian (global nearest neighbour) on the same detections. What is drawn comes from a run of the trial code with seed 48, one in which the Hungarian solver kept every number. A ring marks where a number changed. Following targets through crossings is also part of the 0.3.0 gate.
 
 ![Tracking: a drawing of the view](views/estimation-tracking.png)
 
