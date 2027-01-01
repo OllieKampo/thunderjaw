@@ -1,6 +1,6 @@
 [package]
 name = "thunderjaw-sim"
-description = "A robot simulator that repeats to the last bit on every platform. So far it has the world, three kinds of robot on wheels, and the clock that moves them."
+description = "A robot simulator that repeats to the last bit on every platform. So far it has the world, three kinds of robot on wheels, the clock that moves them, and their sensors."
 # It joins crates.io with release 0.4.0.
 publish = false
 version.workspace = true
@@ -12,7 +12,7 @@ authors.workspace = true
 
 [features]
 # Reads and writes what rays and robots met, where robots are and the settings
-# of their drives, in any format that serde has.
+# of their drives and sensors, in any format that serde has.
 serde = ["dep:serde", "thunderjaw-core/serde"]
 
 [dependencies]

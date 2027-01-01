@@ -4,6 +4,22 @@ Choices that constrain later work, newest first. This file covers `thunderjaw-si
 
 Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
 
+2027-01-01 · A sensor can also follow every step (`Sensor::follow`), and wheel odometry adds its errors there. This changes the trait of 22 December 2026, in which a sensor looked only when a reading was due. The trial code knew only where the robot was at two readings. At 1 Hz, for a robot that drove 27 m to and fro, its error was 0.5 cm in place of 10 cm, and one that turned at 4 rad/s was said to turn at -2.3. It costs 0.1 µs a step for each wheel odometry and nothing for the others. Keeping the trait and telling users to read the wheels often was the alternative. Proposal accepted.
+
+2027-01-01 · A sensor gets no generator for faults until 0.3.0 brings the first one with a fault of its own. Nothing would read it before, and late and lost readings are made outside the sensor. Proposal accepted.
+
+2027-01-01 · Wheel odometry says that it has no variance where it has no error, such as sideways. The trial code added 1e-6 to each part, for filters that cannot do with zero. Such a floor belongs in the filter, which knows what it needs. Proposal accepted.
+
+2027-01-01 · A sensor reads for the first time one interval after it was mounted, so that a mean has something to be over. Proposal accepted.
+
+2027-01-01 · An IMU works out its mean from the pose and the speed at the two ends, and not by following every step. Followed, its readings did not add up to the true speed: 0.3 cm/s off after a minute at 100 Hz and 27 cm/s at 10 Hz. From the ends the difference is rounding. It does this in `f64` for both types. In `f32` the turns added up to a tilt, and the speed was off by 0.65 cm/s after a minute in place of 0.001. A proposal, made while the sensors were built.
+
+2027-01-01 · An IMU that nobody has set up has the noise and the offsets of a small real chip, Bosch's BMI088, and a walk of the bias from the EuRoC data set's sensor file. A perfect one as the default, which hides what a filter is for, was the alternative. Proposal accepted.
+
+2027-01-01 · A simulation's fingerprint leaves the readings out. The report has them, and the log is to keep each one. Proposal accepted.
+
+2027-01-01 · Whether a ray gets to a box of the tree is tested by `sim`, with parry3d's answer to the last bit. Parry3d (0.31.1) divides by the direction anew for each box. With that a scan of 360 beams among 60 solids took 130 µs in place of 85. A proposal, made while the sensors were timed.
+
 2027-01-01 · A simulation's fingerprint counts what a robot remembers beside where it is and how it moves, such as where a car's wheels point. Two cars that differ only there part later. So a `Drive` remembers an array of numbers and not any type. Orders and collisions that go on stay out, since runs are compared after every step. A proposal, made after the review.
 
 2027-01-01 · For how deep two shapes are in each other, `sim` calls the two parts of parry3d's `query::contact` itself, the search for the nearest points (GJK) and the one for the depth (EPA), and keeps the memory of the second. `contact` allocates it anew each time, so every step of a robot that pushes did. A test holds the two to the same bits. A proposal, made after the review.

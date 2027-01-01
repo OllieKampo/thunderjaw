@@ -25,6 +25,7 @@ robot/
 └── dynamic.rs      DynamicRobot, stepped by thunderjaw-dynamics (feature: dynamics); meets walls and boxes through contact (0.6.0)
 plant.rs         Plant, Pendulum, CartPole; Standing puts one in a world as a robot with joints
 target.rs        moving targets for the trackers
+sensor.rs        the Sensor trait, the Scene that a sensor looks at, and how one is mounted
 mover.rs         Mover: shapes on scripted paths that rays and collisions see (0.9.0); a reactivity setting from 0, scripted, to 1, gives way (decided 22 December 2026); a person mover has a body and two legs that swing with its pace (decided)
 sensor/
 ├── fault.rs        delay, jitter and loss for any sensor, off by default; drift, slip and sweep are settings of their own sensor (decided 22 December 2026; from 0.2.0)
@@ -184,12 +185,12 @@ Points that move through the world so that the trackers have something to follow
 
 ## Sensors
 
-Each sensor reads the true state of the world and returns a measurement with realistic errors, drawn from its own seeded stream. The noise models below are proposals.
+Each sensor reads the true state of the world and returns a measurement with realistic errors, drawn from its own seeded stream. The four of 0.2.0 are built as described here, and the noise models of the others are proposals.
 
-| Sensor | Output | Measures | Proposed noise model | Release |
+| Sensor | Output | Measures | Noise model | Release |
 | --- | --- | --- | --- | --- |
 | Wheel odometry | `Odometry` | Pose and twist integrated from wheel motion | Error that grows with the square root of distance and rotation, so the pose drifts without bound | 0.2.0 |
-| IMU | `ImuSample` | Angular velocity, and acceleration including gravity, in the body frame | White noise plus a slowly wandering bias on each axis | 0.2.0; on dynamic robots 0.6.0 |
+| IMU | `ImuSample` | Angular velocity, and acceleration including gravity, along the sensor's own axes | White noise plus a slowly wandering bias on each axis | 0.2.0; on dynamic robots 0.6.0 |
 | GPS | `PositionFix` | Position with a covariance, at a low rate | White noise, with optional dropouts | 0.2.0 |
 | 2D lidar | `LaserScan` | Range along evenly spaced beams in a plane | Gaussian range noise, no return beyond maximum range | 0.2.0 |
 | Detection sensor | `Detection` | Position of each target in view | Each target missed with a set probability, plus false alarms | 0.3.0 |
@@ -201,36 +202,45 @@ Each sensor reads the true state of the world and returns a measurement with rea
 
 ### What every sensor shares
 
-- **One trait.** `Sensor::sense` is called when a reading is due. It takes what the sensor remembers, the scene (the world, the robot's true state, the targets, the landmarks and the time) and two generators, one for noise and one for faults. It returns a measurement, or nothing, and the simulation stamps it.
-- **Mounting.** Each sensor has a fixed transform from the robot's body, so a lidar can sit off-centre or tilted.
+- **One trait.** `Sensor::sense` is called when a reading is due. It takes what the sensor remembers, the scene (the world, the robot's true state, its own place, the time, and later the targets and the landmarks) and a generator for its noise. It returns a measurement, or nothing, and the simulation stamps it. A second generator, for faults, joins in 0.3.0 with the first sensor that has one of its own.
+- **Every step.** `Sensor::follow` is called after each step, for a sensor whose reading depends on the way and not only on where it ended (decided 1 January 2027). Wheel odometry is the one that needs it.
+- **Mounting.** Each sensor has a fixed transform from the robot's body, so a lidar can sit off-centre or tilted. Wheel odometry is of the whole robot and has none. The first reading comes one interval after the mounting.
+- **Names.** A sensor draws from the run's seed, by the robot's name and its own, such as `rover/lidar`. One more sensor then changes no reading of another. A name can be given once on each robot.
+- **Readings.** The step's report holds every reading of the step, and gives those of one sensor back as the type that they are. A sensor of your own gives one of the types in `core`, or a list of numbers.
+- **How long they take.** On an Intel Xeon at 2.3 GHz a reading of the wheels, the IMU or the GPS takes 0.2 to 0.3 µs, and wheel odometry 0.1 µs more for each step. A scan of 360 beams takes 85 µs among 60 solids and 100 µs among 1,000.
 - **Noise can be switched off.** Every noise term has a zero setting, which gives a perfect sensor for debugging an algorithm before testing it under noise.
 
 **Decided (22 December 2026):** a sensor's settings are plain data, and what it remembers sits in a separate state type. A sensor rate that would have to move by more than 5% to fit the step is refused. Delay, jitter and loss can be set beside any sensor, drift, slip and sweep belong to their own sensor, and one switch turns them all on or off. Readings from one sensor never overtake each other. In a scan or a depth image, infinity means nothing was hit, minus infinity something too near to measure, and NaN a lost reading. An odometry pose starts at zero in its own frame, and a camera looks along its x axis like every other sensor.
 
 ### Wheel odometry
 
-- **How it works.** The true motion since the last reading is taken as a move forward, a move sideways and a turn. Noise is added to each part, with a variance in proportion to the distance driven and the angle turned, so the error does not depend on how often the sensor reads (decided 22 December 2026). The noisy parts are added to the sensor's own running pose.
-- **Parameters.** Four noise weights, and optional fixed errors in wheel radius and wheel base that bend the estimate steadily to one side.
+- **How it works.** The true motion of each step is taken as a move forward, a move sideways and a turn. Noise is added to each part, with a variance in proportion to the distance driven and the angle turned, so the error does not depend on how often the sensor reads (decided 22 December 2026). The noisy parts are added to the sensor's own running pose. By every step, and not from one reading to the next, a robot that drives to and fro gets the error of all that it drove.
+- **What it gives.** The pose since the sensor was mounted, and the mean velocity since the last reading with its covariance. A part that has no error has a variance of zero, so a filter that cannot do with that adds its own.
+- **Parameters.** Four noise weights, and optional fixed errors in wheel radius and wheel base. The first makes every way and every turn too long or too short, and the second only the turns, so the estimate bends steadily to one side. With the weights at first, a robot is off by 6 cm along and 18 cm across after 10 m ahead, as a deviation.
 - **Why it matters.** This is the drifting estimate that the filters, the scan matcher and SLAM all exist to correct.
-- **Follows.** The odometry motion model in Thrun, Burgard and Fox, *Probabilistic Robotics* (2005), chapter 5, with the noise placed on forward, sideways and turn.
+- **Follows.** The odometry motion model in Thrun, Burgard and Fox, *Probabilistic Robotics* (2005), section 5.4, with the noise placed on forward, sideways and turn, and with variances that grow with the way and not with its square.
 
 ### IMU
 
 - **How it works.** The average turn rate and acceleration since the last reading are taken from the robot's true motion (decided 22 December 2026), gravity is added, and both are given in the sensor frame. Each axis then gets white noise and a bias that performs a random walk.
-- **Parameters.** Noise density and bias instability for the gyroscope and for the accelerometer, and the rate.
-- **Limits.** No scale-factor error, axis misalignment or temperature effects. A kinematic robot's acceleration comes from differencing its velocity, so it is only as smooth as the commands.
-- **Follows.** Woodman, "An introduction to inertial navigation" (2007).
+- **What adds up.** The average comes from the pose and the velocity at its two ends, along the axes that the sensor has half way between. So readings without noise add up to the true speed, over a crash too: after a minute they are off by less than 0.1 µm/s, and by 0.01 mm/s in `f32`. The motion is worked out in `f64` for both types, since the roundings of an `f32` add up to a tilt.
+- **Parameters.** Noise density, bias walk and the spread of the bias at the start, for the gyroscope and for the accelerometer. They are `core`'s `ImuNoise`, which a filter takes as well. One that nobody has set is like a small real chip, Bosch's BMI088, whose data sheet does not say how the bias walks, so that comes from the sensor file of the EuRoC data set.
+- **Limits.** No scale-factor error, axis misalignment, temperature effects or highest reading. The bias walks without an end, which fits some minutes better than days. A turn by more than half a round between two readings looks like a smaller one the other way, which at 100 Hz takes 50 turns a second. A kinematic robot's acceleration comes from differencing its velocity, so it is only as smooth as the commands.
+- **Follows.** Woodman, "An introduction to inertial navigation" (2007), sections 3.2 and 4.2.
 
 ### GPS
 
-- **How it works.** The true position plus Gaussian noise, reported with its covariance at 1 to 10 Hz. A scenario can mark regions or time windows with no fix.
+- **How it works.** The true position of the antenna plus Gaussian noise, in the world's frame, reported with its covariance. A receiver can have times, and boxes in the world, with no fix. There it gives no reading.
+- **Parameters.** One deviation for the two level axes, one for the height, and the outages. They are 1.5 m and 2 m unless set, as a small receiver has under an open sky (u-blox NEO-M9N).
 - **Limits.** Real GPS error drifts slowly and is not white. A slowly drifting bias with rare jumps is part of the optional fault layer described below (decided 22 December 2026; the model is a proposal).
 
 ### Lidar, 2D and 3D
 
-- **How it works.** One ray is cast into the world for each beam, and the hit distance is returned with range noise. A 2D lidar sweeps one plane. A 3D lidar stacks several rings at set elevation angles and returns a point cloud.
-- **Parameters.** Number of beams, field of view, rings and their angles, minimum and maximum range, range noise, rate.
-- **Limits.** A scan is taken at one instant, so there is no distortion from the robot moving during a sweep, unless the optional fault layer described below gives each beam its own time. Surfaces have no reflectivity, so intensity carries no information.
+- **How it works.** One ray is cast into the world for each beam, and the hit distance is returned with range noise. A 2D lidar, `Lidar2`, sweeps one plane. A 3D lidar stacks several rings at set elevation angles and returns a point cloud (0.9.0).
+- **Where the beams go.** They are spread evenly over the field of view, from the right to the left, with the sensor's x axis in the middle. A lidar that looks all the way round does not measure its first direction twice, and one with a single beam looks ahead.
+- **Noise.** Each beam draws its error whether it hits something or not, so what one beam meets changes no other. The range with its error is then held against the shortest and the longest: too near gives minus infinity, and too far infinity.
+- **Parameters.** Number of beams, field of view, minimum and maximum range, range noise, and for 3D the rings and their angles. Unless set, a 2D one has 360 beams all round, from 10 cm to 12 m, with a deviation of 1 cm.
+- **Limits.** It does not see the robot it is on, nor any other. A scan is taken at one instant, so there is no distortion from the robot moving during a sweep, unless the optional fault layer described below gives each beam its own time. Surfaces have no reflectivity, so intensity carries no information.
 
 ### Depth camera
 

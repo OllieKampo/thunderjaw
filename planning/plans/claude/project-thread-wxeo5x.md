@@ -54,7 +54,7 @@ A robot carries wheel odometry, an IMU, a GPS and a 2D lidar. Each reads the tru
 - [x] `feat(sim): add the IMU`: step 4
 - [x] `feat(sim): add the 2D lidar`: step 5
 - [x] `perf(sim): time each sensor`: step 6
-- [ ] `docs: record the sensors`: step 7
+- [x] `docs: record the sensors`: step 7
 
 ## Checks
 
@@ -64,7 +64,7 @@ A robot carries wheel odometry, an IMU, a GPS and a 2D lidar. Each reads the tru
 
 ## Next step
 
-Step 7: the records.
+Finish the branch.
 
 ## In progress
 
