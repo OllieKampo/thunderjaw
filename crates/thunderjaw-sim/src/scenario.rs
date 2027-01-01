@@ -2,12 +2,14 @@
 
 mod model;
 mod part;
+mod text;
 
 use crate::{Check, Error, Result, Simulation, World};
 pub use model::{RobotModel, SensorModel};
 pub use part::{At, Cue, RobotSpec, SensorSpec, SolidSpec, WorldSpec};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use text::{mistake, mistake_at};
 use thunderjaw_core::{Action, Duration, Float};
 use toml::de::{DeTable, DeValue};
 
@@ -132,13 +134,7 @@ impl<T: Float> Scenario<T> {
     /// Only the words and the numbers are looked at here. Whether they make a
     /// run, [`build`](Self::build) says.
     pub fn from_toml(text: &str) -> Result<Self> {
-        let told = |mut error: toml::de::Error| {
-            error.set_input(Some(text));
-            Error::NotAScenario {
-                line: error.span().map(|span| line_of(text, span.start)),
-                reason: error.to_string().trim_end().to_owned(),
-            }
-        };
+        let told = |error: toml::de::Error| mistake(text, &error);
         let mut table = DeTable::parse(text).map_err(told)?;
         // Before all the rest, for another format may have words that this
         // one does not know.
@@ -153,13 +149,9 @@ impl<T: Float> Scenario<T> {
             _ => false,
         };
         if !is_known {
-            let (line, found) = (line_of(text, format.span().start), &text[format.span()]);
-            return Err(Error::NotAScenario {
-                line: Some(line),
-                reason: format!(
-                    "line {line}: the format is {found}, and this version reads {FORMAT}"
-                ),
-            });
+            let found = &text[format.span()];
+            let what = format!("the format is {found}, and this version reads {FORMAT}");
+            return Err(mistake_at(text, format.span(), &what));
         }
         Self::deserialize(toml::de::Deserializer::from(table)).map_err(told)
     }
@@ -233,11 +225,6 @@ impl<T: Float> WorldSpec<T> {
         }
         Ok(world)
     }
-}
-
-/// The line that holds this byte of a text, from 1 on.
-fn line_of(text: &str, byte: usize) -> usize {
-    1 + text[..byte].matches('\n').count()
 }
 
 fn cannot_use(path: &Path, error: &std::io::Error) -> Error {

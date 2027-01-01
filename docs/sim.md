@@ -41,7 +41,8 @@ radio.rs         Radio: messages between robots that can be late, lost or out of
 scenario.rs      Scenario: world, robots, sensors and seed, read from TOML, with a script of timed commands and pass conditions; disturbances join in 0.6.0
 scenario/
 ├── part.rs         At, a solid, a robot, a sensor and a line of the script, as a file has them
-└── model.rs        the kinds of robots and sensors that a file can name, and the usual body of each robot
+├── model.rs        the kinds of robots and sensors that a file can name, and the usual body of each robot
+└── text.rs         where in a file a mistake is, and how that is shown
 check.rs         Check: a measure, a limit and when it counts; Verdict
 fingerprint.rs   one number for the state of a whole simulation
 simulation.rs    Simulation and its step, with its Report and every Collision in it; takes core's Command for a robot (velocity, thrusts, joints, stop) from the shell's controls, scripts and link; the Pacer takes those for the clock, and waypoints, goals and exploring go to nav

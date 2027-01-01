@@ -659,7 +659,7 @@ fn a_mistake_in_the_text_is_refused_with_its_line() {
         ("duration = 'long'", "invalid type: string \"long\""),
         ("seed = -1", "integer `-1`"),
         ("robots = 3", "expected a sequence"),
-        ("step = ", "TOML parse error"),
+        ("step = ", "string values must be quoted"),
         ("format = 1", "duplicate key"),
         // Numbers that no shape and no order can have.
         (
@@ -692,17 +692,208 @@ fn a_mistake_in_the_text_is_refused_with_its_line() {
     }
 }
 
+/// In a saved file a number and the shape, the order or the noise that it is
+/// part of are on lines of their own. The line is that of the number.
+#[test]
+fn a_mistake_in_a_saved_file_is_refused_with_its_own_line() {
+    let saved = include_str!("every_setting.toml");
+    // What is wrong, in place of which line under which header, and what the
+    // error says of it. A header can be there more than once.
+    for (header, good, bad, says) in [
+        (
+            "[world.solids.shape.sphere]",
+            "radius = 0.5",
+            "radius = -0.5",
+            "number 1 of `radius` is -0.5",
+        ),
+        (
+            "[world.solids.shape.capsule]",
+            "height = 2.0",
+            "height = 0.5",
+            "number 1 of `height` is 0.5",
+        ),
+        (
+            "[world.solids.at]",
+            "roll = 0.3",
+            "rol = 0.3",
+            "unknown field `rol`",
+        ),
+        (
+            "[robots.body.shape.box]",
+            "size = [0.7, 0.3, 0.3]",
+            "size = [0.7, 0.3, 0.0]",
+            "number 3 of `size` is 0",
+        ),
+        (
+            "[robots.sensors.sensor.imu.gyroscope]",
+            "density = 0.000244",
+            "density = -1",
+            "number 1 of `density` is -1",
+        ),
+        (
+            "[robots.sensors.sensor.imu.accelerometer]",
+            "density = 0.00186",
+            "density = -1",
+            "number 1 of `density` is -1",
+        ),
+        (
+            "[robots.sensors.sensor.imu.accelerometer]",
+            "start_bias = 0.196",
+            "start_bias = nan",
+            "number 1 of `start_bias` is NaN",
+        ),
+        (
+            "[robots.sensors.faults]",
+            "jitter = 0.0",
+            "jitter = inf",
+            "inf",
+        ),
+        (
+            "[script.order.velocity]",
+            "turn = 0.0",
+            "turn = inf",
+            "number 1 of `turn` is inf",
+        ),
+        (
+            "[script.order.velocity]",
+            "forward = 0.5",
+            "forward = 'slow'",
+            "invalid type: string \"slow\"",
+        ),
+        (
+            "[[pass]]",
+            "when = \"always\"",
+            "when = \"often\"",
+            "unknown variant `often`",
+        ),
+    ] {
+        let after = saved
+            .find(&format!("\n{header}\n"))
+            .expect("it is in the file");
+        let place = after
+            + saved[after..]
+                .find(&format!("\n{good}\n"))
+                .expect("so is this")
+            + 1;
+        let text = format!("{}{bad}{}", &saved[..place], &saved[place + good.len()..]);
+        let line = 1 + saved[..place].matches('\n').count();
+        let error = Scenario::<f64>::from_toml(&text).expect_err(bad);
+        let told = error.to_string();
+        let Error::NotAScenario { line: found, .. } = error else {
+            panic!("{bad} is refused as something else: {told}");
+        };
+        assert_eq!(found, Some(line), "{told}");
+        assert!(told.starts_with(&format!("line {line}, column ")), "{told}");
+        assert!(told.contains(says), "{told}");
+        assert!(told.contains(&format!("\n{line} | {bad}\n")), "{told}");
+    }
+}
+
+/// The whole of a message, for a word in the middle of a line, a number far
+/// down and a mistake at the very end.
+#[test]
+fn a_mistake_is_shown_in_its_line() {
+    let told = |text: &str| {
+        let error = Scenario::<f64>::from_toml(text).expect_err("it is wrong");
+        error.to_string()
+    };
+    let solids =
+        "format = 1\n# Zoë\nworld = { solids = [{ shape = { sphere = { radius = 0 } } }] }";
+    let expected = "\
+line 3, column 53: number 1 of `radius` is 0, and must be above zero
+3 | world = { solids = [{ shape = { sphere = { radius = 0 } } }] }
+  |                                                     ^";
+    assert_eq!(told(solids), expected);
+    // Counted in letters, not in bytes.
+    let after_a_name = "format = 1\nrobots = [{ name = \"Zoë\", kid = 1 }]";
+    let shown = told(after_a_name);
+    let marked = shown.lines().last().expect("it has lines");
+    assert!(
+        shown.starts_with("line 2, column 27: unknown field `kid`"),
+        "{shown}"
+    );
+    assert_eq!(marked, format!("  | {}^^^", " ".repeat(26)), "{shown}");
+    // What goes on over several lines is marked in its first.
+    let shown = told("format = 1\nseed = [\n  1,\n]\n");
+    assert!(
+        shown.starts_with("line 2, column 8: invalid type: sequence"),
+        "{shown}"
+    );
+    assert!(shown.ends_with("\n2 | seed = [\n  |        ^"), "{shown}");
+    // One number of several has its own line as well.
+    let size = "format = 1\n[[world.solids]]\n[world.solids.shape.box]\nsize = [\n  1,\n  -2.5,\n  1,\n]\n";
+    let expected = "\
+line 6, column 3: number 2 of `size` is -2.5, and must be above zero
+6 |   -2.5,
+  |   ^^^^";
+    assert_eq!(told(size), expected);
+    let far_down = format!("format = 1{}é = 1", "\n".repeat(99));
+    let shown = told(&far_down);
+    let marked = shown.lines().last().expect("it has lines");
+    assert!(shown.contains("\n100 | é = 1\n"), "{shown}");
+    assert_eq!(marked, "    | ^", "{shown}");
+    let at_the_end = told("format = 1\nseed =");
+    assert!(at_the_end.starts_with("line 2, column 7: "), "{at_the_end}");
+    assert!(
+        at_the_end.ends_with("\n2 | seed =\n  |       ^"),
+        "{at_the_end}"
+    );
+}
+
+/// Whatever is done to a file, it is read or refused, and never a panic.
+#[test]
+fn a_file_that_is_damaged_is_read_or_refused() {
+    let saved = include_str!("every_setting.toml");
+    let letters: Vec<char> = saved.chars().collect();
+    let mut rng = Rng::new(17);
+    let (mut read, mut refused) = (0, 0);
+    for _ in 0..3000 {
+        let mut damaged = letters.clone();
+        for _ in 0..1 + rng.below(3) {
+            let place = rng.below(damaged.len() as u64) as usize;
+            let other =
+                ['é', '世', '\n', '\r', '"', '[', '}', '=', '9', '\0'][rng.below(10) as usize];
+            match rng.below(4) {
+                0 => damaged.truncate(place + 1),
+                1 => damaged[place] = other,
+                2 => damaged.insert(place, other),
+                // The last letter stays, or there is no place for the next one.
+                _ if damaged.len() > 1 => drop(damaged.remove(place)),
+                _ => {}
+            }
+        }
+        let text: String = damaged.into_iter().collect();
+        match Scenario::<f64>::from_toml(&text) {
+            Ok(_) => read += 1,
+            Err(Error::NotAScenario { line, reason }) => {
+                let lines = text.matches('\n').count() + 1;
+                assert!(
+                    line.is_none_or(|line| (1..=lines).contains(&line)),
+                    "{reason}"
+                );
+                refused += 1;
+            }
+            Err(other) => panic!("{other}"),
+        }
+    }
+    assert!(read > 100 && refused > 1000, "{read} and {refused}");
+}
+
 #[test]
 fn another_format_is_refused_before_all_else() {
     let error = |text: &str| Scenario::<f64>::from_toml(text).expect_err("no such format");
     let new = error("# Of the future.\narena = 3\nformat = 2\n");
-    let reason = "line 3: the format is 2, and this version reads 1".to_owned();
+    let reason = "\
+line 3, column 10: the format is 2, and this version reads 1
+3 | format = 2
+  |          ^"
+        .to_owned();
     let line = Some(3);
     assert_eq!(new, Error::NotAScenario { line, reason });
     for format in ["0", "-1", "0x1", "1.0", "'1'", "[1]", "true"] {
         let told = error(&format!("format = {format}")).to_string();
-        let expected = format!("line 1: the format is {format}, and this version reads 1");
-        assert_eq!(told, expected);
+        let expected = format!("line 1, column 10: the format is {format}, and this version");
+        assert!(told.starts_with(&expected), "{told}");
     }
     let none = error("seed = 3\n").to_string();
     assert_eq!(
@@ -848,7 +1039,10 @@ fn a_file_is_saved_and_loaded() {
     // What is wrong in a file comes with its path.
     std::fs::write(&path, "format = 1\nsead = 3\n").expect("it can be written");
     let error = Scenario::<f64>::load(&path).expect_err("no such word");
-    let start = format!("{}: TOML parse error at line 2, column 1\n", path.display());
+    let start = format!(
+        "{}: line 2, column 1: unknown field `sead`, expected ",
+        path.display()
+    );
     assert!(error.to_string().starts_with(&start), "{error}");
 
     // And so does a file that cannot be used.
