@@ -4,7 +4,7 @@ mod common;
 
 use common::{Turn, between, outside, some_shape, some_turn};
 use std::f64::consts::{FRAC_PI_2, PI};
-use thunderjaw_core::nalgebra::RealField;
+use thunderjaw_core::nalgebra::{ComplexField, RealField};
 use thunderjaw_core::{Duration, Float, Rng, Rotation, Shape, Solid, Transform3, Twist3, Vector3};
 use thunderjaw_sim::{Error, SolidId, Touch, World};
 
@@ -185,7 +185,7 @@ fn balls_go_as_far_as_they_may(tries: usize) {
         let left = gap_to_a_ball(&solid, &body.to_parent(&end));
         if (after(free).translation - end.translation).norm() < 0.01 && left < 3e-6 {
             assert_eq!(touches.len(), 1, "{}", case());
-            assert!(left > -1e-9, "{left} in {}", case());
+            assert!(left > 0.9e-6, "{left} in {}", case());
             continue;
         }
         // It may go on only if it did no more than brush the solid, between
@@ -290,26 +290,112 @@ fn a_box_turns_until_its_corner_meets_the_wall() {
 }
 
 #[test]
+fn a_body_far_from_its_frame_jumps_over_nothing() {
+    // It hangs 5 m in front of its frame, which turns on the spot by 1 rad.
+    let body = Solid::block([0.2, 0.2, 0.2], 5.0, 0.0, 0.0);
+    for turned in [0.2, 0.35, 0.5, 0.65, 0.8] {
+        let (x, y) = (ComplexField::cos(turned), ComplexField::sin(turned));
+        let post = Solid::block([0.02, 0.02, 1.0], 5.0 * x, 5.0 * y, turned);
+        let turn = Twist3::planar(0.0, 0.0, 1.0);
+        let (end, touches) =
+            travel::<f64>(&world_of(&[post]), &body, &Transform3::identity(), &turn);
+        assert_eq!(touches.len(), 1, "{turned}");
+        let left = turned - end.to_planar().angle;
+        assert!(left > 0.0 && left < 0.03, "{left} at {turned}");
+    }
+}
+
+#[test]
+fn however_slowly_it_comes_a_body_leaves_a_gap() {
+    let world = world_of(&[
+        Solid::block([0.2, 4.0, 1.0], 1.1, 0.0, 0.0),
+        Solid {
+            shape: Shape::Sphere { radius: 0.5 },
+            at: Transform3::from_translation(-1.5, 0.0, 0.0),
+        },
+    ]);
+    let round = Solid {
+        shape: Shape::Sphere { radius: 0.2 },
+        at: Transform3::from_translation(0.0, 0.0, 0.2),
+    };
+    let square = Solid::block([0.4, 0.4, 0.4], 0.0, 0.0, 0.0);
+    let mut rng = Rng::new(8).named("slowly");
+    for (body, ahead) in [(round, 1.0), (round, -1.0), (square, 1.0), (square, -1.0)] {
+        // The ball is round in every direction, so it is met lower down.
+        let solid = world.solids().nth(usize::from(ahead < 0.0));
+        let (_, solid) = solid.expect("both are there");
+        let mut pose = Transform3::from_translation(0.79 * ahead, 0.0, 0.0);
+        let mut touches = Vec::new();
+        for _ in 0..3000 {
+            // Up to a tenth of a micrometre, or up to 0.1 mm, or in between.
+            let most = [1e-7, 1e-6, 1e-5, 1e-4][rng.below(4) as usize];
+            let way = ahead * most * rng.uniform::<f64>();
+            let twist = Twist3::planar(way, 0.0, 0.0);
+            let end = world.travel(&body, &pose, &twist, SECOND, &mut touches);
+            pose = end.expect("it makes sense");
+        }
+        assert!(touches.len() > 100, "{}", touches.len());
+        let placed = body.to_parent(&pose);
+        let gap = match (body.shape, solid.shape) {
+            (Shape::Box { .. }, Shape::Box { .. }) => 0.8 - pose.translation.x,
+            _ => gap_to_a_ball(solid, &placed),
+        };
+        assert!(gap > 0.99e-6 && gap < 2.1e-6, "{gap} for {body:?}");
+    }
+}
+
+#[test]
 fn in_a_corner_both_walls_are_met() {
-    // The one that is further along y was added first.
     let walls = [
         Solid::block([4.0, 0.2, 1.0], 0.0, 1.1, 0.0),
         Solid::block([0.2, 4.0, 1.0], 1.1, 0.0, 0.0),
     ];
-    let world = world_of(&walls);
+    let normals = [-Vector3::y(), -Vector3::x()];
     let body = Solid::block([0.4, 0.4, 0.4], 0.0, 0.0, 0.0);
     let diagonal = Twist3::planar(2.0, 2.0, 0.0);
-    let (end, mut touches) = travel::<f64>(&world, &body, &Transform3::identity(), &diagonal);
-    assert!((end.translation - Vector3::new(0.8, 0.8, 0.0)).norm() < 5e-6);
-    let met: Vec<_> = touches.iter().map(|touch| touch.solid.as_u32()).collect();
-    assert_eq!(met, [0, 1]);
-    assert!((touches[0].normal + Vector3::y()).norm() < 1e-9);
-    assert!((touches[1].normal + Vector3::x()).norm() < 1e-9);
+    // They come by their numbers, whichever was added first.
+    for [first, second] in [[0, 1], [1, 0]] {
+        let world = world_of(&[walls[first], walls[second]]);
+        let (end, mut touches) = travel::<f64>(&world, &body, &Transform3::identity(), &diagonal);
+        assert!((end.translation - Vector3::new(0.8, 0.8, 0.0)).norm() < 5e-6);
 
-    // What was met before stays in the list, and a push adds to it.
-    let more = world.travel(&body, &end, &(diagonal * 0.01), SECOND, &mut touches);
-    assert!((more.expect("it makes sense").translation - end.translation).norm() < 2e-6);
-    assert_eq!(touches.len(), 4);
+        // What was met before stays where it is, and a push adds to it.
+        let more = world.travel(&body, &end, &(diagonal * 0.01), SECOND, &mut touches);
+        assert!((more.expect("it makes sense").translation - end.translation).norm() < 2e-6);
+        let met: Vec<_> = touches.iter().map(|touch| touch.solid.as_u32()).collect();
+        assert_eq!(met, [0, 1, 0, 1]);
+        assert!((touches[0].normal - normals[first]).norm() < 1e-9);
+        assert!((touches[1].normal - normals[second]).norm() < 1e-9);
+    }
+}
+
+#[test]
+fn what_is_met_at_once_comes_by_its_number() {
+    let mut rng = Rng::new(9).named("orders");
+    for _ in 0..20 {
+        // The two walls of a corner among twenty posts, in any order.
+        let mut solids: Vec<_> = (0..20_u8)
+            .map(|i| {
+                Solid::block(
+                    [0.1, 0.1, 1.0],
+                    f64::from(i % 5) - 4.0,
+                    f64::from(i / 5) - 4.0,
+                    0.0,
+                )
+            })
+            .collect();
+        solids.push(Solid::block([4.0, 0.2, 1.0], 0.0, 1.1, 0.0));
+        solids.push(Solid::block([0.2, 4.0, 1.0], 1.1, 0.0, 0.0));
+        for i in (1..solids.len()).rev() {
+            solids.swap(i, rng.below(i as u64 + 1) as usize);
+        }
+        let body = Solid::block([0.4, 0.4, 0.4], 0.0, 0.0, 0.0);
+        let from = Transform3::from_translation(0.5, 0.5, 0.0);
+        let diagonal = Twist3::planar(1.0, 1.0, 0.0);
+        let (_, touches) = travel::<f64>(&world_of(&solids), &body, &from, &diagonal);
+        assert_eq!(touches.len(), 2);
+        assert!(touches[0].solid < touches[1].solid, "{touches:?}");
+    }
 }
 
 fn slides_and_leaves<T: Float>() {

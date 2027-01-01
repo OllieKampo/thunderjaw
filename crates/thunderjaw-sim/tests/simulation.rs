@@ -123,7 +123,10 @@ fn every_robot_has_a_frame_at_its_pose() {
 fn crowd<T: Float>(count: usize) -> Simulation<T> {
     let mut simulation = Simulation::new(some_world::<T>(3, 80, 12.0), STEP).expect("it is a step");
     let mut rng = Rng::new(3).named("starts");
-    while simulation.robots().len() < count {
+    for _ in 0..1000 {
+        if simulation.robots().len() == count {
+            return simulation;
+        }
         let (x, y) = (between(&mut rng, 0.0, 12.0), between(&mut rng, 0.0, 12.0));
         let start: Transform2<T> = Transform2::new(between(&mut rng, -3.0, 3.0), x, y).cast();
         let i = simulation.robots().len();
@@ -145,7 +148,7 @@ fn crowd<T: Float>(count: usize) -> Simulation<T> {
             }
         };
     }
-    simulation
+    panic!("there is no room");
 }
 
 /// Gives one of the first six robots an order at random, now and then.
@@ -334,7 +337,12 @@ fn a_simulation_can_move_to_another_thread() {
     fn is_send<V: Send>() {}
     is_send::<Simulation<f64>>();
     is_send::<Simulation<f32>>();
+}
 
+// WebAssembly has no threads here.
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn it_goes_on_the_same_in_another_thread() {
     let (mut simulation, rover) = with_one();
     simulation.send(rover, order(1.0, 0.3)).expect("it can");
     let other = std::thread::spawn(move || {

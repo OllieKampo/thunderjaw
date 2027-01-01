@@ -188,11 +188,7 @@ impl<T: Float> Simulation<T> {
             let pose = robot.state().pose;
             self.frames.set(member.frame, pose)?;
 
-            let touches = &self.touches;
-            member.near.retain(|solid| {
-                touches.iter().any(|touch| touch.solid == *solid)
-                    || is_near(&self.world, *solid, &**robot, &pose)
-            });
+            (member.near).retain(|solid| is_near(&self.world, *solid, &**robot, &pose));
             for touch in &self.touches {
                 if !member.near.contains(&touch.solid) {
                     member.near.push(touch.solid);

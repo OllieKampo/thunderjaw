@@ -64,6 +64,7 @@ fn run<T: Float>(simulation: &mut Simulation<T>, steps: i64) -> Vec<Collision<T>
     let mut all = Vec::new();
     for _ in 0..steps {
         let report = simulation.step().expect("nothing is wrong");
+        assert!(report.collisions.iter().all(|met| met.time == report.time));
         all.extend_from_slice(&report.collisions);
     }
     all
