@@ -29,5 +29,9 @@ harness = false
 name = "sense"
 harness = false
 
+[[bench]]
+name = "run"
+harness = false
+
 [lints]
 workspace = true

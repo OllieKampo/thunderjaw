@@ -46,7 +46,7 @@ One TOML file says everything a run starts from, what the robots are told and wh
 
 - [x] `feat(sim): read and write a scenario as a file`: step 1
 - [x] `feat(sim): follow a script, and say whether the run passed`: step 2
-- [ ] `feat(sim): add the scenario of the gate`: step 3
+- [x] `feat(sim): add the scenario of the gate`: step 3
 - [ ] `docs: record scenarios, scripts and pass conditions`: step 4
 
 ## Checks
@@ -56,7 +56,7 @@ One TOML file says everything a run starts from, what the robots are told and wh
 
 ## Next step
 
-Step 3: the route as a file, its test, and a benchmark of a run.
+Step 4: the sim page, the sketch of the module tree, the decisions, the goals and the roadmap. Then `finish-branch`.
 
 ## In progress
 
@@ -79,6 +79,9 @@ Nothing.
 
 - 2027-01-01: a run that checks nothing has not passed, so that a test never rests on an empty list. The runner can still tell it from one that failed.
 - 2027-01-01: an order that a program sends comes before those of the script for the same step, so the script's counts.
+
+- 2027-01-01: the route's times take in how long the robot needs to speed up and to get into the curve, so its end is right to a millimetre and the limit can be 1 cm. With round times it was 7 cm off.
+- 2027-01-01: measured on the machine of the other figures: four conditions add 0.03 to 0.06 µs to a step, the route is read in 0.05 ms, and its 16 s take 14 ms.
 
 ## Tried and dropped
 

@@ -1,0 +1,88 @@
+# A robot on two wheels drives down a corridor, round its corner and up the
+# other leg, as a script tells it. It is the run behind the gate of release
+# 0.2.0: it has to give the same log with a window and without one.
+#
+# The corridor is 1.6 m wide and seen from above. The robot starts at o and
+# goes to x. The corner is at (5, 0), and a post and a crate stand aside.
+#
+#                 +-----+  y = 4
+#                 |  x  |
+#                 |   []|
+#     +-----------+  |  |
+#     |       ()     /  |
+#     |  o ---------'   |
+#     +-----------------+  y = -0.8
+#   x = -1            x = 5.8
+#
+# The legs are 4 m and 2 m long, with a quarter of a round between them whose
+# radius is 1 m, so it ends at (5, 3). At 0.5 m/s and 0.5 rad/s these take 8 s,
+# 4 s and pi s, and the times of the script are these but for two things:
+# - Speeding up to 0.5 m/s takes it 0.25 s and leaves it 0.124 s behind, and
+#   slowing down takes it as much further.
+# - It is in the curve 60 ms after it is told, as if it had begun 30 ms late.
+#   So it is told that much early, and the same again to end the curve.
+format = 1
+seed = 20
+duration = 16.0
+
+[world]
+solids = [
+    # The outer side: below, and at the right.
+    { shape = { box = { size = [7.2, 0.2, 1.0] } }, at = { x = 2.4, y = -0.9, z = 0.5 } },
+    { shape = { box = { size = [0.2, 5.0, 1.0] } }, at = { x = 5.9, y = 1.7, z = 0.5 } },
+    # The inner side.
+    { shape = { box = { size = [5.2, 0.2, 1.0] } }, at = { x = 1.6, y = 0.9, z = 0.5 } },
+    { shape = { box = { size = [0.2, 3.2, 1.0] } }, at = { x = 4.1, y = 2.6, z = 0.5 } },
+    # Its two ends.
+    { shape = { box = { size = [0.2, 2.0, 1.0] } }, at = { x = -1.1, z = 0.5 } },
+    { shape = { box = { size = [2.0, 0.2, 1.0] } }, at = { x = 5.0, y = 4.1, z = 0.5 } },
+    # The post and the crate.
+    { shape = { cylinder = { radius = 0.15, height = 1.2 } }, at = { x = 2.0, y = 0.6, z = 0.6 } },
+    { shape = { box = { size = [0.4, 0.4, 0.4] } }, at = { x = 5.55, y = 2.2, z = 0.2, yaw = 0.2 } },
+]
+
+[[robots]]
+name = "rover"
+model = { diff_drive = { wheel_base = 0.3 } }
+
+[[robots.sensors]]
+name = "wheels"
+hz = 50.0
+sensor = { wheel_odometry = {} }
+
+[[robots.sensors]]
+name = "lidar"
+hz = 10.0
+at = { x = 0.1, z = 0.3 }
+sensor = { lidar2 = { beams = 360 } }
+
+[[script]]
+time = 0.0
+robot = "rover"
+order = { velocity = { forward = 0.5 } }
+
+[[script]]
+time = 8.094
+robot = "rover"
+order = { velocity = { forward = 0.5, turn = 0.5 } }
+
+[[script]]
+time = 11.236
+robot = "rover"
+order = { velocity = { forward = 0.5 } }
+
+[[script]]
+time = 15.142
+robot = "rover"
+order = "stop"
+
+[[pass]]
+name = "gets there"
+measure = { distance = { robot = "rover", to = [5.0, 3.0, 0.0] } }
+at_most = 0.01
+because = "the times of the script are rounded to whole steps, which is worth less than 1 mm"
+
+[[pass]]
+name = "touches nothing"
+measure = { collisions = { robot = "rover" } }
+at_most = 0
