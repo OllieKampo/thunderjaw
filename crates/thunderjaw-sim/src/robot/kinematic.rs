@@ -268,6 +268,21 @@ fn share<T: Float>(asked: T, limit: T) -> T {
     }
 }
 
+/// The same curve, no faster than anybody could ask for in earnest. The square
+/// of a number beyond that may be too large for an `f32`.
+fn in_earnest<T: Float>(order: &VelocityCommand<T>) -> VelocityCommand<T> {
+    let fastest = (order.forward.abs())
+        .larger(order.sideways.abs())
+        .larger(order.turn.abs());
+    let share = share(fastest, T::lit(1e9));
+    VelocityCommand {
+        forward: order.forward * share,
+        sideways: order.sideways * share,
+        up: order.up * share,
+        turn: order.turn * share,
+    }
+}
+
 /// The nearest number to `wanted` that is no further than this from `now`.
 fn approach<T: Float>(now: T, wanted: T, most: T) -> T {
     let change = wanted - now;
@@ -333,6 +348,7 @@ impl<T: Float> Drive<T> for DiffDrive<T> {
         now: &Twist3<T>,
         seconds: T,
     ) -> Result<Twist3<T>> {
+        let order = in_earnest(order);
         let turn = order.turn.abs();
         let faster_wheel = order.forward.abs() + turn * self.wheel_base * T::lit(0.5);
         let share = share(faster_wheel, self.limits.speed).smaller(share(turn, self.limits.turn));
@@ -467,6 +483,7 @@ impl<T: Float> Drive<T> for Omni<T> {
         now: &Twist3<T>,
         seconds: T,
     ) -> Result<Twist3<T>> {
+        let order = in_earnest(order);
         let asked = Twist3::planar(order.forward, order.sideways, order.turn);
         let share = share(asked.linear.norm(), self.limits.speed)
             .smaller(share(order.turn.abs(), self.limits.turn));

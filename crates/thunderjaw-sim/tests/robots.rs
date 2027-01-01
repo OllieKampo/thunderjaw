@@ -298,6 +298,60 @@ fn what_is_too_fast_is_slowed_as_a_whole() {
     keep_to_their_limits::<f32>(10_000);
 }
 
+/// Gives a robot one order, and looks at the velocity that it ends up with.
+fn ends_at<D: Drive<T>, T: Float>(drive: &D, [forward, sideways, turn]: [T; 3], wanted: [f64; 3]) {
+    let order = VelocityCommand {
+        forward,
+        sideways,
+        up: T::zero(),
+        turn,
+    };
+    let (mut remembered, mut now) = (D::State::default(), Twist3::zero());
+    for _ in 0..100 {
+        let next = drive.twist(&mut remembered, &order, &now, T::one());
+        now = next.expect("it makes sense");
+    }
+    let [forward, sideways, turn] = wanted;
+    let wanted = Twist3::planar(forward, sideways, turn).to_vector();
+    let off = (now.cast::<f64>().to_vector() - wanted).norm();
+    assert!(off < 1e-5, "{} with {order:?}: {now:?}", D::NAME);
+}
+
+fn obey_the_wildest_orders<T: Float>() {
+    let limits = Limits {
+        speed: T::lit(2.0),
+        turn: T::lit(4.0),
+        ..Limits::default()
+    };
+    let wheel_base = T::lit(0.5);
+    let (wheels, omni) = (DiffDrive { wheel_base, limits }, Omni { limits });
+    let car = Ackermann::<T>::default();
+    let speed = car.speed.to_f64();
+    let (zero, largest) = (T::zero(), T::max_value().expect("it has one"));
+    for huge in [T::lit(1e19), T::lit(1e30), largest] {
+        // The faster wheel reaches 2 m/s.
+        ends_at(&wheels, [huge, zero, zero], [2.0, 0.0, 0.0]);
+        ends_at(&wheels, [-huge, zero, huge], [-1.6, 0.0, 1.6]);
+        ends_at(&wheels, [zero, zero, huge], [0.0, 0.0, 4.0]);
+        let wheel_base = T::lit(4.0);
+        let wide = DiffDrive { wheel_base, limits };
+        ends_at(&wide, [zero, zero, huge], [0.0, 0.0, 1.0]);
+        // The speed in both directions together does, or the turn.
+        let (half, most) = (huge * T::lit(0.5), huge * T::lit(0.75));
+        ends_at(&omni, [huge, zero, zero], [2.0, 0.0, 0.0]);
+        ends_at(&omni, [zero, -huge, zero], [0.0, -2.0, 0.0]);
+        ends_at(&omni, [most, huge, half], [1.2, 1.6, 0.8]);
+        ends_at(&omni, [half, zero, -huge], [2.0, 0.0, -4.0]);
+        ends_at(&car, [huge, zero, zero], [speed, 0.0, 0.0]);
+    }
+}
+
+#[test]
+fn an_order_of_any_size_is_obeyed() {
+    obey_the_wildest_orders::<f64>();
+    obey_the_wildest_orders::<f32>();
+}
+
 /// The nearest number that is no further from zero than this.
 fn within_either(number: f64, most: f64) -> f64 {
     number.smaller(most).larger(-most)
