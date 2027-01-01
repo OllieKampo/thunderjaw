@@ -89,6 +89,14 @@ TITLE_LENGTH = 72
 USER_FACING_TYPES = ("feat", "fix", "perf")
 USER_FACING_PATHS = re.compile(r"(crates/[^/]+/src|apps|python)/")
 
+# A workflow that can ask for a token of another site, such as crates.io's.
+# YAML takes a key with or without quotes, on its own line or inside braces.
+ASKS_FOR_TOKENS = re.compile(
+    r"""\bid-token["']?\s*:\s*["']?write|\bpermissions["']?\s*:\s*["']?write-all"""
+)
+ACTION = re.compile(r"""\buses["']?\s*:\s*["']?([^\s"'#,}]+)""")
+PINNED = re.compile(r"[^.].*@[0-9a-f]{40}")
+
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 PRIVATE_NAMES = ".private-names"
 
@@ -486,6 +494,29 @@ def check_same_everywhere(metadata: dict) -> list[str]:
     return problems
 
 
+def check_pinned_actions(root: Path) -> list[str]:
+    """Hold a workflow that can ask for a token to actions named by a commit.
+
+    Whoever owns an action can move its tag to other code, and that code
+    could then ask for the token. An action or a workflow of this repository
+    is refused there too, since what it uses in turn is not looked at.
+    """
+    problems = []
+    for path in sorted((root / ".github/workflows").glob("*.y*ml")):
+        lines = read(path).splitlines()
+        text = "\n".join(line for line in lines if not line.lstrip().startswith("#"))
+        if not ASKS_FOR_TOKENS.search(text):
+            continue
+        for action in ACTION.findall(text):
+            if not PINNED.fullmatch(action):
+                problems.append(
+                    f"{name(path, root)} can ask for a token, so it may use only "
+                    "actions of other repositories, by their full commit with the "
+                    f"version in a comment, and not {action}"
+                )
+    return problems
+
+
 def check_links(root: Path) -> list[str]:
     """Check that each relative link leads to a file, and each code block ends.
 
@@ -612,6 +643,7 @@ def check_repository(root: Path) -> list[str]:
         + check_crates(root)
         + check_shared_version(root)
         + check_passed_on(root)
+        + check_pinned_actions(root)
         + check_links(root)
         + check_private_names(root)
     )

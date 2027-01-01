@@ -52,8 +52,9 @@ asks.
 7. **Open the pull request** with the `finish-branch` skill, titled
    `chore: release <version>`.
 
-8. **Publish it and tag it,** only when the developer asks, once the pull
-   request has merged. Follow [`publishing.md`](publishing.md).
+8. **Publish it,** only when the developer asks, once the pull request has
+   merged. CI uploads the crates and tags the commit, after the developer
+   approves. Follow [`publishing.md`](publishing.md).
 
 9. **Start the next version.** On a branch `chore/start-<next>`, set the
    version in both places of step 4 to the next release's, run
