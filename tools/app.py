@@ -33,7 +33,8 @@ def output(*command: str) -> str | None:
     program = shutil.which(command[0])
     if program is None:
         return None
-    result = subprocess.run([program, *command[1:]], capture_output=True, text=True)
+    command = (program, *command[1:])
+    result = subprocess.run(command, capture_output=True, encoding="utf-8")
     return result.stdout.strip() if result.returncode == 0 else None
 
 

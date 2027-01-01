@@ -55,10 +55,10 @@ class Packages(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             asked = Path(folder, "package-lock.json")
             done = Path(folder, "node_modules", ".package-lock.json")
-            asked.write_text("{}")
+            asked.write_text("{}", encoding="utf-8")
             self.assertEqual(app.packages(Path(folder))[0][:2], ["npm", "ci"])
             done.parent.mkdir()
-            done.write_text("{}")
+            done.write_text("{}", encoding="utf-8")
             os.utime(asked, (1_000, 1_000))
             os.utime(done, (2_000, 2_000))
             self.assertEqual(app.packages(Path(folder)), [])

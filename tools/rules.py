@@ -117,7 +117,7 @@ def repository_files(root: Path) -> list[Path]:
         ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
         cwd=root,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
     )
     if result.returncode == 0:
         paths = [root / line for line in result.stdout.splitlines() if line]
@@ -463,7 +463,7 @@ def check_passed_on(root: Path) -> list[str]:
 def cargo_metadata(root: Path) -> dict:
     """Return what cargo would build, with every feature of the workspace on."""
     command = ["cargo", "metadata", "--format-version=1", "--all-features", "--locked"]
-    result = subprocess.run(command, cwd=root, capture_output=True, text=True)
+    result = subprocess.run(command, cwd=root, capture_output=True, encoding="utf-8")
     if result.returncode != 0:
         sys.exit(f"cannot read the crates' features: {result.stderr.strip()}")
     return json.loads(result.stdout)
@@ -576,7 +576,7 @@ def changed_files(root: Path, base: str) -> set[str]:
         ["git", "diff", "--name-only", f"{base}...HEAD"],
         cwd=root,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
     )
     if result.returncode != 0:
         sys.exit(f"cannot compare with {base}: {result.stderr.strip()}")

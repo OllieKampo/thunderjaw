@@ -6,7 +6,9 @@ set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 # rustdoc fails on a warning, such as a broken link between items.
 export RUSTDOCFLAGS := "-D warnings"
 
-python := "uv run --no-project python"
+# A script that leaves out the encoding of what it reads works here and fails on
+# Windows, so that is an error everywhere.
+python := "uv run --no-project python -X warn_default_encoding -W error::EncodingWarning"
 
 # List the recipes.
 default:
