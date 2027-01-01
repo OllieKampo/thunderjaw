@@ -19,7 +19,12 @@
 //! - A [`Clock`] counts the time in whole steps, and a [`Pacer`] says how many
 //!   are due for somebody who watches.
 //! - A [`Run`] plays a scenario. It follows the script, looks at every
-//!   [`Check`] after each step, and ends in a [`Verdict`].
+//!   [`Check`] after each step, and ends in a [`Verdict`]. It can write a log
+//!   of all that happens, and so can a [`Recorder`] for a simulation alone.
+//! - A [`Replay`] reads a log back, from any moment. It also runs it again or
+//!   compares it with another, and the [`Comparison`] says where they part.
+//! - The program `thunderjaw-run` does all this with a scenario's file, and
+//!   answers whether the run passed.
 //! - [`Error`] says why something was refused.
 //!
 //! Lengths are in metres and angles in radians. Z is up, and the floor is at
@@ -31,6 +36,8 @@ mod clock;
 mod error;
 mod fingerprint;
 mod geom;
+mod record;
+mod replay;
 mod robot;
 mod run;
 mod scenario;
@@ -40,7 +47,9 @@ mod world;
 
 pub use check::{Check, CheckResult, Measure, Measured, Verdict, When};
 pub use clock::{Clock, Pacer};
-pub use error::{Error, Result};
+pub use error::{Error, OutsideError, Result};
+pub use record::{Header, Keep, Recorder};
+pub use replay::{Comparison, Difference, Entry, Replay, What};
 pub use robot::{Ackermann, BodyState, DiffDrive, Drive, Kinematic, Limits, Omni, Robot};
 pub use run::Run;
 pub use scenario::{

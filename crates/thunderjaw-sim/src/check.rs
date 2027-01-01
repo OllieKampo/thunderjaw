@@ -2,6 +2,7 @@
 
 use crate::{Error, Result, Simulation};
 use serde::{Deserialize, Serialize};
+use std::fmt;
 use thunderjaw_core::checks::finite;
 use thunderjaw_core::{Float, Point3, RobotId, Time, nalgebra};
 
@@ -78,14 +79,16 @@ pub enum When {
 }
 
 /// How a run went: one result for each [`Check`], in their order.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", deny_unknown_fields)]
 pub struct Verdict<T: Float = f64> {
     /// The results. There are none if the scenario asks for nothing.
     pub results: Vec<CheckResult<T>>,
 }
 
 /// How one [`Check`] went.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", deny_unknown_fields)]
 pub struct CheckResult<T: Float = f64> {
     /// The name of the check.
     pub name: String,
@@ -99,7 +102,8 @@ pub struct CheckResult<T: Float = f64> {
 /// A value that decided a [`Check`].
 ///
 /// If several are equally good or bad, it is the first of them.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", deny_unknown_fields)]
 pub struct Measured<T: Float = f64> {
     /// The value. One that is not a number is outside every limit.
     pub value: T,
@@ -114,6 +118,61 @@ impl<T: Float> Verdict<T> {
     /// a test never rests on nothing.
     pub fn passed(&self) -> bool {
         !self.results.is_empty() && self.results.iter().all(|result| result.passed)
+    }
+}
+
+/// One line for each check, for a person to read.
+impl<T: Float> fmt::Display for Verdict<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Some((last, others)) = self.results.split_last() else {
+            return write!(f, "nothing was checked, so it did not pass");
+        };
+        others
+            .iter()
+            .try_for_each(|result| writeln!(f, "{result}"))?;
+        write!(f, "{last}")
+    }
+}
+
+impl<T: Float> fmt::Display for CheckResult<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let passed = if self.passed { "pass" } else { "FAIL" };
+        write!(f, "{passed}  {}: ", self.name)?;
+        let Some(Measured {
+            value,
+            margin,
+            time,
+        }) = self.decided_by
+        else {
+            return write!(f, "never measured");
+        };
+        let seconds = (time - Time::ZERO).as_secs::<f64>();
+        write!(f, "{} at {seconds} s", rounded(value.to_f64()))?;
+        match margin.to_f64() {
+            // It is not a number, or so large that it has no end.
+            margin if !margin.is_finite() => Ok(()),
+            margin if margin < 0.0 => write!(f, ", which is {} too far", rounded(-margin)),
+            margin => write!(f, ", with {} to spare", rounded(margin)),
+        }
+    }
+}
+
+/// A number to three digits that count, which is enough to read.
+fn rounded(number: f64) -> String {
+    let text = format!("{number:.2e}");
+    let digits = text.split_once('e').and_then(|(_, tens)| tens.parse().ok());
+    let Some(tens @ -6..) = digits else {
+        // It would begin with too many zeros, or it is no number.
+        return if number.is_finite() {
+            text
+        } else {
+            format!("{number}")
+        };
+    };
+    let text = format!("{number:.*}", usize::try_from(2 - tens).unwrap_or(0));
+    match text.contains('.') {
+        true => text.trim_end_matches('0').trim_end_matches('.').to_owned(),
+        false => text,
     }
 }
 
@@ -265,5 +324,61 @@ impl<T: Float> Watched<T> {
                 time,
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CheckResult, Measured, Verdict, rounded};
+    use thunderjaw_core::Time;
+
+    #[test]
+    fn a_number_is_written_short() {
+        for (number, text) in [
+            (0.0, "0"),
+            (2.0, "2"),
+            (0.012_345, "0.0123"),
+            (0.009_999, "0.01"),
+            (-1.999, "-2"),
+            (12.05, "12.1"),
+            (100.0, "100"),
+            (1_234_567.8, "1234568"),
+            (1.25e-6, "0.00000125"),
+            (1.25e-7, "1.25e-7"),
+            (f64::NAN, "NaN"),
+            (-f64::INFINITY, "-inf"),
+        ] {
+            assert_eq!(rounded(number), text);
+        }
+    }
+
+    #[test]
+    fn a_verdict_is_written_line_by_line() {
+        let result = |name: &str, passed, decided_by: Option<(f64, f64)>| CheckResult {
+            name: name.to_owned(),
+            passed,
+            decided_by: decided_by.map(|(value, margin)| Measured {
+                value,
+                margin,
+                time: Time::from_nanos(8_094_000_000),
+            }),
+        };
+        let results = vec![
+            result("gets there", true, Some((0.0034, 0.0066))),
+            result("touches nothing", false, Some((2.0, -2.0))),
+            result("keeps away", true, Some((0.5, 0.0))),
+            result("is right", false, Some((f64::NAN, -f64::INFINITY))),
+            result("is heard", false, None),
+        ];
+        let wanted = "\
+pass  gets there: 0.0034 at 8.094 s, with 0.0066 to spare
+FAIL  touches nothing: 2 at 8.094 s, which is 2 too far
+pass  keeps away: 0.5 at 8.094 s, with 0 to spare
+FAIL  is right: NaN at 8.094 s
+FAIL  is heard: never measured";
+        assert_eq!(Verdict { results }.to_string(), wanted);
+        let results = Vec::new();
+        let wanted = "nothing was checked, so it did not pass";
+        assert_eq!(Verdict::<f64> { results }.to_string(), wanted);
     }
 }

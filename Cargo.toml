@@ -45,8 +45,9 @@ rand_chacha = { version = "0.10", default-features = false }
 serde = { version = "1", default-features = false, features = ["derive"] }
 # What a person writes by hand is TOML. Its reader gives an f64 back exactly.
 toml = "1.2"
-# Only tests use these three. JSON gives an f64 back exactly only when asked.
+# A compact format with a written specification, for the simulator's logs.
 postcard = { version = "1.1", default-features = false, features = ["alloc"] }
+# Only tests use these two. JSON gives an f64 back exactly only when asked.
 serde_json = { version = "1", features = ["float_roundtrip"] }
 serde_test = "1"
 # Only benchmarks use it. Left out are the plots, and threads for its sums.

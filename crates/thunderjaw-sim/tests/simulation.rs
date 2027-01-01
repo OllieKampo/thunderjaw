@@ -4,6 +4,7 @@
 mod common;
 
 use common::{between, some_world};
+use std::error::Error as _;
 use thunderjaw_core::{
     Action, Duration, Float, Rng, RobotId, Solid, Time, Transform2, Transform3, VelocityCommand,
 };
@@ -286,6 +287,22 @@ struct Breaks {
     left: [f64; 1],
 }
 
+/// Its own kind of error, with another one behind it.
+#[derive(Debug)]
+struct BrokeDown(Box<dyn std::error::Error + Send + Sync>);
+
+impl std::fmt::Display for BrokeDown {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "the robot broke down")
+    }
+}
+
+impl std::error::Error for BrokeDown {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&*self.0)
+    }
+}
+
 /// One that breaks down after so many.
 fn breaks(left: f64) -> Breaks {
     Breaks {
@@ -317,8 +334,7 @@ impl Robot for Breaks {
 
     fn advance(&mut self, _: &World, _: Duration, _: &mut Vec<Touch>) -> Result<()> {
         if self.left == [0.0] {
-            let (who, what) = ("a broken robot", "move");
-            return Err(Error::CannotObey { who, what });
+            return Err(Error::outside(BrokeDown("no oil".into())));
         }
         self.left[0] -= 1.0;
         Ok(())
@@ -346,8 +362,17 @@ fn a_step_that_fails_ends_the_simulation() {
     for _ in 0..2 {
         simulation.step().expect("nothing is wrong yet");
     }
-    let failed = simulation.step().err();
-    assert!(matches!(failed, Some(Error::CannotObey { .. })));
+    let failed = simulation.step().expect_err("it breaks down");
+    // The robot's own error comes back as it was.
+    assert_eq!(failed.to_string(), "the robot broke down");
+    let behind = failed.source().map(ToString::to_string);
+    assert_eq!(behind.as_deref(), Some("no oil"));
+    let Error::Outside(inside) = &failed else {
+        panic!("it came as something else: {failed:?}");
+    };
+    assert!(inside.downcast_ref::<BrokeDown>().is_some());
+    assert_eq!(failed, failed.clone());
+    assert_ne!(failed, Error::outside(BrokeDown("no oil".into())));
     for _ in 0..2 {
         assert_eq!(simulation.step().err(), Some(Error::StoppedHalfway));
     }

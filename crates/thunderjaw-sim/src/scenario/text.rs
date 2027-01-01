@@ -9,7 +9,7 @@ use toml::de::{DeTable, DeValue};
 type Value<'i> = Spanned<DeValue<'i>>;
 
 /// What a reader of TOML found wrong with a text, at its place in it.
-pub(super) fn mistake(text: &str, error: &toml::de::Error) -> Error {
+pub(crate) fn mistake(text: &str, error: &toml::de::Error) -> Error {
     let Some(span) = error.span() else {
         return Error::NotAScenario {
             line: None,

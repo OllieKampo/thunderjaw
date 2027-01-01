@@ -9,13 +9,15 @@ pub use model::{RobotModel, SensorModel};
 pub use part::{At, Cue, RobotSpec, SensorSpec, SolidSpec, WorldSpec};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use text::{mistake, mistake_at};
+pub(crate) use text::mistake;
+use text::mistake_at;
 use thunderjaw_core::{Action, Duration, Float};
+use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 /// The number of the file's format. It goes up with a change that would make
 /// an older file mean something else.
-const FORMAT: &str = "1";
+const FORMAT: u32 = 1;
 
 /// Everything that a run starts from: the world, the robots with their
 /// sensors, the length of a step and the seed. It also says what the robots
@@ -100,6 +102,15 @@ pub struct Scenario<T: Float = f64> {
     pub pass: Vec<Check<T>>,
 }
 
+/// A scenario with the number of its format, which the type does not have.
+#[derive(Serialize)]
+#[serde(bound = "")]
+pub(crate) struct Written<'a, T: Float> {
+    format: u32,
+    #[serde(flatten)]
+    scenario: &'a Scenario<T>,
+}
+
 impl<T: Float> Default for Scenario<T> {
     /// Ten seconds on an empty floor, in steps of 2 ms and with the seed 0.
     fn default() -> Self {
@@ -134,8 +145,12 @@ impl<T: Float> Scenario<T> {
     /// Only the words and the numbers are looked at here. Whether they make a
     /// run, [`build`](Self::build) says.
     pub fn from_toml(text: &str) -> Result<Self> {
-        let told = |error: toml::de::Error| mistake(text, &error);
-        let mut table = DeTable::parse(text).map_err(told)?;
+        let table = DeTable::parse(text).map_err(|error| mistake(text, &error))?;
+        Self::from_table(text, table)
+    }
+
+    /// Reads a table of this text, or all of it.
+    pub(crate) fn from_table(text: &str, mut table: Spanned<DeTable<'_>>) -> Result<Self> {
         // Before all the rest, for another format may have words that this
         // one does not know.
         let Some(format) = table.get_mut().remove("format") else {
@@ -145,7 +160,9 @@ impl<T: Float> Scenario<T> {
             });
         };
         let is_known = match format.get_ref() {
-            DeValue::Integer(number) => number.radix() == 10 && number.as_str() == FORMAT,
+            DeValue::Integer(number) => {
+                number.radix() == 10 && number.as_str() == FORMAT.to_string()
+            }
             _ => false,
         };
         if !is_known {
@@ -153,19 +170,22 @@ impl<T: Float> Scenario<T> {
             let what = format!("the format is {found}, and this version reads {FORMAT}");
             return Err(mistake_at(text, format.span(), &what));
         }
-        Self::deserialize(toml::de::Deserializer::from(table)).map_err(told)
+        Self::deserialize(toml::de::Deserializer::from(table))
+            .map_err(|error| mistake(text, &error))
     }
 
     /// The text of a file with every setting in it, those at their default
     /// too. Left out are only the zeros of a place, and lists without an
     /// entry.
     pub fn to_toml(&self) -> Result<String> {
-        match toml::to_string(self) {
-            Ok(text) => Ok(format!("format = {FORMAT}\n{text}")),
-            Err(error) => Err(Error::NotAScenario {
-                line: None,
-                reason: error.to_string(),
-            }),
+        toml::to_string(&self.written()).map_err(|error| cannot_write(&error))
+    }
+
+    /// As it stands in a file or in a log, with the number of the format.
+    pub(crate) fn written(&self) -> Written<'_, T> {
+        Written {
+            format: FORMAT,
+            scenario: self,
         }
     }
 
@@ -224,6 +244,13 @@ impl<T: Float> WorldSpec<T> {
                 .map_err(|error| error.within(format!("solid {place} of the world")))?;
         }
         Ok(world)
+    }
+}
+
+pub(crate) fn cannot_write(error: &toml::ser::Error) -> Error {
+    Error::NotAScenario {
+        line: None,
+        reason: error.to_string(),
     }
 }
 

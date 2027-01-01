@@ -92,6 +92,8 @@ pub struct Report<T: Float = f64> {
     pub time: Time,
     /// What the robots were told as the step began, in the order it came.
     pub orders: Vec<(RobotId, Action<T>)>,
+    /// Whether the faults of the sensors were [on](Simulation::switch_faults).
+    pub faults_on: bool,
     /// What they ran into, in the order of the robots and then of the solids.
     pub collisions: Vec<Collision<T>>,
     /// What arrived from the sensors in the step, each with its sensor's
@@ -322,10 +324,10 @@ impl<T: Float> Simulation<T> {
     ///
     /// It fails if a robot is to go further in this one step than
     /// [`World::travel`] looks, which is 2,500 times the width of its body. It
-    /// also fails if a robot or a sensor of your own gives an error, if the
-    /// robot moves to where no number is, or if the reading is not valid. Some
-    /// robots have then moved and others not, so every later step fails as
-    /// well.
+    /// also fails if a robot or a sensor of your own gives an
+    /// [error](Error::outside), if the robot moves to where no number is, or
+    /// if the reading is not valid. Some robots have then moved and others
+    /// not, so every later step fails as well.
     pub fn step(&mut self) -> Result<&Report<T>> {
         if self.is_halfway {
             return Err(Error::StoppedHalfway);
@@ -368,6 +370,7 @@ impl<T: Float> Simulation<T> {
         self.report.time = self.clock.now();
 
         // 4. The sensors.
+        self.report.faults_on = self.are_faults_on;
         self.report.readings.clear();
         for (index, mounted) in (0..).zip(&mut self.sensors) {
             let robot = &*self.robots[usize::from(mounted.robot.0)].robot;

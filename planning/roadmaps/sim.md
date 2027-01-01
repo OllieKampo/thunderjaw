@@ -22,12 +22,12 @@ The [trial code](../../sketches/crates/thunderjaw-sim) has tried these shapes. E
 - **Phase 7:** [the runner](../../docs/sketches/04-simulator-scenarios.md#the-headless-runner-binrunrs), [the log](../../docs/sketches/04-simulator-scenarios.md#the-log-recordrs) and [reading it back](../../docs/sketches/04-simulator-scenarios.md#reading-a-log-back).
 - **Phase 8:** [how two platforms compare a run](../../docs/sketches/02-simulator-world-and-robots.md#questions-the-code-raised), question S10, and [the program that did it](../../sketches/tools/sim-check/src/bin/fingerprint.rs).
 
-Phases 2 to 5 left the sketches in four places without saying so. The plan of phase 7 settles whether each stays:
+Phases 2 to 5 left the sketches in four places without saying so. Phase 7 settled them:
 
-- `Simulation::run`, which takes [many steps and gives one report](../../docs/sketches/02-simulator-world-and-robots.md#one-step-simulationrs), is missing.
-- `Error::Outside`, which carries [an error of a user's own robot or sensor](../../docs/sketches/02-simulator-world-and-robots.md#from-python-how-a-robot-written-in-python-is-bound), is missing.
-- `Report::faults_on` is missing. [Running a log again](../../docs/sketches/04-simulator-scenarios.md#reading-a-log-back) needs it, since the switch can change during a run.
-- `Lidar2::width` became `field_of_view`, and `Imu::gyro` became `gyroscope`. Scenario files use these words.
+- `Simulation::run`, which takes [many steps and gives one report](../../docs/sketches/02-simulator-world-and-robots.md#one-step-simulationrs), waits for Python (0.6.0).
+- `Error::Outside`, which carries [an error of a user's own robot or sensor](../../docs/sketches/02-simulator-world-and-robots.md#from-python-how-a-robot-written-in-python-is-bound), joined.
+- `Report::faults_on` joined, for [running a log again](../../docs/sketches/04-simulator-scenarios.md#reading-a-log-back).
+- `Lidar2::width` stays `field_of_view`, and `Imu::gyro` stays `gyroscope`.
 
 ## Phases
 
@@ -39,7 +39,7 @@ Phases 2 to 5 left the sketches in four places without saying so. The plan of ph
 | 4. Sensors: wheel odometry, IMU, GPS, 2D lidar | Without noise, each gives its closed-form reading. With noise, many readings have the mean and the spread that were set. One more sensor changes no reading of another. | `claude/project-thread-wxeo5x` | [#25](https://github.com/OllieKampo/thunderjaw/pull/25) | Done |
 | 5. Faults: late and lost readings | Readings come as late as was set, never overtake each other, and go missing at the rate that was set. Switched off, a run is the same as one without faults. | `claude/project-thread-wxeo5x` | [#26](https://github.com/OllieKampo/thunderjaw/pull/26) | Done |
 | 6. Scenario files, scripts and pass conditions | A scenario comes back unchanged from its file. Each mistake that the sim page lists is refused with its place. The gate's scenario passes, and fails once a wall stands across its route. | `claude/project-thread-wxeo5x` | [#29](https://github.com/OllieKampo/thunderjaw/pull/29) | Done |
-| 7. Logs and the runner | One command runs a scenario, writes its log and answers pass or fail. The log runs again to the same end. A log that was cut off is said to be one. Two logs that differ are told apart at the right step. | | | Planned |
+| 7. Logs and the runner | One command runs a scenario, writes its log and answers pass or fail. The log runs again to the same end. A log that was cut off is said to be one. Two logs that differ are told apart at the right step. | `claude/project-thread-wxeo5x` | [#32](https://github.com/OllieKampo/thunderjaw/pull/32) | Done |
 | 8. The cross-platform check | G5's check holds in CI. | | | Planned |
 
 Two parts are less certain than the rest. The trial code gave the same bits through `parry3d` on Linux and in WebAssembly, but was never tried on Windows or macOS, and every sensor and collision rests on it: phase 2. The order in which the parts of a step act decides what a log means, and changing it later would change every stored number: phase 3.

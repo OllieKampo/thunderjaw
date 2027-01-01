@@ -28,6 +28,7 @@ just check    # what CI checks on every system
 just oldest   # the tests on the oldest Rust version we support
 just package  # pack the crates for crates.io, and publish nothing
 just app      # open the window that the desktop app begins with
+just run scenarios/route.toml  # drive a robot without it: pass or fail
 just status   # the branch, its plan and the open milestones
 ```
 
