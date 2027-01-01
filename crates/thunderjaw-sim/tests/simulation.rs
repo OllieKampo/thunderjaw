@@ -281,7 +281,15 @@ fn what_is_refused_changes_nothing() {
 /// A robot of somebody's own, which breaks down after some steps.
 struct Breaks {
     state: BodyState,
-    left: u32,
+    left: [f64; 1],
+}
+
+/// One that breaks down after so many.
+fn breaks(left: f64) -> Breaks {
+    Breaks {
+        state: BodyState::at_rest(Transform3::from_translation(0.0, 5.0, 0.0)),
+        left: [left],
+    }
 }
 
 impl Robot for Breaks {
@@ -293,6 +301,10 @@ impl Robot for Breaks {
         &[]
     }
 
+    fn remembered(&self) -> &[f64] {
+        &self.left
+    }
+
     fn check(&self, _: &Action) -> Result<()> {
         Ok(())
     }
@@ -302,23 +314,32 @@ impl Robot for Breaks {
     }
 
     fn advance(&mut self, _: &World, _: Duration, _: &mut Vec<Touch>) -> Result<()> {
-        if self.left == 0 {
+        if self.left == [0.0] {
             let (who, what) = ("a broken robot", "move");
             return Err(Error::CannotObey { who, what });
         }
-        self.left -= 1;
+        self.left[0] -= 1.0;
         Ok(())
     }
 }
 
 #[test]
+fn what_a_robot_remembers_shows_in_the_fingerprint() {
+    let [one, same, other] = [2.0, 2.0, 3.0].map(|left| {
+        let mut simulation = with_one().0;
+        let breaks = simulation.add_robot("breaks", breaks(left));
+        breaks.expect("it fits");
+        simulation.fingerprint()
+    });
+    assert_eq!(one, same);
+    assert_ne!(one, other);
+}
+
+#[test]
 fn a_step_that_fails_ends_the_simulation() {
     let (mut simulation, rover) = with_one();
-    let breaks = Breaks {
-        state: BodyState::at_rest(Transform3::from_translation(0.0, 5.0, 0.0)),
-        left: 2,
-    };
-    simulation.add_robot("breaks", breaks).expect("it fits");
+    let breaks = simulation.add_robot("breaks", breaks(2.0));
+    breaks.expect("it fits");
     simulation.send(rover, order(1.0, 0.0)).expect("it can");
     for _ in 0..2 {
         simulation.step().expect("nothing is wrong yet");

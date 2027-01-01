@@ -17,6 +17,14 @@ pub trait Robot<T: Float = f64>: Send {
     /// What it runs into things with, placed in its own frame.
     fn body(&self) -> &[Solid<T>];
 
+    /// What it remembers from one step to the next beside its state and its
+    /// order, such as where a car's wheels point. The fingerprint of a
+    /// simulation counts these numbers, so give all that decide how it goes
+    /// on.
+    fn remembered(&self) -> &[T] {
+        &[]
+    }
+
     /// Refuses an order that makes no sense or that this robot has no way to
     /// carry out. So it is refused as it is given, and not a step later.
     fn check(&self, action: &Action<T>) -> Result<()>;

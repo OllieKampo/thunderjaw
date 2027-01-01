@@ -433,7 +433,7 @@ fn a_car_steers_at_its_own_pace_and_only_while_it_is_to_drive() {
     car.command(&order(0.0, 0.0, 1.0)).expect("it is an order");
     run(&mut car, 3, second);
     assert_eq!(
-        (*car.remembered(), car.state().twist),
+        (car.remembered()[0], car.state().twist),
         (0.0, Twist3::zero())
     );
 
@@ -442,7 +442,7 @@ fn a_car_steers_at_its_own_pace_and_only_while_it_is_to_drive() {
     for seconds in 1..=7 {
         run(&mut car, 1, second);
         let angle = (0.1 * f64::from(seconds)).smaller(0.5);
-        assert!((car.remembered() - angle).abs() < 1e-12);
+        assert!((car.remembered()[0] - angle).abs() < 1e-12);
         let turn = car.state().twist.angular.z;
         assert!((turn - ComplexField::tan(angle)).abs() < 1e-12);
     }
@@ -450,7 +450,7 @@ fn a_car_steers_at_its_own_pace_and_only_while_it_is_to_drive() {
     car.command(&Action::Stop).expect("it can do so");
     run(&mut car, 5, second);
     assert_eq!(
-        (*car.remembered(), car.state().twist),
+        (car.remembered()[0], car.state().twist),
         (0.5, Twist3::zero())
     );
 
@@ -458,7 +458,7 @@ fn a_car_steers_at_its_own_pace_and_only_while_it_is_to_drive() {
     car.command(&order(-1.0, 0.0, 0.3)).expect("it can do so");
     run(&mut car, 20, second);
     let twist = car.state().twist;
-    assert!(*car.remembered() < 0.0);
+    assert!(car.remembered()[0] < 0.0);
     assert!(twist.linear.x == -1.0 && (twist.angular.z - 0.3).abs() < 1e-12);
 }
 

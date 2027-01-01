@@ -26,7 +26,7 @@ impl Fingerprint {
     }
 
     /// Takes in the 16 numbers of a state: the rotation as x, y, z and w, the
-    /// place, the velocity, the turn, and the acceleration, each as an `f64`.
+    /// place, the velocity, the turn, and the acceleration.
     pub(crate) fn state<T: Float>(&mut self, state: &BodyState<T>) {
         let (pose, twist) = (&state.pose, &state.twist);
         let numbers = (pose.rotation.coords.iter())
@@ -34,6 +34,11 @@ impl Fingerprint {
             .chain(twist.linear.iter())
             .chain(twist.angular.iter())
             .chain(state.acceleration.iter());
+        self.numbers(numbers);
+    }
+
+    /// Takes in numbers one after the other, each as an `f64`.
+    pub(crate) fn numbers<'a, T: Float>(&mut self, numbers: impl IntoIterator<Item = &'a T>) {
         for number in numbers {
             // The bits of a NaN may differ between platforms.
             let number = match number.to_f64() {

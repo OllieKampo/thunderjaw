@@ -28,11 +28,11 @@ use thunderjaw_core::{
 ///
 /// impl Drive for Crab {
 ///     const NAME: &'static str = "a crab";
-///     type State = ();
+///     type State = [f64; 0];
 ///
 ///     fn twist(
 ///         &self,
-///         _: &mut (),
+///         _: &mut [f64; 0],
 ///         order: &VelocityCommand,
 ///         _: &Twist3,
 ///         _: f64,
@@ -55,8 +55,9 @@ pub trait Drive<T: Float = f64>: Send {
     const NAME: &'static str;
 
     /// What it remembers from one step to the next, such as where its wheels
-    /// point. Most remember nothing, which is `()`.
-    type State: Default + Send;
+    /// point, as an array of numbers. Most remember nothing, which is
+    /// `[T; 0]`.
+    type State: Default + Send + AsRef<[T]>;
 
     /// The velocity of the robot's frame for the next step, along and about
     /// its own axes. It comes from the order, from the velocity now, and from
@@ -137,11 +138,6 @@ impl<D: Drive<T>, T: Float> Kinematic<D, T> {
     pub fn drive(&self) -> &D {
         &self.drive
     }
-
-    /// What its drive remembers, such as where a car's wheels point.
-    pub fn remembered(&self) -> &D::State {
-        &self.remembered
-    }
 }
 
 impl<D: Drive<T>, T: Float> Robot<T> for Kinematic<D, T> {
@@ -151,6 +147,10 @@ impl<D: Drive<T>, T: Float> Robot<T> for Kinematic<D, T> {
 
     fn body(&self) -> &[Solid<T>] {
         std::slice::from_ref(&self.body)
+    }
+
+    fn remembered(&self) -> &[T] {
+        self.remembered.as_ref()
     }
 
     fn check(&self, action: &Action<T>) -> Result<()> {
@@ -339,11 +339,11 @@ impl<T: Float> Default for DiffDrive<T> {
 
 impl<T: Float> Drive<T> for DiffDrive<T> {
     const NAME: &'static str = "a robot on two wheels";
-    type State = ();
+    type State = [T; 0];
 
     fn twist(
         &self,
-        _: &mut (),
+        _: &mut [T; 0],
         order: &VelocityCommand<T>,
         now: &Twist3<T>,
         seconds: T,
@@ -413,11 +413,11 @@ impl<T: Float> Default for Ackermann<T> {
 impl<T: Float> Drive<T> for Ackermann<T> {
     const NAME: &'static str = "a car";
     /// Where the front wheels point, in radians, positive to the left.
-    type State = T;
+    type State = [T; 1];
 
     fn twist(
         &self,
-        steering: &mut T,
+        [steering]: &mut [T; 1],
         order: &VelocityCommand<T>,
         now: &Twist3<T>,
         seconds: T,
@@ -474,11 +474,11 @@ pub struct Omni<T: Float = f64> {
 
 impl<T: Float> Drive<T> for Omni<T> {
     const NAME: &'static str = "an omnidirectional robot";
-    type State = ();
+    type State = [T; 0];
 
     fn twist(
         &self,
-        _: &mut (),
+        _: &mut [T; 0],
         order: &VelocityCommand<T>,
         now: &Twist3<T>,
         seconds: T,

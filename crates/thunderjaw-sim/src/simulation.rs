@@ -161,9 +161,11 @@ impl<T: Float> Simulation<T> {
 
     /// Moves everything by one step, and says what happened in it.
     ///
-    /// It fails only if a robot of somebody's own gives an error or moves to
-    /// where no number is. Some robots have then moved and others not, so
-    /// every later step fails as well.
+    /// It fails if a robot is to go further in this one step than
+    /// [`World::travel`] looks, which is 2,500 times the width of its body. It
+    /// also fails if a robot of your own gives an error, or moves to where no
+    /// number is. Some robots have then moved and others not, so every later
+    /// step fails as well.
     pub fn step(&mut self) -> Result<&Report<T>> {
         if self.is_halfway {
             return Err(Error::StoppedHalfway);
@@ -240,19 +242,26 @@ impl<T: Float> Simulation<T> {
         names.map(|(i, member)| (RobotId(i as u16), &*member.name))
     }
 
-    /// One number for the time and for where every robot is and how it moves.
+    /// One number for the time and for every robot: where it is, how it moves
+    /// and what it remembers.
     ///
-    /// Two runs that have the same one after a step were the same up to
-    /// there, but for a chance of one in 10¹⁹. Two platforms compare a run by
-    /// it. It is the hash FNV-1a with 64 bits, over the time in nanoseconds
-    /// and the 16 numbers of each [`BodyState`], in the order of their fields
-    /// and each as an `f64`, the lowest byte first.
+    /// Two runs are compared by it after every step. The first step where the
+    /// two differ is the first in which a robot did something else. One that
+    /// is the same once says only that the robots are in the same state then.
+    /// Left out are the orders, which the [`Report`] has, and which
+    /// collisions go on.
+    ///
+    /// It is the hash FNV-1a with 64 bits, over the time in nanoseconds, and
+    /// for each robot over the 16 numbers of its [`BodyState`], in the order
+    /// of their fields, and those of [`Robot::remembered`]. Each is taken as
+    /// an `f64`, the lowest byte first.
     pub fn fingerprint(&self) -> u64 {
         let mut fingerprint = Fingerprint::new();
         fingerprint.time(self.clock.now());
         for member in &self.robots {
             let state: &BodyState<T> = member.robot.state();
             fingerprint.state(state);
+            fingerprint.numbers(member.robot.remembered());
         }
         fingerprint.number()
     }

@@ -4,6 +4,8 @@ Choices that constrain later work, newest first. This file covers `thunderjaw-si
 
 Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
 
+2027-01-01 · A simulation's fingerprint counts what a robot remembers beside where it is and how it moves, such as where a car's wheels point. Two cars that differ only there part later. So a `Drive` remembers an array of numbers and not any type. Orders and collisions that go on stay out, since runs are compared after every step. A proposal, made after the review.
+
 2027-01-01 · For how deep two shapes are in each other, `sim` calls the two parts of parry3d's `query::contact` itself, the search for the nearest points (GJK) and the one for the depth (EPA), and keeps the memory of the second. `contact` allocates it anew each time, so every step of a robot that pushes did. A test holds the two to the same bits. A proposal, made after the review.
 
 2027-01-01 · A robot without forces stops right at what it runs into, and not where the step began. The way is halved until the place is known to a micrometre. The trial code left up to one step in between, 20 mm at 1 m/s and steps of 20 ms, then crept on, and told of one bump two or three times. A finer step near solids was the alternative, which still leaves a part of it. Proposal accepted.

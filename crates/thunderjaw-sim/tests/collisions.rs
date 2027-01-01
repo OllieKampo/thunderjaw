@@ -437,11 +437,11 @@ struct Sinks;
 
 impl<T: Float> Drive<T> for Sinks {
     const NAME: &'static str = "a stone";
-    type State = ();
+    type State = [T; 0];
 
     fn twist(
         &self,
-        _: &mut (),
+        _: &mut [T; 0],
         order: &VelocityCommand<T>,
         _: &Twist3<T>,
         _: T,
