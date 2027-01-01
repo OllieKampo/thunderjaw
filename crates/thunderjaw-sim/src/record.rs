@@ -119,7 +119,7 @@ impl<W: Write, T: Float> Recorder<W, T> {
         new.write(&FORMAT.to_le_bytes())?;
         let length = u32::try_from(header.len()).map_err(|_| new.fail_as_too_long())?;
         new.write(&length.to_le_bytes())?;
-        new.write(&checksum(&[header.as_bytes()]).to_le_bytes())?;
+        new.write(&checksum(0, header.as_bytes()).to_le_bytes())?;
         new.write(header.as_bytes())?;
         let start = Start::new(simulation.world(), simulation.frames());
         new.push(&Record::Start(start));
@@ -204,7 +204,7 @@ impl<W: Write, T: Float> Recorder<W, T> {
         let place = self.written;
         let index = postcard::to_allocvec(&self.blocks).expect("it is only numbers");
         self.write(&0_u32.to_le_bytes())?;
-        self.write(&checksum(&[&index]).to_le_bytes())?;
+        self.write(&checksum(0, &index).to_le_bytes())?;
         self.write(&index)?;
         // Last, where a reader looks first.
         self.write(&place.to_le_bytes())?;

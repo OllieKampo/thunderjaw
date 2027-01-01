@@ -39,10 +39,10 @@ A run can be written to a log, read back from any moment, run again and compared
 ## Commit points
 
 - [x] `feat(sim): let through the error of somebody's own robot`: step 1
-- [x] `feat(sim): write a run to a log and read it from any moment`: steps 2 and 3
+- [x] `feat(sim): write a run to a log and read it from any moment`: steps 2, 3
 - [x] `feat(sim): run a log again and compare two`: step 4
-- [ ] `feat(sim): add the runner`: step 5
-- [ ] `docs: record logs and the runner`: step 6
+- [x] `feat(sim): add the runner`: step 5
+- [ ] `docs: record logs and the runner`: 6
 
 ## Checks
 
@@ -54,7 +54,7 @@ A run can be written to a log, read back from any moment, run again and compared
 
 ## Next step
 
-The runner, `src/bin/run.rs`, with `just run`.
+The records: the sim page, goals G12 and G13, the roadmap, the changelog and the decisions.
 
 ## In progress
 
@@ -80,6 +80,8 @@ Nothing.
   - `Replay` has `was_cut_off()` and `verdict()` in place of `end`. A run that was stopped is neither cut off nor has it a verdict.
   - The last step of each block has the true pose too, so reading on into a block and seeking there give the same frames.
   - A number noted before the log begins is in it all the same.
+  - The checksum of a block is not FNV-1a. Byte by byte it cost 0.15 µs a step, and the log 0.66 µs with its file. One that takes eight bytes at a time brings that to 0.55 µs, and finds any single bit too.
+  - `rerun` also looks whether the script's orders are in the log, if it is of a whole run. The log's orders alone would hide a script that was changed.
 - 2027-01-01, measured with a trial on an Intel Xeon at 2.3 GHz: encoding the route's reports costs 0.44 µs a step, and gives 3.9 MB a minute.
 
 ## Tried and dropped

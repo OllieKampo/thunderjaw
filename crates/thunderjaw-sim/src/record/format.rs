@@ -173,7 +173,7 @@ impl Head {
     }
 
     pub(crate) fn checksum(block: &[u8], began: Time) -> u64 {
-        checksum(&[&began.as_nanos().to_le_bytes(), block])
+        checksum(began.as_nanos() as u64, block)
     }
 
     pub(crate) fn from_bytes(bytes: [u8; Self::SIZE]) -> Self {
@@ -195,10 +195,23 @@ impl Head {
     }
 }
 
-pub(crate) fn checksum(parts: &[&[u8]]) -> u64 {
-    let mut sum = Fingerprint::new();
-    parts.iter().for_each(|part| sum.bytes(part));
-    sum.number()
+/// A checksum of some bytes, and of a number that comes before them.
+///
+/// It takes eight bytes at a time, for a [`Fingerprint`], which takes each by
+/// itself, would add a quarter to what a log costs. Each of its steps can be
+/// undone, so bytes that differ in one bit never have the same sum.
+pub(crate) fn checksum(first: u64, bytes: &[u8]) -> u64 {
+    /// 2^64 by the golden ratio, which spreads each bit over many.
+    const FACTOR: u64 = 0x9e37_79b9_7f4a_7c15;
+    let (words, rest) = bytes.as_chunks::<8>();
+    let mut last = [0; 8];
+    last[..rest.len()].copy_from_slice(rest);
+    let words = words.iter().chain([&last]);
+    let words = words.map(|word| u64::from_le_bytes(*word));
+    let numbers = [first, bytes.len() as u64].into_iter().chain(words);
+    numbers.fold(FACTOR, |sum, number| {
+        (sum.rotate_left(23) ^ number).wrapping_mul(FACTOR)
+    })
 }
 
 /// One number for what was heard in a step: the hash of the bytes that the
@@ -236,5 +249,27 @@ impl postcard::ser_flavors::Flavor for Hashed {
 
     fn finalize(self) -> postcard::Result<u64> {
         Ok(self.0.number())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::checksum;
+
+    #[test]
+    fn a_checksum_is_the_same_everywhere_and_shows_each_bit() {
+        // By a second program, in Python.
+        assert_eq!(checksum(0, b""), 0xbec8_feef_c0ca_56c0);
+        let text = *b"thunderjaw logs";
+        let sum = checksum(7, &text);
+        assert_eq!(sum, 0x7676_b13c_9b6f_6b01);
+        for bit in 0..8 * text.len() {
+            let mut other = text;
+            other[bit / 8] ^= 1 << (bit % 8);
+            assert_ne!(checksum(7, &other), sum, "bit {bit}");
+        }
+        assert_ne!(checksum(6, &text), sum);
+        // Zeros at the end count too.
+        assert_ne!(checksum(7, b"thunderjaw logs\0"), sum);
     }
 }

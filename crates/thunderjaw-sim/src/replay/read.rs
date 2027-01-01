@@ -107,7 +107,7 @@ pub(super) fn read_opening<R: Read + Seek>(from: &mut Source<R>) -> Result<Optio
     let header = from.bytes(u32::from_le_bytes(length).into())?;
     Ok(header.map(|header| Opening {
         format: u32::from_le_bytes(format),
-        is_whole: checksum(&[&header]) == u64::from_le_bytes(sum),
+        is_whole: checksum(0, &header) == u64::from_le_bytes(sum),
         header,
     }))
 }
@@ -160,7 +160,7 @@ fn index_at<R: Read + Seek>(from: &mut Source<R>, place: u64) -> Result<Option<V
     let Some(index) = from.bytes(size)? else {
         return Ok(None);
     };
-    let is_whole = zero == Some([0; 4]) && sum == Some(checksum(&[&index]).to_le_bytes());
+    let is_whole = zero == Some([0; 4]) && sum == Some(checksum(0, &index).to_le_bytes());
     Ok(postcard::from_bytes(&index).ok().filter(|_| is_whole))
 }
 

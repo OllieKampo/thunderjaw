@@ -57,11 +57,20 @@ fn a_log_runs_again() {
     check::<f64>();
 }
 
-/// The checksum of a log, once more.
-fn sum(bytes: &[u8]) -> [u8; 8] {
-    let start = 0xcbf2_9ce4_8422_2325_u64;
-    let add = |sum: u64, byte: &u8| (sum ^ u64::from(*byte)).wrapping_mul(0x100_0000_01b3);
-    bytes.iter().fold(start, add).to_le_bytes()
+/// The checksum of a log, once more, with the number that comes first.
+fn sum(first: u64, bytes: &[u8]) -> [u8; 8] {
+    let (words, rest) = bytes.as_chunks::<8>();
+    let mut last = [0; 8];
+    last[..rest.len()].copy_from_slice(rest);
+    let words = words
+        .iter()
+        .chain([&last])
+        .map(|word| u64::from_le_bytes(*word));
+    let mut sum = 0x9e37_79b9_7f4a_7c15_u64;
+    for number in [first, bytes.len() as u64].into_iter().chain(words) {
+        sum = (sum.rotate_left(23) ^ number).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
+    sum.to_le_bytes()
 }
 
 /// Puts other bytes in the place of these, where they come first after some
@@ -77,11 +86,14 @@ fn edited(log: &[u8], after: usize, from: &[u8], to: &[u8]) -> Vec<u8> {
     log[place..place + to.len()].copy_from_slice(to);
     match blocks.iter().find(|block| block.contains(&place)) {
         Some(block) => {
-            let sum = sum(&log[block.start + 12..block.end]);
+            // The time as the block begins.
+            let began = log[block.start + 12..block.start + 20].try_into();
+            let began = u64::from_le_bytes(began.expect("it has eight"));
+            let sum = sum(began, &log[block.start + 20..block.end]);
             log[block.start + 4..block.start + 12].copy_from_slice(&sum);
         }
         None => {
-            let sum = sum(&log[header]);
+            let sum = sum(0, &log[header]);
             log[13..21].copy_from_slice(&sum);
         }
     }
