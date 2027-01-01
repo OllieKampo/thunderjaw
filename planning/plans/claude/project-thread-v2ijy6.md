@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-v2ijy6`
 
-**Status:** Draft
+**Status:** Agreed 2027-01-01
 
 **Part of:** G14 and the gate of [0.2.0](../../milestones/0.2.md), phase 2 of the [app's roadmap](../../roadmaps/app.md)
 
@@ -53,7 +53,7 @@ The window shows a scenario that the simulator plays: its world, its robots, whe
 
 ## Next step
 
-Refine the plan with the developer. The work starts once it is agreed and the simulator's phase 7 is on `main`.
+Once the simulator's phase 7 is on `main`, merge `main` into this branch and begin with the first commit point, the run in `apps/shell`. Until then, write no code.
 
 ## In progress
 
@@ -62,8 +62,8 @@ Nothing.
 ## Decisions
 
 - 2027-01-01, by the developer: the World view comes next, planned against the runner before it is merged, and built after.
-- 2027-01-01, proposed: the World view is two branches, to watch and then to take part in. Together they would not fit one plan, and the first alone closes the gate.
-- 2027-01-01, proposed: every run is recorded in memory from its first step, and **Record** keeps it. A log has to begin before the first step, so a button that began one later would have to start the run again. A minute is 4.3 MB.
+- 2027-01-01, by the developer, with the plan: the World view is two branches, to watch and then to take part in, as proposed. Together they would not fit one plan, and the first alone closes the gate.
+- 2027-01-01, proposed and told with the plan: every run is recorded in memory from its first step, and **Record** keeps it. A log has to begin before the first step, so a button that began one later would have to start the run again. A minute is 4.3 MB.
 - 2027-01-01, proposed: recordings go to the app's own data folder. macOS asks before a program may write to Documents.
 - 2027-01-01: what is read goes as JSON inside the frame. It is still `f64`, to the last digit, and a new value then needs no new place in the table. What is drawn stays binary.
 - 2027-01-01: the `Pacer` makes up for 250 ms at the most and lets part of a step wait. The shell's stand-in had 100 ms and refused it.
@@ -75,4 +75,4 @@ Nothing.
 
 ## Open questions
 
-- Whether the World view is two branches, as recommended, or one.
+None.
