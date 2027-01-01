@@ -185,6 +185,11 @@ fn the_floor_is_in_the_way_in_space() {
         world.first_hit(&at(0.0, 1.0), &at(2.0, -1.0)),
         Some(at(1.0, 0.0))
     );
+    // What is not finite is never free, and the way to it ends at its start.
+    let (here, nowhere) = (at(0.0, 1.0), at(f64::NAN, 1.0));
+    assert!(!world.is_free(&nowhere) && !world.is_segment_free(&here, &nowhere));
+    assert_eq!(world.clearance(&nowhere), Some(0.0));
+    assert_eq!(world.first_hit(&here, &nowhere), Some(here));
     // Nothing else is anywhere.
     assert!(world.is_segment_free(&at(-1e6, 1.0), &at(1e6, 1.0)));
     assert_eq!(world.cost(&at(0.0, 1.0)), 0.0);

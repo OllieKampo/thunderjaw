@@ -307,6 +307,11 @@ fn ways_along_edges_and_through_corners_are_told_right() {
     // On the same line but short of it, and away from it.
     assert!(world.is_segment_free(&at(-3.0, 1.0), &at(-1.1, 1.0)));
     assert!(world.is_segment_free(&at(1.1, 1.0), &at(3.0, 1.0)));
+    // A robot that would just touch does not fit, and a hair narrower it does.
+    let (from, to) = (at(2.0, -3.0), at(2.0, 3.0));
+    assert!(!world.is_sweep_free(&from, &to, 1.0));
+    assert!(world.is_sweep_free(&from, &to, 1.0_f64.next_down()));
+    assert!(!World::new().is_sweep_free(&from, &to, f64::INFINITY));
     // It may end on a side.
     assert_eq!(
         world.first_hit(&at(0.0, -3.0), &at(0.0, -1.0)),
@@ -320,6 +325,30 @@ fn ways_along_edges_and_through_corners_are_told_right() {
 }
 
 #[test]
+fn a_way_to_a_place_at_the_very_edge_is_as_free_as_the_place() {
+    let mut rng = Rng::new(1).named("edges");
+    let mut blocked = 0;
+    for i in 0..2000 {
+        let (world, solid) = one_solid::<f64>(&mut rng, i % 4, false);
+        // As near to the edge as rounding allows, on either side of it.
+        let from = some_place(&mut rng);
+        let middle = Point2::from(solid.at.translation.xy());
+        let Some(edge) = world.first_hit(&from, &middle) else {
+            continue;
+        };
+        let start = some_place(&mut rng);
+        if !world.is_free(&start) {
+            continue;
+        }
+        if !world.is_free(&edge) {
+            blocked += 1;
+            assert!(!world.is_segment_free(&start, &edge), "{solid:?} {start:?}");
+        }
+    }
+    assert!(blocked > 300, "{blocked}");
+}
+
+#[test]
 fn a_wall_too_thin_for_the_numbers_ends_where_it_ends() {
     // It is 2 m long, and both its sides are at x = 3 in an `f64`.
     let mut world = World::new();
@@ -329,9 +358,13 @@ fn a_wall_too_thin_for_the_numbers_ends_where_it_ends() {
     let way = |y: f64| (Point2::new(0.0, y), Point2::new(9.0, y));
     let (from, to) = way(0.5);
     assert_eq!(world.first_hit(&from, &to), Some(Point2::new(3.0, 0.5)));
-    let (from, to) = way(1.5);
-    assert!(world.is_sweep_free(&from, &to, 0.49) && !world.is_sweep_free(&from, &to, 0.51));
-    assert_eq!(world.clearance(&Point2::new(3.0, 3.0)), Some(2.0));
+    // Half a metre past either end of it.
+    for (from, to) in [way(1.5), way(-1.5)] {
+        assert!(world.is_sweep_free(&from, &to, 0.49) && !world.is_sweep_free(&from, &to, 0.51));
+    }
+    for y in [3.0, -3.0] {
+        assert_eq!(world.clearance(&Point2::new(3.0, y)), Some(2.0));
+    }
 }
 
 #[test]
