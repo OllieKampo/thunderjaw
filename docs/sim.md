@@ -8,6 +8,7 @@
 error.rs         Error and Result
 world.rs         World: solids on a flat floor over parry3d, and what rays meet in it; terrain and Surroundings for dynamics join in 0.6.0
 world/
+├── cylinder.rs     where a ray meets a cylinder
 ├── space.rs        Occupancy in 3D
 ├── plane.rs        Occupancy in 2D
 └── shadow.rs       what a solid covers of the floor, and how far a way keeps from it
@@ -59,7 +60,7 @@ Release 0.2.0, with terrain added in 0.6.0.
 The world is a set of solids on a flat floor at z = 0, and from 0.6.0 a height-field terrain, that everything else asks questions of. A solid is a box, a ball, a cylinder or a capsule, anywhere and turned any way. Each gets a number when it is added (`SolidId`), and the floor has one of its own.
 
 - **How it works.** Solids are handed to `parry3d`, which keeps them in a bounding-volume tree. A question walks that tree, so its cost grows with the logarithm of the number of solids: on an Intel Xeon at 2.3 GHz a ray took 0.6 µs among 40 of them and 1.7 µs among 4,000, equally dense, and a way in 2D 0.15 µs and 0.6 µs.
-- **Rays.** `cast_ray` gives how far away a ray meets something, which way that faces and which solid it is, for the lidar and the depth camera. A ray that starts in a solid meets it at once, with a range of zero and no normal. Up to 30 m away a cylinder is met to within 1e-6 m, and every other shape to within 1e-9 m.
+- **Rays.** `cast_ray` gives how far away a ray meets something, which way that faces and which solid it is, for the lidar and the depth camera. A ray that starts in a solid or on its surface meets it at once, with a range of zero and no normal, so a sensor belongs a little in front of what it is mounted on. Up to 30 m away every shape is met to within 1e-9 m. Rays at a cylinder are worked out here, because about one in a million went through it with `parry3d` 0.31.1.
 - **In space.** The floor is in the way like any solid. How near a way comes to a solid is found by golden section, since the distance to something convex falls and then rises along it.
 - **In the plane.** A solid is in the way if any part of it stands in a band of heights, from 5 cm to 1 m unless `set_band` says otherwise, and then with its whole shadow on the floor (decided 1 January 2027). So a robot passes under a beam and over a doorstep. Under a plank that leans on a wall it is kept out from end to end, also where it would fit.
 - **How a shadow is made.** It is a disc, a rectangle with round ends or a convex polygon, and every distance to it is a closed form. Only a leaning cylinder's has none. Its ends get 32 corners each, drawn around them, so it reaches too far by 0.5% of the radius at the most.

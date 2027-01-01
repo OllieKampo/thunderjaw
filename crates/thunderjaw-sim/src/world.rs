@@ -1,19 +1,21 @@
 //! The world: everything solid, and what rays meet in it.
 
+mod cylinder;
 mod plane;
 mod shadow;
 mod space;
 
 use crate::error::finite;
 use crate::{Error, Result, geom};
+use cylinder::meet_cylinder;
 use parry3d_f64::bounding_volume::Aabb;
 use parry3d_f64::math::{Pose, Vector as Vec3};
 use parry3d_f64::partitioning::Bvh;
-use parry3d_f64::query::Ray;
-use parry3d_f64::shape::SharedShape;
+use parry3d_f64::query::{Ray, RayIntersection};
+use parry3d_f64::shape::{FeatureId, SharedShape};
 use shadow::Shadow;
 use std::fmt;
-use thunderjaw_core::{Float, Point, Point3, Solid, Vector3};
+use thunderjaw_core::{Float, Point, Point3, Shape, Solid, Vector3};
 
 /// Which solid of a world something is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -33,8 +35,8 @@ impl SolidId {
 /// Where a ray met something.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RayHit<T: Float = f64> {
-    /// How far along the ray, in metres. Zero if it starts in the solid, or
-    /// on its surface and does not leave it.
+    /// How far along the ray, in metres. Zero if it starts in the solid or on
+    /// its surface, also if it leads away from there.
     pub range: T,
     /// Which way the surface faces there, in the world's frame. It has
     /// length 1, or is zero if the range is.
@@ -183,9 +185,10 @@ impl World {
     /// The first thing along a ray, if it is nearer than the range. The
     /// direction may have any length but zero. The range may be infinite.
     ///
-    /// A cylinder is met to within a thousandth of a millimetre, and
-    /// everything else far closer than that. A ray that starts on the floor
-    /// sees what is above it, and one that starts below it is in the ground.
+    /// The range is right to within a nanometre up to 30 m away, but for the
+    /// rounding of an `f32`. A ray that starts on a solid's surface does not
+    /// get away from it, so a sensor belongs a little in front. The floor
+    /// alone lets a ray go that leads up or along it.
     pub fn cast_ray<T: Float>(
         &self,
         from: &Point3<T>,
@@ -212,13 +215,24 @@ impl World {
     /// The same for a ray of length 1: what it meets, how far away and which
     /// way that faces.
     fn cast(&self, ray: &Ray, range: f64) -> Option<(SolidId, f64, Vec3)> {
+        let (from, along) = (
+            geom::from_parry(ray.origin).into(),
+            geom::from_parry(ray.dir),
+        );
         let floor = floor(ray).filter(|far| *far < range);
         let hit = self.tree.find_best(
             floor.unwrap_or(range),
             |node, nearest| node.cast_ray(ray, nearest),
             |i, nearest| {
-                let Placed { shape, at, .. } = &self.placed[i as usize];
-                shape.cast_ray_and_get_normal(at, ray, nearest, true)
+                let placed = &self.placed[i as usize];
+                match placed.solid.shape {
+                    Shape::Cylinder { .. } => {
+                        let (far, normal) = meet_cylinder(&placed.solid, &from, &along)?;
+                        let normal = geom::to_parry(&normal);
+                        Some(RayIntersection::new(far, normal, FeatureId::Unknown))
+                    }
+                    _ => (placed.shape).cast_ray_and_get_normal(&placed.at, ray, nearest, true),
+                }
             },
         );
         let (solid, far, normal) = match hit {

@@ -25,7 +25,7 @@ fn main() -> thunderjaw_sim::Result<()> {
     let hit = world.cast_ray(&lidar, &Vector3::x(), 10.0)?;
     let hit = hit.expect("the post is there");
     assert_eq!(hit.solid, post);
-    assert!((hit.range - 2.9_f64).abs() < 1e-6);
+    assert!((hit.range - 2.9_f64).abs() < 1e-9);
 
     // A robot 60 cm wide gets past it half a metre beside it, and a planner
     // can ask for that.

@@ -12,10 +12,10 @@ use thunderjaw_core::{Float, Occupancy, Point, Rng, Vector3};
 /// What each question gave when it was stored, in `f32` and in `f64`.
 #[rustfmt::skip]
 const STORED: &[(&str, u64, u64)] = &[
-    ("ray range", 0xeaa2a27beefa280b, 0x2ae689068b90b3dd),
-    ("ray normal", 0x93bafcbafcb759b4, 0xee1c40255afdd2ba),
+    ("ray range", 0xeaa2a27beefa280b, 0xc1a91932f89544b7),
+    ("ray normal", 0x904b7c7b53be9db4, 0x3e44bfece0d0c22e),
     ("space clearance", 0x10335a695e057775, 0x11798aeb607876b0),
-    ("space first hit", 0x23e00cc00cca533b, 0xff1019c744779017),
+    ("space first hit", 0x23e00cc00cca533b, 0xd6e3520a9ea5aba4),
     ("space width", 0xed2e7ce01858939e, 0x6dcd8263a2e75e7f),
     ("plane clearance", 0xeb3c8ddb3d36a554, 0xd897184fcaa95a20),
     ("plane first hit", 0x65ded9dcc89f8edf, 0x4bb6852ff69e16c0),

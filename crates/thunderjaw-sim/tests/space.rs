@@ -134,6 +134,7 @@ fn a_robot_fits_by_exactly_as_much_as_there_is_room() {
 #[test]
 fn a_way_is_first_hit_where_it_enters_something() {
     fn check<T: Float>() {
+        let off = 1e-9 + T::default_epsilon().to_f64() * 20.0;
         let mut hits = 0;
         for seed in 0..5 {
             let world = some_world::<T>(seed, 40, 10.0);
@@ -148,7 +149,7 @@ fn a_way_is_first_hit_where_it_enters_something() {
                 let edge = hit.map(T::to_f64);
                 let each = world.solids().map(|(_, solid)| far(solid, &edge));
                 let nearest = each.fold(edge.z, f64::smaller);
-                assert!(nearest < 3e-6, "{from:?} {to:?}: {nearest:e}");
+                assert!(nearest < off, "{from:?} {to:?}: {nearest:e}");
                 if world.is_free(&from) {
                     hits += 1;
                     let (way, long) = (hit - from, (hit - from).norm());

@@ -176,18 +176,39 @@ fn enter_disc(from: Vector2<f64>, to: Vector2<f64>, radius: f64) -> Option<f64> 
     if outside <= 0.0 {
         return Some(0.0);
     }
-    // A share s of the way is `outside - 2 toward s + long s²` outside.
-    let by = to - from;
-    let (toward, long) = (-from.dot(&by), by.norm_squared());
-    // It is `toward² - long outside`, in a form that subtracts less.
-    let aside = from.perp(&by);
-    let under = long * square - aside * aside;
-    let share = outside / (toward + under.larger(0.0).sqrt());
+    let share = cross_disc(from, to - from, radius).map(|(enters, _)| enters);
     if to.norm_squared() <= square {
         // It does get there, whatever rounding makes of it.
-        return Some(share.larger(0.0).smaller(1.0));
+        return Some(share.map_or(1.0, |share| share.larger(0.0).smaller(1.0)));
     }
-    (under >= 0.0 && toward > 0.0 && share <= 1.0).then_some(share)
+    share.filter(|share| (0.0..=1.0).contains(share))
+}
+
+/// Where the line through a place enters a disc about the origin and where
+/// it leaves it, in lengths of the direction. Both are infinite if it has no
+/// direction and starts inside.
+pub(super) fn cross_disc(from: Vector2<f64>, by: Vector2<f64>, radius: f64) -> Option<(f64, f64)> {
+    let square = radius * radius;
+    let outside = from.norm_squared() - square;
+    let long = by.norm_squared();
+    if long == 0.0 {
+        return (outside <= 0.0).then_some((f64::NEG_INFINITY, f64::INFINITY));
+    }
+    // After a part s of it the line is `outside - 2 toward s + long s²`
+    // outside. What is under the root is `toward² - long outside`, in a form
+    // that subtracts less.
+    let (toward, aside) = (-from.dot(&by), from.perp(&by));
+    let under = long * square - aside * aside;
+    if under < 0.0 {
+        return None;
+    }
+    // The root that adds two numbers of one sign, and from it the other.
+    let sum = toward + under.sqrt().copysign(toward);
+    let (one, other) = match sum == 0.0 {
+        true => (0.0, 0.0),
+        false => (outside / sum, sum / long),
+    };
+    Some((one.smaller(other), one.larger(other)))
 }
 
 /// How far a place is from a line between two others.

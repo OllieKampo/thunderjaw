@@ -2,7 +2,8 @@
 //! bit. So far it has the world that robots will drive in.
 //!
 //! - A [`World`] holds solids on a flat floor. A ray that is cast into it
-//!   gives a [`RayHit`], which names the solid by its [`SolidId`].
+//!   gives a [`RayHit`], which names the solid by its [`SolidId`]. Planners
+//!   ask it where a robot can go.
 //! - [`Error`] says why something was refused.
 //!
 //! Lengths are in metres and angles in radians. Z is up, and the floor is at

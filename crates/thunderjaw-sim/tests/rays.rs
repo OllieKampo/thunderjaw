@@ -3,7 +3,7 @@
 mod common;
 
 use common::{between, some_shape, some_turn, some_world};
-use thunderjaw_core::{Error as CoreError, Float, Point3, Rng, Rotation};
+use thunderjaw_core::{Error as CoreError, Float, Occupancy, Point3, Rng, Rotation};
 use thunderjaw_core::{Shape, Solid, Transform3, Vector3};
 use thunderjaw_sim::{Error, RayHit, SolidId, World};
 
@@ -119,18 +119,15 @@ fn cast<T: Float>(
     world.cast_ray(from, along, max).expect("the ray is fine")
 }
 
-/// Casts many rays at one kind of shape, from up to 30 m away.
-fn rays_at<T: Float>(kind: usize) {
+/// Casts so many rays at one kind of shape, from up to 30 m away.
+fn rays_at<T: Float>(kind: usize, count: usize) {
     // How far off a ray may be, in metres. An `f32` is rounded to this much
     // where a solid is, and half as much again in its range.
     let rounding = T::default_epsilon().to_f64() * 64.0;
-    let off = match kind {
-        2 => 1e-6,
-        _ => 1e-9,
-    } + rounding;
+    let off = 1e-9 + rounding;
     let mut rng = Rng::new(1).named("rays").child(kind as u64);
     let mut hits = 0;
-    for i in 0..4000 {
+    for i in 0..count {
         let rotation = some_turn(&mut rng, i % 2 == 0);
         // High up, so that the floor is behind it.
         let at = Vector3::from_fn(|axis, _| between(&mut rng, 0.0, 10.0) + [0.0, 0.0, 40.0][axis]);
@@ -189,7 +186,7 @@ fn rays_at<T: Float>(kind: usize) {
             (None, Some(_)) => assert!(meets(&resized(&solid, off), &from, &along).is_some()),
         }
     }
-    assert!(hits > 1000, "{hits}");
+    assert!(hits > count / 4, "{hits}");
 }
 
 /// A step out along the normal leaves the solid, and a step in enters it. At
@@ -211,10 +208,84 @@ fn faces_out(solid: &Solid<f64>, place: &Point3<f64>, normal: &Vector3<f64>) {
 fn a_ray_meets_each_shape_where_its_closed_form_says() {
     std::thread::scope(|scope| {
         for kind in 0..4 {
-            scope.spawn(move || rays_at::<f32>(kind));
-            scope.spawn(move || rays_at::<f64>(kind));
+            scope.spawn(move || rays_at::<f32>(kind, 4000));
+            scope.spawn(move || rays_at::<f64>(kind, 4000));
         }
     });
+}
+
+#[test]
+#[ignore = "takes half a minute with --release and far longer without"]
+fn millions_of_rays_meet_each_shape_where_its_closed_form_says() {
+    std::thread::scope(|scope| {
+        for kind in 0..4 {
+            scope.spawn(move || rays_at::<f32>(kind, 4_000_000));
+            scope.spawn(move || rays_at::<f64>(kind, 4_000_000));
+        }
+    });
+}
+
+#[test]
+fn no_ray_goes_through_a_cylinder() {
+    // Parry3d 0.31.1 finds nothing along either of these.
+    let from = Point3::new(0.0, 0.0, 0.3);
+    for (radius, x, angle) in [
+        (2.0, 5.0, 12.75_f64.to_radians()),
+        (
+            0.08835314409495448,
+            3.437562713355186,
+            -0.007548058978831656,
+        ),
+    ] {
+        let shape = Shape::Cylinder {
+            radius,
+            height: 1.0,
+        };
+        let at = Transform3::from_translation(x, 0.0, 0.5);
+        let mut world = World::new();
+        world.add(Solid { shape, at }).expect("it makes sense");
+        let along = Rotation::from_euler_angles(0.0, 0.0, angle) * Vector3::x();
+        let right = meets(&Solid { shape, at }, &from, &along).expect("it goes in");
+        let hit = cast(&world, &from, &along, 30.0).expect("it is in the way");
+        assert!((hit.range - right).abs() < 1e-9, "{} {right}", hit.range);
+
+        let to = from + along * 4.4376;
+        assert!(!world.is_segment_free(&from, &to));
+        let hit = world.first_hit(&from, &to).expect("it is in the way");
+        assert!(((hit - from).norm() - right).abs() < 1e-9);
+    }
+}
+
+#[test]
+fn a_ray_from_a_surface_is_at_it_and_only_the_floor_lets_it_go() {
+    for kind in 0..4 {
+        let shape = match kind {
+            0 => Shape::Box {
+                size: Vector3::new(2.0, 2.0, 2.0),
+            },
+            1 => Shape::Sphere { radius: 1.0 },
+            2 => Shape::Cylinder {
+                radius: 1.0,
+                height: 2.0,
+            },
+            _ => Shape::Capsule {
+                radius: 1.0,
+                height: 4.0,
+            },
+        };
+        let mut world = World::new();
+        let at = Transform3::from_translation(2.0, 0.0, 2.0);
+        let id = world.add(Solid { shape, at }).expect("it makes sense");
+        for along in [Vector3::x(), -Vector3::x(), Vector3::y()] {
+            let hit = cast(&world, &Point3::new(3.0, 0.0, 2.0), &along, 5.0);
+            let here = RayHit {
+                range: 0.0,
+                normal: Vector3::zeros(),
+                solid: id,
+            };
+            assert_eq!(hit, Some(here), "{shape:?} {along:?}");
+        }
+    }
 }
 
 #[test]
@@ -278,6 +349,12 @@ fn the_floor_is_met_from_above_and_not_from_on_it() {
         assert_eq!((hit.normal, hit.solid), (Vector3::z(), SolidId::GROUND));
         // Not as far as that.
         assert_eq!(cast(&world, &up(2.0), &down, l(2.4)), None);
+        // It hides what is below it.
+        let mut sunken = Solid::block([l(9.0), l(9.0), l(1.0)], l(1.0), l(2.0), T::zero());
+        sunken.at.translation.z = l(-2.0);
+        let mut over = World::new();
+        over.add(sunken).expect("it makes sense");
+        assert_eq!(cast(&over, &up(2.0), &down, l(10.0)), Some(hit));
         // Along it, and off it.
         for along in [Vector3::x(), Vector3::z()] {
             assert_eq!(cast(&world, &up(0.0), &along, T::INFINITY), None);
