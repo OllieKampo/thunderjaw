@@ -1,0 +1,86 @@
+//! What can go wrong in this crate, in one type.
+
+use std::fmt;
+use thunderjaw_core::Float;
+
+/// What a function of this crate gives when it can fail.
+pub type Result<T, E = Error> = std::result::Result<T, E>;
+
+/// Why something was refused. As text, each says what was received and what
+/// is valid.
+///
+/// ```
+/// use thunderjaw_sim::Error;
+///
+/// let error = Error::NotABand { low: 1.0, high: 0.05 };
+/// assert_eq!(
+///     error.to_string(),
+///     "a band is two finite heights with the lower one first, and these are 1 and 0.05"
+/// );
+/// ```
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum Error {
+    /// A value of a shared type makes no sense, or a number is not finite.
+    Core(thunderjaw_core::Error),
+    /// A ray was given a direction without a length.
+    NoDirection,
+    /// A ray was given a range that is NaN or below zero.
+    NotARange {
+        /// What it is, in metres.
+        range: f64,
+    },
+    /// Two heights are not finite, or the first is not below the second.
+    NotABand {
+        /// What was given for the lower one, in metres.
+        low: f64,
+        /// What was given for the higher one.
+        high: f64,
+    },
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Core(error) => error.fmt(f),
+            Self::NoDirection => write!(
+                f,
+                "the direction of a ray may have any length but zero, and this one's is zero"
+            ),
+            Self::NotARange { range } => write!(
+                f,
+                "a ray looks zero metres far or more, without an end too, and this one {range}"
+            ),
+            Self::NotABand { low, high } => write!(
+                f,
+                "a band is two finite heights with the lower one first, and these are {low} \
+                 and {high}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        // Its text is this error's own, so there is nothing behind it.
+        None
+    }
+}
+
+impl From<thunderjaw_core::Error> for Error {
+    fn from(error: thunderjaw_core::Error) -> Self {
+        Self::Core(error)
+    }
+}
+
+/// Refuses NaN and infinity, and says where it was.
+pub(crate) fn finite<T: Float>(part: &'static str, numbers: &[T]) -> Result<()> {
+    match numbers.iter().position(|value| !value.is_finite()) {
+        None => Ok(()),
+        Some(place) => Err(Error::Core(thunderjaw_core::Error::NotFinite {
+            part,
+            place: place + 1,
+            value: numbers[place].to_f64(),
+        })),
+    }
+}

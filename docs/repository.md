@@ -86,7 +86,7 @@ No algorithm crate depends on the simulator, and only the gym crate, and the sim
 | `thunderjaw-planning` | `core` | `nalgebra` | No | Yes |
 | `thunderjaw-control` | `core` | `nalgebra` | Yes | Yes |
 | `thunderjaw-nav` | `core`, `filters`, `planning`, `control`, and `mapping` from 0.10.0 | `nalgebra` | No | Yes |
-| `thunderjaw-sim` | `core`, and `dynamics` behind a feature | `nalgebra`, `parry3d`, `glamx`, `toml` | No | Yes |
+| `thunderjaw-sim` | `core`, and `dynamics` behind a feature | `nalgebra`, `parry3d`, `toml` | No | Yes |
 | `thunderjaw-dynamics` | `core` | `nalgebra`, `glamx`, `mjcf-rs`, `roxmltree` | No | Yes |
 | `thunderjaw-gym` | `core`, `filters`, `sim`, `dynamics` | `rayon`, `safetensors`, `serde`, `toml` | No | No |
 | `thunderjaw-link` | `core`; `sim` behind the feature `sim`, for the server that steps a simulation (decided 22 and 25 December 2026) | `serde` and `postcard` for the schema, and `mavlink` behind the bridge's feature. No `tokio`, because the link runs on the standard library's threads; an async client behind an optional `tokio` feature may join when an outside system needs it (decided 25 December 2026) | No | No |

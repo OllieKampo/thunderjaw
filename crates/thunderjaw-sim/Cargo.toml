@@ -1,0 +1,26 @@
+[package]
+name = "thunderjaw-sim"
+description = "A robot simulator that repeats to the last bit on every platform. So far it has the world: solids on a flat floor, and what rays and planners ask about them."
+# It joins crates.io with release 0.4.0.
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[features]
+# Reads and writes what a ray met, in any format that serde has.
+serde = ["dep:serde", "thunderjaw-core/serde"]
+
+[dependencies]
+thunderjaw-core = { workspace = true, features = ["std"] }
+parry3d-f64.workspace = true
+serde = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
