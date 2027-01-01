@@ -31,7 +31,7 @@ Robots drive through the world on a fixed clock: on two wheels, like a car, and 
 
 1. **What stops a body.** `World::travel(body, from, motion)` gives how far a body gets along a steady motion, and what it touches there. The motion is split into parts shorter than a quarter of the body's width, so nothing is jumped. Parry's `query::contact` tests the end of each. The first part that overlaps is halved down to a micrometre, and the robot stands at the last free place.
 2. **The clock** (`clock.rs`). `Clock` counts whole steps. `Pacer` turns real time into steps, and obeys `core`'s `ClockCommand`.
-3. **Robots** (`robot.rs`, `robot/kinematic.rs`). `BodyState` holds the pose, the twist and the acceleration. `Robot` has `state`, `body`, `check`, `command` and `advance`. `Drive` is one function from an order to a twist, with settings apart from what it remembers. `Kinematic<D>` does the rest, and starts from a flat pose. The arc is `Transform3::plus`, and the car is the kinematic bicycle about its rear axle: Siegwart, Nourbakhsh and Scaramuzza (2011), chapter 3, checked before it is cited.
+3. **Robots** (`robot.rs`, `robot/kinematic.rs`). `BodyState` holds the pose, the twist and the acceleration. `Robot` has `state`, `body`, `check`, `command` and `advance`. `Drive` is one function from an order to a twist, with settings apart from what it remembers. `Kinematic<D>` does the rest, and starts from a flat pose. The arc is `Transform3::plus`, and the car is the kinematic bicycle about its rear axle: LaValle, *Planning Algorithms* (2006), section 13.1.2.
 4. **The step** (`simulation.rs`). Orders in the order they came, then robots in the order they were added, then the clock. `Report` holds the time, the orders and the collisions. Each robot has a frame in a `FrameTree`. The fingerprint is FNV-1a with 64 bits (RFC 9923) over the time and every robot's state. A simulation whose step failed half way refuses to go on.
 5. **Stored fingerprints**, in `tests/same_bits.rs`.
 6. **Benchmarks.** `benches/step.rs` with `criterion`, without its plots, and `just bench`.
@@ -41,7 +41,7 @@ Robots drive through the world on a fixed clock: on two wheels, like a car, and 
 
 - [x] `feat(sim): find what stops a body on its way`: step 1
 - [x] `feat(sim): add the clock and the pacer`: step 2
-- [ ] `feat(sim): add robots that drive in three ways`: step 3
+- [x] `feat(sim): add robots that drive in three ways`: step 3
 - [ ] `feat(sim): step a simulation and report collisions`: steps 4 and 5
 - [ ] `perf(sim): time a step`: step 6
 - [ ] `docs: record the clock and the robots`: step 7
@@ -55,7 +55,7 @@ Robots drive through the world on a fixed clock: on two wheels, like a car, and 
 
 ## Next step
 
-The third commit point: `robot.rs` and `robot/kinematic.rs`.
+The fourth commit point: `simulation.rs`, with `tests/collisions.rs` and the stored fingerprints.
 
 ## In progress
 
@@ -73,6 +73,8 @@ Nothing.
 - 2027-01-01: `criterion` (0.8.2) for the benchmarks of every crate. It compares a run with the last one and says whether a change is more than noise. `divan` has had no release since April 2025, and `gungraun` needs Valgrind, which does not run on Windows.
 - 2027-01-01: parry's `query::contact` was right about whether two shapes overlap in all of 480,000 pairs, upright, lying and leaning. Apart, its distance was off by up to 15 µm.
 
+- 2027-01-01: a change that is too quick is shared out as well, so both speeds arrive together. Each at its own pace, as in the trial code, a robot that swaps speed for turn can go beyond its wheels' limit on the way.
+- 2027-01-01: LaValle in place of Siegwart. The book is free to read online, and gives both models about the frames used here.
 - 2027-01-01: between two looks a corner may brush past another by half of what the robot goes in a step, 1 mm at 1 m/s and 2 ms. A look at every distance on the way would close that, and was not built.
 
 ## Tried and dropped

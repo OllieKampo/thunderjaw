@@ -115,3 +115,17 @@ pub(crate) fn finite<T: Float>(part: &'static str, numbers: &[T]) -> Result<()> 
         })),
     }
 }
+
+/// Refuses a setting that is not finite, or not above zero.
+pub(crate) fn above_zero<T: Float>(part: &'static str, number: T) -> Result<()> {
+    finite(part, &[number])?;
+    if number > T::zero() {
+        return Ok(());
+    }
+    Err(Error::Core(thunderjaw_core::Error::OutOfRange {
+        part,
+        place: 1,
+        value: number.to_f64(),
+        valid: "above zero",
+    }))
+}

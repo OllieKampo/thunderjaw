@@ -4,6 +4,9 @@
 //! - A [`World`] holds solids on a flat floor. A ray that is cast into it
 //!   gives a [`RayHit`], which names the solid by its [`SolidId`]. Planners
 //!   ask it where a robot can go.
+//! - A [`Robot`] takes orders and moves. One on wheels is a [`Kinematic`] with
+//!   a [`Drive`]: a [`DiffDrive`], an [`Ackermann`] or an [`Omni`], or one of
+//!   your own. It stops where it runs into something, which is a [`Touch`].
 //! - A [`Clock`] counts the time in whole steps, and a [`Pacer`] says how many
 //!   are due for somebody who watches.
 //! - [`Error`] says why something was refused.
@@ -14,10 +17,12 @@
 mod clock;
 mod error;
 mod geom;
+mod robot;
 mod world;
 
 pub use clock::{Clock, Pacer};
 pub use error::{Error, Result};
+pub use robot::{Ackermann, BodyState, DiffDrive, Drive, Kinematic, Limits, Omni, Robot};
 pub use world::{RayHit, SolidId, Touch, World};
 
 /// Runs the README's example as a test.
