@@ -44,7 +44,7 @@ A robot carries wheel odometry, an IMU, a GPS and a 2D lidar. Each reads the tru
 4. **IMU** (`sensor/imu.rs`). The average since the last reading, from the pose and the speed at both ends. Noise by `core`'s `ImuNoise`, after Woodman (2007).
 5. **2D lidar** (`sensor/lidar.rs`). One `World::cast_ray` for each beam. Each beam draws noise, hit or not.
 6. **Stored readings and benchmarks.** `tests/same_bits.rs` and `benches/sense.rs`.
-7. **Records.** The sim and core pages, the decisions, G7, the roadmap and the changelog.
+7. **Records.** Sim and core pages, decisions, G7, roadmap, changelog.
 
 ## Commit points
 
@@ -53,7 +53,7 @@ A robot carries wheel odometry, an IMU, a GPS and a 2D lidar. Each reads the tru
 - [x] `feat(sim): add wheel odometry`: step 3
 - [x] `feat(sim): add the IMU`: step 4
 - [x] `feat(sim): add the 2D lidar`: step 5
-- [ ] `perf(sim): time each sensor`: step 6
+- [x] `perf(sim): time each sensor`: step 6
 - [ ] `docs: record the sensors`: step 7
 
 ## Checks
@@ -64,7 +64,7 @@ A robot carries wheel odometry, an IMU, a GPS and a 2D lidar. Each reads the tru
 
 ## Next step
 
-Step 6: stored readings of all four in `tests/same_bits.rs`, and `benches/sense.rs`.
+Step 7: the records.
 
 ## In progress
 

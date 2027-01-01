@@ -1,5 +1,5 @@
-//! What a world answers, and where robots go in it, is the same on every
-//! platform, to the last bit. CI runs this on Linux, macOS and Windows, on
+//! What a world answers, where robots go in it and what their sensors read is
+//! the same on every platform, to the last bit. CI runs this on Linux, macOS and Windows, on
 //! Intel and on ARM.
 //!
 //! The bits of a question's answers are folded into one number, which is
@@ -9,10 +9,13 @@ mod common;
 
 use common::{between, some_world};
 use thunderjaw_core::{
-    Action, Duration, Float, Occupancy, Point, Rng, RobotId, Shape, Solid, Transform2, Transform3,
-    Vector3, VelocityCommand,
+    Action, Duration, Float, Occupancy, Point, Reading, Rng, RobotId, Rotation, Shape, Solid,
+    Transform2, Transform3, Vector3, VelocityCommand,
 };
-use thunderjaw_sim::{Ackermann, DiffDrive, Drive, Error, Kinematic, Omni, Simulation};
+use thunderjaw_sim::{
+    Ackermann, DiffDrive, Drive, Error, Gps, Imu, Kinematic, Lidar2, Omni, Simulation,
+    WheelOdometry,
+};
 
 /// What each question gave when it was stored, in `f32` and in `f64`.
 #[rustfmt::skip]
@@ -27,12 +30,17 @@ const STORED: &[(&str, u64, u64)] = &[
     ("plane width", 0xcc65f6e0c629f89e, 0x1c453d1a06bd7e91),
     ("run", 0x8b0106e039fc2d21, 0x4ebc134c788a2697),
     ("collisions", 0xd090d19a81af6e26, 0x9022706d20bd2e69),
+    ("wheels", 0x58f3a250749d8ec4, 0x704dbb9d6712acc4),
+    ("imu", 0x5ca639003a8a189e, 0xa2126c4a6693ccd2),
+    ("gps", 0x8ffb03153e306a38, 0xbb912360944b7239),
+    ("lidar", 0x1c68404569a4d779, 0x0c870397d768c055),
 ];
 
 const HELP: &str = "\
 If every system shows the same new numbers, a change here or in a dependency
-changed what a world answers or how robots move. Store the new ones, and say in the changelog
-that runs no longer match those of the release before.
+changed what a world answers, how robots move or what sensors read. Store the
+new ones, and say in the changelog that runs no longer match those of the
+release before.
 If only this system shows them, it breaks the promise that a run is the same
 everywhere. Look for a function that does not come from the libm crate, and
 do not store the numbers.";
@@ -161,8 +169,71 @@ fn place_one<D: Drive<T> + Copy + 'static, T: Float>(
     panic!("there is no room");
 }
 
+/// The sensors that the first three robots carry, one of each kind.
+const SENSORS: [&str; 4] = ["wheels", "imu", "gps", "lidar"];
+
+/// Puts all four on a robot, in the order of their names.
+fn mount_all<T: Float>(simulation: &mut Simulation<T>, robot: RobotId) {
+    let [wheels, imu, gps, lidar] = SENSORS;
+    let odometry = WheelOdometry::<T> {
+        radius_error: T::lit(0.01),
+        base_error: T::lit(-0.02),
+        ..WheelOdometry::default()
+    };
+    let here = Transform3::identity();
+    // Askew, so that no axis of a sensor is one of the robot's.
+    let askew = Rotation::from_euler_angles(0.02, -0.03, 0.5);
+    let askew = Transform3::new(askew, Vector3::new(0.1, 0.05, 0.4)).cast();
+    let some = Lidar2::<T> {
+        beams: 90,
+        ..Lidar2::default()
+    };
+    let mounted = [
+        simulation.mount(robot, wheels, here, 50.0, odometry).err(),
+        simulation
+            .mount(robot, imu, askew, 100.0, Imu::<T>::default())
+            .err(),
+        simulation
+            .mount(robot, gps, askew, 10.0, Gps::<T>::default())
+            .err(),
+        simulation.mount(robot, lidar, askew, 10.0, some).err(),
+    ];
+    assert_eq!(mounted, [const { None }; 4]);
+}
+
+/// Every number in a reading.
+fn numbers<T: Float>(reading: &Reading<T>) -> Vec<T> {
+    match reading {
+        Reading::Odometry(moved) => {
+            let pose = moved
+                .pose
+                .rotation
+                .coords
+                .iter()
+                .chain(moved.pose.translation.iter());
+            let twist = moved.twist.angular.iter().chain(moved.twist.linear.iter());
+            let covariance = moved.twist_covariance.iter();
+            pose.chain(twist).chain(covariance).copied().collect()
+        }
+        Reading::Imu(sample) => {
+            let turn = sample.angular_velocity.iter();
+            turn.chain(sample.acceleration.iter()).copied().collect()
+        }
+        Reading::Position(fix) => {
+            let place = fix.position.iter();
+            place.chain(fix.covariance.iter()).copied().collect()
+        }
+        Reading::Scan(scan) => {
+            let mut all = vec![scan.start_angle, scan.angle_step];
+            all.extend(&scan.ranges);
+            all
+        }
+        other => panic!("no sensor here gives {other:?}"),
+    }
+}
+
 /// Twelve robots among eighty solids, for 6 s, with an order at random for
-/// one of them every 40 ms.
+/// one of them every 40 ms. Three of them have sensors.
 fn a_run<T: Float>() -> Vec<(&'static str, u64)> {
     let world = some_world::<T>(1, 80, 12.0);
     let mut simulation = Simulation::new(world, Duration::from_millis(2), 1).expect("it is a step");
@@ -173,7 +244,11 @@ fn a_run<T: Float>() -> Vec<(&'static str, u64)> {
         place_one(&mut simulation, &mut rng, &names[1], Ackermann::default());
         place_one(&mut simulation, &mut rng, &names[2], Omni::default());
     }
+    for robot in 0..3 {
+        mount_all(&mut simulation, RobotId(robot));
+    }
     let (mut runs, mut touches, mut met) = (vec![], vec![], 0);
+    let mut heard = [const { vec![] }; 4];
     for i in 0..3000 {
         if i % 20 == 0 {
             let robot = rng.below(12) as u16;
@@ -193,11 +268,21 @@ fn a_run<T: Float>() -> Vec<(&'static str, u64)> {
             touches.extend(touch.point.iter().chain(touch.normal.iter()).copied());
             touches.extend([touch.speed, T::lit(f64::from(touch.solid.as_u32()))]);
         }
+        for (sensor, reading) in &report.readings {
+            heard[usize::from(*sensor) % 4].extend(numbers(&reading.value));
+        }
         runs.push(simulation.fingerprint());
     }
     assert!(met > 10, "{met} collisions");
+    // Three robots, for 6 s each.
+    let counts = heard.each_ref().map(Vec::len);
+    assert_eq!(counts, [900 * 49, 1800 * 6, 180 * 12, 180 * 92]);
+    let hits = heard[3].iter().filter(|range| range.is_finite()).count();
+    assert!(hits > 180 * 45, "{hits} beams met something");
     let runs = fold_bits(runs.into_iter());
-    vec![("run", runs), ("collisions", fold(&touches))]
+    let mut all = vec![("run", runs), ("collisions", fold(&touches))];
+    all.extend(SENSORS.into_iter().zip(heard.iter().map(|all| fold(all))));
+    all
 }
 
 #[test]

@@ -28,5 +28,9 @@ serde_json.workspace = true
 name = "step"
 harness = false
 
+[[bench]]
+name = "sense"
+harness = false
+
 [lints]
 workspace = true
