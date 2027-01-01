@@ -307,6 +307,7 @@ Release 0.11.0. **Decided (1 January 2027):** a scenario can put a radio between
 - **What goes through it.** Every message from one robot to another: what robots [tell each other](nav.md#what-robots-tell-each-other-sharers), and messages of a program's own. Those are plain bytes, to one robot or to all, such as a bid for a task.
 - **What can be set.** The range, what a wall costs, random loss, a delay and a data rate, in a `[radio]` section of the scenario.
 - **Where it is.** In `sim`, which has the walls, the clock and the random streams. The server in [`link`](link.md) passes messages through the same radio, so robots driven by one program and by several are treated alike. `link` still depends on `core` alone.
+- **Passing on.** The radio passes a message on through other robots when the way to the one it is for is too long or blocked, as the mesh radios that are sold do (decided 1 January 2027). A robot passes on without its program knowing, and it can be switched off.
 - **What it counts.** For each pair of robots, the messages and the bytes sent, heard and lost, and the longest time that one did not hear the other. The log keeps the counts, and a pass condition or the lab can use them.
 - **How a run still repeats.** Each pair draws from a stream of its own in each direction, which goes by the robots' names. Late messages wait in a queue, as late readings do.
 - **Limits.** It decides for each message whether and when it arrives. It does not model waves, or robots that disturb each other by sending at the same time.
@@ -324,7 +325,7 @@ power = 20.0 # dBm, in place of the 30 dBm of its data sheet
 - **Which ones.** Products of Persistent Systems (MPU5), Rajant, Domo Tactical Communications and Microhard first, and others by the same rule. Their names say where the numbers come from. The makers have no part in Thunderjaw, and nobody has compared the results with their radios.
 - **They reach far.** By their data sheets an MPU5 in the S band, a Rajant ES1 at 2.4 GHz, a BluSDR-30 and a pMDDL2450 still hear each other at about 800 m to 1,100 m in an office. That is at their lowest rate, with antennas without gain, by the indoor model of ITU-R P.1238-3, which loses 30 dB for ten times the distance in an office near 2 GHz. In one office of 30 m such a team is hardly ever cut off. Contact is lost in large buildings, behind thick walls, or with less power.
 
-Settled when 0.11.0 opens: the loss in each kind of wall, and how the world counts the walls in a way, for today it says only whether a way is free. Also open is whether a radio passes messages on through other robots. The products above do.
+Settled when 0.11.0 opens: the loss in each kind of wall, and how the world counts the walls in a way, for today it says only whether a way is free. Also open is how a message finds its way through other robots, what each of them adds in time and takes of the data rate, and how passed-on messages are counted.
 
 ## Scenarios, recording and replay
 
