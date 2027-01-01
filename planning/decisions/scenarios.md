@@ -4,6 +4,12 @@ Choices that constrain later work, newest first. This file covers what `thunderj
 
 Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it.
 
+2027-01-01 · A log that was cut off never counts as the same run, whether it runs again or is compared, for nobody knows how it went on. The answer says up to when the runs are the same. In the trial code such a log was called the same run. A log also does not say that a reading was lost, which was left open on 28 December 2026: the gap shows, the faults are in the scenario, and a real robot could never say what it lost. Proposal accepted.
+
+2027-01-01 · Of the four places where the simulator had left its sketches, two are mended and two stay. `Error::Outside` carries the error of somebody's own robot or sensor, and a report says whether the faults were on, without which a log could not be run again. `Simulation::run`, one call for many steps, waits for Python (0.6.0), which needs it: in Rust a loop does the same and can look at each step. The words `field_of_view` and `gyroscope` stay, because they say what they are. Proposal accepted.
+
+2027-01-01 · The `Recorder` stands beside the `Simulation` and looks at it after each step, and a `Run` has one inside. So a step stays as it is, and a simulation that was put together by hand is logged by the same calls. The trial code had it inside the simulation. Running a log again and comparing two give an answer that says what was left out, where the sketch gave nothing for the same run. Proposal accepted.
+
 2027-01-01 · A robot whose file gives it no body gets one that fits its kind and its size: round for two wheels and for one that goes any way, a box over both axles for a car. A saved file has it written out. The sketch of 22 December 2026 gave every robot the same small cylinder, which on a car stands over the rear axle and lets the front go through walls. Refusing a robot without a body would cost a line in every file. Proposal accepted.
 
 2027-01-01 · `sim` always needs `serde` and `toml`, and has no feature for them. Files are what the crate is for, `toml` was planned as a plain dependency and cannot do without `serde`, and a feature would be one more way to build and test it. The crates that only offer `serde` for their types keep it optional. Proposal accepted.

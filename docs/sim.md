@@ -46,10 +46,16 @@ scenario/
 check.rs         Check: a measure, a limit and when it counts; Verdict
 fingerprint.rs   one number for the state of a whole simulation
 simulation.rs    Simulation and its step, with its Report and every Collision in it; takes core's Command for a robot (velocity, thrusts, joints, stop) from the shell's controls, scripts and link; the Pacer takes those for the clock, and waypoints, goals and exploring go to nav
-run.rs           Run: a scenario being played, with its script and checks, and with its log once record.rs is there; the app, the runner and Python all step it; put adds a solid while it runs, and the log keeps it
+run.rs           Run: a scenario being played, with its script, its checks and its log; the app, the runner and Python all step it; put adds a solid while it runs, and the log keeps it
 lockstep.rs      Lockstep: a robot's own control loop against the simulator, one control period at a time; replays a log (0.7.0)
 gait.rs          speed, joint error, falls, foot slip and the other measures of a walk (0.7.0)
-record.rs        Recorder, Replay; logs are Thunderjaw's own format (decided 22 December 2026)
+record.rs        Recorder: writes the log of a run, or of a simulation that a program steps itself
+record/
+└── format.rs       what the bytes of a log are, in Thunderjaw's own format (decided 22 December 2026)
+replay.rs        Replay: a log read back, step by step or from any moment
+replay/
+├── read.rs         the header, the index and the blocks, each checked before it is used
+└── again.rs        running a log again and comparing two, which give a Comparison
 mcap.rs          feature mcap: writes a run log out as MCAP for outside tools, with Foxglove's message types (decided 22 December 2026; 0.4.0 is a proposal)
 bin/run.rs       the headless runner, thunderjaw-run; it refuses goals, which need a runner that has nav
 ```
@@ -382,9 +388,20 @@ at_most = 0.05
 
 - **How it works.** A command-line binary loads a scenario, steps it as fast as the machine allows and writes a log. Every release gate is a headless run that checks a number.
 
+```text
+thunderjaw-run <scenario> [--log <log>] [--seed <number>] [--no-faults] [--f32]
+thunderjaw-run --again <log>
+thunderjaw-run --compare <log> <log>
+```
+
+- **What it answers.** One line for each pass condition, such as `pass  gets there: 0.000266 at 16 s, with 0.00973 to spare`. It ends with 0 if all are met, with 1 if one is not or there is none, and with 2 if it could not run. So a script needs nothing but the exit code.
+- **Two more questions.** `--again` runs a log once more and `--compare` holds two against each other. Both end with 0 for the same run, and with 1 if the runs differ or a log was cut off.
+- **What it writes over.** An older log, once the new scenario is known to make sense, and no other file that holds something.
+- **From a clone,** `just run` builds it and passes on what follows.
+
 ### Recording and replay (`Recorder`, `Replay`)
 
-- **How it works.** The recorder writes each step's commands, true states and sensor outputs. Replay has two uses. Playing a log back draws a past run without simulating. Feeding a log's commands into a fresh simulation with the same seed must reproduce the log exactly, which is the determinism test behind the 0.2.0 gate.
+- **How it works.** `Run::record` writes each step's orders, collisions and readings, a fingerprint, and now and then the true poses. A `Recorder` does the same for a simulation that a program steps itself. `Replay` has two uses. Playing a log back gives the reports that the run gave, from the start or after a `seek` to any moment, without simulating. Giving a log's orders to a fresh simulation with the same seed must repeat the log exactly, which is the determinism test behind the 0.2.0 gate.
 - **What it enables.** A recorded stream of sensor data can be fed to any algorithm crate offline, since the crates take the same types whatever the source. From 0.7.0, logs recorded on the real quadruped replay through the same path.
 - **Limits.** Logs are written in Thunderjaw's own format (decided 22 December 2026, over MCAP). No outside tool opens a log directly, so Thunderjaw writes its own index, version rule and converters. Decided (22 December 2026): a log can be exported to MCAP, behind a feature, for tools such as Foxglove and PlotJuggler; its message types are described below. What a log holds, how it is laid out and which older logs open are described below.
 
@@ -398,17 +415,23 @@ at_most = 0.05
 
 ```text
 TJLOG, format number        9 bytes
-header                      length, then TOML: who wrote it, the names, the scenario
+header                      length, checksum, then TOML: who wrote it, the names, the scenario
 a block with the world      length, checksum, first time, then the record
 blocks of about a second    the same, with the records one after the other
 a block with the verdict    the same, with the result of each pass condition
-index                       length 0, then the time and place of every block
+index                       length 0, checksum, then the time and place of every block
+the end                     the place of the index, TJLOG
 ```
 
 - **The verdict** is each pass condition's name, whether it passed, the value that decided it, its margin and its time. Replay can then show how a run went for any log. Without it, Replay would have to simulate the run again, which it cannot do for a real robot's log.
-- **The start never changes.** The first 9 bytes, the length of the header and the version named in it stay as they are in every format. A log that is too old or too new is then refused with the version that wrote it.
-- **A log that was cut off** has no index and no verdict. Its blocks are found one by one, so at most the last second is lost, and whatever opens it is told that it was cut off. The trial code ran such a log again and called it the same run, without a word about the missing end.
-- **Two logs are compared** by a command of the runner. It leaves the headers out, since they name the platform, and gives the first step where the runs part and what parted. Running one log again is another command.
-- **Size.** A minute with wheel odometry, IMU, GPS and a lidar of 360 beams takes 4.8 MB. It is not compressed. LZ4 would make it 3.1 MB in a small room, and less where many beams hit nothing. It can join under a new format number when logs get large, as with the 3D lidar in 0.9.0.
+- **The start never changes.** All that comes before the header and the version named in it stay as they are in every format. A log that is too old or too new is then refused with the version that wrote it.
+- **From any moment.** Each block begins with the true poses and ends with a step that has them, so after a `seek` the frames stand as if everything before had been read. Within a block they are there every 20 ms, unless `Keep` says otherwise. `Keep` can also leave out the readings, which are most of a log, and then there is still one number for what was read in each step.
+- **A log that was cut off** has no index and no verdict. Its blocks are found one by one, so at most the last second is lost, and whatever opens it is told that it was cut off. It never counts as the same run as another one, for nobody knows how it went on (decided 1 January 2027). A run that was stopped early has an index and no verdict.
+- **A log that was damaged** is refused with the part that it is in, down to a single bit. A length in it is held against the length of the file before any memory is taken for it.
+- **Two logs are compared** step by step, and so is a log with the run that its scenario gives once more. The answer is the first step where the two part, and what parted: the orders, the switch of the faults, the motion, the collisions, the readings, the notes, the verdict, or the length. The headers are left out, since they name the platform.
+- **What no scenario holds.** A robot of somebody's own cannot be made again from a log, so such a log is refused when it is to run again. A sensor of their own changes nothing else, so its readings are left out, and the answer names it.
+- **A lost reading** is not in the log as such (decided 1 January 2027). The gap shows, the faults are in the scenario, and a real robot could never say what it lost.
+- **Size.** A minute of the route of the 0.2.0 gate, with wheel odometry 50 times and a lidar of 360 beams 10 times a second, takes 4.3 MB. In the trial code a minute with an IMU and GPS as well took 4.8 MB. It is not compressed. LZ4 would have made that 3.1 MB in a small room, and less where many beams hit nothing. It can join under a new format number when logs get large, as with the 3D lidar in 0.9.0.
+- **How long it takes.** On an Intel Xeon at 2.3 GHz, writing that log adds 0.5 µs to a step of 1.3 µs, 0.4 µs of it for the log and the rest for the file. It opens in 0.13 ms, any moment in it is found in 0.08 ms, and all 16 s of it run again in 21 ms. `just bench sim record` measures it.
 
 **Decided (25 December 2026):** a scenario file can hold a `[program]` section, which names the program that drives it and that program's settings. `sim` keeps the section as it stands and does not look into it, so it still knows nothing of planners. The programs live in the unpublished `demos` crate, whose command-line binary is the second runner named above. A viewer or a program can put a solid into a run while it runs. The log keeps it, so the run can be played again with it.

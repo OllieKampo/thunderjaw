@@ -42,7 +42,7 @@ A run can be written to a log, read back from any moment, run again and compared
 - [x] `feat(sim): write a run to a log and read it from any moment`: steps 2, 3
 - [x] `feat(sim): run a log again and compare two`: step 4
 - [x] `feat(sim): add the runner`: step 5
-- [ ] `docs: record logs and the runner`: 6
+- [x] `docs: record logs and the runner`: 6
 
 ## Checks
 
@@ -54,7 +54,7 @@ A run can be written to a log, read back from any moment, run again and compared
 
 ## Next step
 
-The records: the sim page, goals G12 and G13, the roadmap, the changelog and the decisions.
+Finish the branch: merge main, all checks, the description and the review.
 
 ## In progress
 
