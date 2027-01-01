@@ -1,13 +1,17 @@
 //! The world: everything solid, and what rays meet in it.
 
+mod plane;
+mod shadow;
 mod space;
 
 use crate::error::finite;
 use crate::{Error, Result, geom};
+use parry3d_f64::bounding_volume::Aabb;
 use parry3d_f64::math::{Pose, Vector as Vec3};
 use parry3d_f64::partitioning::Bvh;
 use parry3d_f64::query::Ray;
 use parry3d_f64::shape::SharedShape;
+use shadow::Shadow;
 use std::fmt;
 use thunderjaw_core::{Float, Point, Point3, Solid, Vector3};
 
@@ -45,7 +49,9 @@ pub struct RayHit<T: Float = f64> {
 /// `f64`, so it has no number type of its own.
 ///
 /// It answers a planner's questions, those of
-/// [`Occupancy`](thunderjaw_core::Occupancy), in space.
+/// [`Occupancy`](thunderjaw_core::Occupancy), in space and in the plane. In
+/// the plane a solid is in the way if any part of it stands in a
+/// [band](World::band) of heights, with its whole shadow on the floor.
 ///
 /// ```
 /// use thunderjaw_core::{Point3, Solid, Vector3};
@@ -68,11 +74,14 @@ pub struct RayHit<T: Float = f64> {
 /// assert_eq!(world.cast_ray(&lidar, &Vector3::z(), 10.0)?, None);
 /// # Ok::<(), thunderjaw_sim::Error>(())
 /// ```
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct World {
     placed: Vec<Placed>,
     /// The boxes round them, so that a question looks at few.
     tree: Bvh,
+    /// The same for their shadows.
+    shadows: Bvh,
+    band: (f64, f64),
 }
 
 /// A solid, and the same as parry has it.
@@ -81,12 +90,20 @@ struct Placed {
     solid: Solid<f64>,
     shape: SharedShape,
     at: Pose,
+    shadow: Shadow,
+    /// From where to where it reaches up.
+    heights: (f64, f64),
 }
 
 impl World {
     /// An empty floor.
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            placed: Vec::new(),
+            tree: Bvh::new(),
+            shadows: Bvh::new(),
+            band: (0.05, 1.0),
+        }
     }
 
     /// Adds a solid, which may overlap others and the floor. One that makes
@@ -97,8 +114,17 @@ impl World {
         let (shape, at) = geom::solid(&solid);
         // Memory is full long before this is.
         let id = self.placed.len() as u32;
+        let shadow = Shadow::of(&solid);
+        let (middle, up) = (solid.at.translation.z, solid.extent(&Vector3::z()));
         self.tree.insert(shape.compute_aabb(&at), id);
-        self.placed.push(Placed { solid, shape, at });
+        self.shadows.insert(shadow.bounds(), id);
+        self.placed.push(Placed {
+            solid,
+            shape,
+            at,
+            shadow,
+            heights: (middle - up, middle + up),
+        });
         Ok(SolidId(id))
     }
 
@@ -112,6 +138,46 @@ impl World {
     pub fn solids(&self) -> impl ExactSizeIterator<Item = (SolidId, &Solid<f64>)> {
         let numbered = self.placed.iter().enumerate();
         numbered.map(|(i, placed)| (SolidId(i as u32), &placed.solid))
+    }
+
+    /// The heights between which a solid is in the way of a robot on the
+    /// floor, in metres. They are 5 cm and 1 m unless they were set.
+    pub fn band(&self) -> (f64, f64) {
+        self.band
+    }
+
+    /// Sets the heights between which a solid is in the way in the plane,
+    /// for instance from what a robot rolls over to how tall it is. One that
+    /// only touches the band from above or below is not.
+    ///
+    /// ```
+    /// use thunderjaw_core::{Occupancy, Point2, Solid};
+    /// use thunderjaw_sim::World;
+    ///
+    /// // A table top 1.5 m square and 4 cm thick, 70 cm up.
+    /// let mut top = Solid::block([1.5, 1.5, 0.04], 2.0, 0.0, 0.0);
+    /// top.at.translation.z = 0.72;
+    /// let mut world = World::new();
+    /// world.add(top)?;
+    ///
+    /// // Only a robot that is less than 70 cm tall gets through below it.
+    /// let (start, goal) = (Point2::new(0.0, 0.0), Point2::new(4.0, 0.0));
+    /// assert!(!world.is_segment_free(&start, &goal));
+    /// world.set_band(0.02, 0.5)?;
+    /// assert!(world.is_sweep_free(&start, &goal, 0.3));
+    /// # Ok::<(), thunderjaw_sim::Error>(())
+    /// ```
+    pub fn set_band(&mut self, low: f64, high: f64) -> Result<()> {
+        let is_band = low.is_finite() && high.is_finite() && low < high;
+        if !is_band {
+            return Err(Error::NotABand { low, high });
+        }
+        self.band = (low, high);
+        Ok(())
+    }
+
+    fn stands_in_band(&self, placed: &Placed) -> bool {
+        placed.heights.1 > self.band.0 && placed.heights.0 < self.band.1
     }
 
     /// The first thing along a ray, if it is nearer than the range. The
@@ -163,6 +229,36 @@ impl World {
         let normal = if far > 0.0 { normal } else { Vec3::ZERO };
         Some((solid, far, normal))
     }
+
+    /// The least of how far the solids are from a way, if it is less than the
+    /// limit. Only those are asked whose box in the tree is near enough.
+    fn nearest(
+        &self,
+        tree: &Bvh,
+        [from, to]: [Vec3; 2],
+        limit: f64,
+        far: impl Fn(&Placed) -> Option<f64>,
+    ) -> Option<f64> {
+        let way = Aabb::new(from.min(to), from.max(to));
+        let nearest = tree.find_best(
+            limit,
+            |node, _| apart(&node.aabb(), &way),
+            |i, _| far(&self.placed[i as usize]),
+        );
+        nearest.map(|(_, far)| far)
+    }
+}
+
+impl Default for World {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// How far apart two boxes are, which is never more than what is in them.
+fn apart(one: &Aabb, other: &Aabb) -> f64 {
+    let gap = (one.mins - other.maxs).max(other.mins - one.maxs);
+    gap.max(Vec3::ZERO).length()
 }
 
 /// How long a vector is, and the same one with a length of 1. None for zero.
@@ -196,8 +292,9 @@ fn floor(ray: &Ray) -> Option<f64> {
 impl fmt::Debug for World {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let solids = self.solids().map(|(_, solid)| solid);
-        f.debug_tuple("World")
-            .field(&solids.collect::<Vec<_>>())
+        f.debug_struct("World")
+            .field("band", &self.band)
+            .field("solids", &solids.collect::<Vec<_>>())
             .finish()
     }
 }

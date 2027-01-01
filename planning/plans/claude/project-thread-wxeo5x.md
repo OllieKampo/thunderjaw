@@ -42,7 +42,7 @@
 
 - [x] `feat(sim): add a world that rays can be cast into`: steps 1 and 2
 - [x] `feat(sim): answer a map's questions in space`: step 3
-- [ ] `feat(sim): answer a map's questions in the plane`: step 4
+- [x] `feat(sim): answer a map's questions in the plane`: step 4
 - [ ] `test(sim): hold the world's answers to the last bit`: step 5
 - [ ] `docs: record the simulator's world`: step 6
 
@@ -56,7 +56,7 @@
 
 ## Next step
 
-The third commit point: `world/shadow.rs` and `world/plane.rs`, with the band and `Occupancy<2, T>` for `World`.
+The fourth commit point: `tests/same_bits.rs`, as in `core`, run by hand in WebAssembly as well.
 
 ## In progress
 

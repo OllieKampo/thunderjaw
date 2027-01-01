@@ -1,8 +1,7 @@
 //! What a planner asks about space, where the floor counts as well.
 
-use super::{World, is_finite, measure};
+use super::{Placed, World, is_finite, measure};
 use crate::geom;
-use parry3d_f64::bounding_volume::Aabb;
 use parry3d_f64::math::Vector as Vec3;
 use parry3d_f64::query::Ray;
 use thunderjaw_core::{Float, Occupancy, Point3};
@@ -26,7 +25,7 @@ impl<T: Float> Occupancy<3, T> for World {
         }
         let at = geom::to_parry(&point.coords);
         let height = at.z.larger(0.0);
-        Some(T::lit(self.nearest(at, at, height).unwrap_or(height)))
+        Some(T::lit(self.nearest_solid(at, at, height).unwrap_or(height)))
     }
 
     fn is_sweep_free(&self, from: &Point3<T>, to: &Point3<T>, radius: T) -> bool {
@@ -55,32 +54,25 @@ impl<T: Float> Occupancy<3, T> for World {
 impl World {
     /// Whether a way comes this near to a solid or to the floor, or nearer.
     fn is_within(&self, from: Vec3, to: Vec3, radius: f64) -> bool {
-        from.z.smaller(to.z) <= radius || self.nearest(from, to, radius.next_up()).is_some()
+        let floor = from.z.smaller(to.z);
+        floor <= radius || self.nearest_solid(from, to, radius.next_up()).is_some()
     }
 
     /// How near a way comes to a solid, if it is nearer than the limit.
-    fn nearest(&self, from: Vec3, to: Vec3, limit: f64) -> Option<f64> {
-        let way = Aabb::new(from.min(to), from.max(to));
-        let nearest = self.tree.find_best(
+    fn nearest_solid(&self, from: Vec3, to: Vec3, limit: f64) -> Option<f64> {
+        self.nearest(
+            &self.tree,
+            [from, to],
             limit,
-            |node, _| apart(&node.aabb(), &way),
-            |i, _| {
-                let solid = &self.placed[i as usize];
-                let far = |place| solid.shape.distance_to_point(&solid.at, place, true);
+            |Placed { shape, at, .. }| {
+                let far = |place| shape.distance_to_point(at, place, true);
                 Some(match from == to {
                     true => far(from),
                     false => least(|share| far(from.lerp(to, share))),
                 })
             },
-        );
-        nearest.map(|(_, far)| far)
+        )
     }
-}
-
-/// How far apart two boxes are, which is never more than what is in them.
-fn apart(one: &Aabb, other: &Aabb) -> f64 {
-    let gap = (one.mins - other.maxs).max(other.mins - one.maxs);
-    gap.max(Vec3::ZERO).length()
 }
 
 /// The least value of a function between 0 and 1 that falls up to some place
