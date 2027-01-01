@@ -7,6 +7,7 @@ use parry3d_f64::bounding_volume::BoundingVolume;
 use parry3d_f64::math::Pose;
 use parry3d_f64::query::{self, ClosestPoints};
 use parry3d_f64::shape::Shape as ParryShape;
+use serde::{Deserialize, Serialize};
 use thunderjaw_core::checks::finite;
 use thunderjaw_core::{Duration, Float, Point3, Shape, Solid, Transform3, Twist3, Vector3};
 
@@ -32,12 +33,8 @@ const MOST_PARTS: f64 = 10_000.0;
 const BESIDE: f64 = 1e-9;
 
 /// Where a body ran into something.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(bound = "", deny_unknown_fields)
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", deny_unknown_fields)]
 pub struct Touch<T: Float = f64> {
     /// What it ran into.
     pub solid: SolidId,

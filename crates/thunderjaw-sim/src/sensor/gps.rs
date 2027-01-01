@@ -2,6 +2,7 @@
 
 use super::{Scene, Sensor, SensorFrame};
 use crate::{Error, Result};
+use serde::{Deserialize, Serialize};
 use thunderjaw_core::checks::{finite, possible, zero_or_more};
 use thunderjaw_core::{Float, Matrix, Point3, PositionFix, Rng, Time, Vector3};
 
@@ -39,28 +40,21 @@ use thunderjaw_core::{Float, Matrix, Point3, PositionFix, Rng, Time, Vector3};
 /// assert_eq!(times, [1.0, 2.0, 5.0, 6.0]);
 /// # Ok::<(), thunderjaw_sim::Error>(())
 /// ```
-#[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(bound = "", deny_unknown_fields)
-)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", default, deny_unknown_fields)]
 pub struct Gps<T: Float = f64> {
     /// The deviation of a fix along x, and that along y, in metres.
     pub level_noise: T,
     /// The deviation of its height, in metres.
     pub height_noise: T,
     /// When and where it has no fix.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub outages: Vec<Outage<T>>,
 }
 
 /// When or where a GPS receiver has no fix.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(bound = "", rename_all = "snake_case", deny_unknown_fields)
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Outage<T: Float = f64> {
     /// For some time.
     During {

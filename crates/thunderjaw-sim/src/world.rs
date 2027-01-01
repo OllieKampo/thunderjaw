@@ -13,6 +13,7 @@ use parry3d_f64::math::Pose;
 use parry3d_f64::partitioning::Bvh;
 use parry3d_f64::query::RayIntersection;
 use parry3d_f64::shape::{FeatureId, SharedShape};
+use serde::{Deserialize, Serialize};
 use shadow::Shadow;
 use std::fmt;
 use thunderjaw_core::checks::finite;
@@ -21,8 +22,7 @@ use thunderjaw_core::{Float, Point, Point3, Shape, Solid, Vector3};
 pub use travel::Touch;
 
 /// Which solid of a world something is about.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct SolidId(u32);
 
 impl SolidId {
@@ -37,12 +37,8 @@ impl SolidId {
 }
 
 /// Where a ray met something.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(bound = "", deny_unknown_fields)
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", deny_unknown_fields)]
 pub struct RayHit<T: Float = f64> {
     /// How far along the ray, in metres. Zero if it starts in the solid or on
     /// its surface, also if it leads away from there.

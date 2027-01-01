@@ -1,0 +1,191 @@
+format = 1
+seed = 0
+step = 0.002
+duration = 10.0
+
+[[world.solids]]
+
+[world.solids.shape.box]
+size = [0.2, 4.0, 1.0]
+
+[world.solids.at]
+x = 3.0
+z = 0.5
+
+[[world.solids]]
+
+[world.solids.shape.sphere]
+radius = 0.5
+
+[world.solids.at]
+y = 4.0
+z = 0.5
+
+[[world.solids]]
+
+[world.solids.shape.cylinder]
+radius = 0.5
+height = 2.0
+
+[world.solids.at]
+x = -3.0
+y = 4.0
+z = 1.0
+yaw = 0.1
+pitch = 0.2
+roll = 0.3
+
+[[world.solids]]
+
+[world.solids.shape.capsule]
+radius = 0.5
+height = 2.0
+
+[world.solids.at]
+x = -3.0
+y = -4.0
+z = 1.0
+
+[[robots]]
+name = "rover"
+
+[robots.model.diff_drive]
+wheel_base = 0.3
+
+[robots.model.diff_drive.limits]
+speed = 1.0
+acceleration = 2.0
+turn = 2.0
+turn_acceleration = 8.0
+
+[robots.body.shape.cylinder]
+radius = 0.21
+height = 0.3
+
+[robots.body.at]
+z = 0.15
+
+[[robots.sensors]]
+name = "wheels"
+hz = 50.0
+
+[robots.sensors.sensor.wheel_odometry]
+radius_error = 0.0
+base_error = 0.0
+
+[robots.sensors.sensor.wheel_odometry.noise]
+distance_per_metre = 0.02
+distance_per_radian = 0.005
+turn_per_metre = 0.01
+turn_per_radian = 0.03
+
+[robots.sensors.faults]
+delay = 0.0
+jitter = 0.0
+loss = 0.0
+
+[[robots.sensors]]
+name = "imu"
+hz = 100.0
+
+[robots.sensors.sensor.imu.gyroscope]
+density = 0.000244
+bias_walk = 0.0000194
+start_bias = 0.0175
+
+[robots.sensors.sensor.imu.accelerometer]
+density = 0.00186
+bias_walk = 0.003
+start_bias = 0.196
+
+[robots.sensors.faults]
+delay = 0.0
+jitter = 0.0
+loss = 0.0
+
+[[robots.sensors]]
+name = "gps"
+hz = 1.0
+
+[robots.sensors.at]
+z = 0.5
+
+[robots.sensors.sensor.gps]
+level_noise = 1.5
+height_noise = 2.0
+
+[[robots.sensors.sensor.gps.outages]]
+
+[robots.sensors.sensor.gps.outages.during]
+from = 3.0
+to = 5.0
+
+[[robots.sensors.sensor.gps.outages]]
+
+[robots.sensors.sensor.gps.outages.inside]
+low = [0.5, 0.5, 0.0]
+high = [2.0, 2.0, 2.0]
+
+[robots.sensors.faults]
+delay = 0.0
+jitter = 0.0
+loss = 0.0
+
+[[robots.sensors]]
+name = "lidar"
+hz = 10.0
+
+[robots.sensors.at]
+x = 0.1
+z = 0.3
+
+[robots.sensors.sensor.lidar2]
+beams = 360
+field_of_view = 6.283185307179586
+min_range = 0.1
+max_range = 12.0
+range_noise = 0.01
+
+[robots.sensors.faults]
+delay = 0.0
+jitter = 0.0
+loss = 0.0
+
+[[robots]]
+name = "car"
+
+[robots.model.ackermann]
+wheel_base = 0.5
+max_steer = 0.6
+steer_rate = 1.5
+speed = 1.0
+acceleration = 2.0
+
+[robots.start]
+y = -2.0
+
+[robots.body.shape.box]
+size = [0.7, 0.3, 0.3]
+
+[robots.body.at]
+x = 0.25
+z = 0.15
+
+[[robots]]
+name = "cart"
+
+[robots.model.omni.limits]
+speed = 1.0
+acceleration = 2.0
+turn = 2.0
+turn_acceleration = 8.0
+
+[robots.start]
+y = 2.0
+
+[robots.body.shape.cylinder]
+radius = 0.21
+height = 0.3
+
+[robots.body.at]
+z = 0.15

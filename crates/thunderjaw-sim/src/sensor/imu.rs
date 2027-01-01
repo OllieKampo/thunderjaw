@@ -10,6 +10,7 @@
 
 use super::{Scene, Sensor};
 use crate::Result;
+use serde::{Deserialize, Serialize};
 use thunderjaw_core::{Float, GRAVITY, ImuNoise, ImuSample, Rng, Transform3, Vector3};
 
 /// An inertial measurement unit: a gyroscope and an accelerometer in one.
@@ -48,12 +49,8 @@ use thunderjaw_core::{Float, GRAVITY, ImuNoise, ImuSample, Rng, Transform3, Vect
 ///
 /// From one reading to the next it has to turn by less than half a round. A
 /// larger turn looks like a smaller one the other way.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(bound = "", deny_unknown_fields)
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", default, deny_unknown_fields)]
 pub struct Imu<T: Float = f64> {
     /// The noise of the gyroscope. Its unit is rad/s.
     pub gyroscope: ImuNoise<T>,

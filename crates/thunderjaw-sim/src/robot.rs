@@ -4,6 +4,7 @@ mod kinematic;
 
 use crate::{Result, Touch, World};
 pub use kinematic::{Ackermann, DiffDrive, Drive, Kinematic, Limits, Omni};
+use serde::{Deserialize, Serialize};
 use thunderjaw_core::{Action, Duration, Float, Solid, Transform3, Twist3, Vector3};
 
 /// Anything that takes orders and moves through a world.
@@ -43,12 +44,8 @@ pub trait Robot<T: Float = f64>: Send {
 ///
 /// Its sensors go by this. What steers it may not, for a real robot does not
 /// know it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(bound = "", deny_unknown_fields)
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", deny_unknown_fields)]
 pub struct BodyState<T: Float = f64> {
     /// The pose of its frame in the world.
     pub pose: Transform3<T>,

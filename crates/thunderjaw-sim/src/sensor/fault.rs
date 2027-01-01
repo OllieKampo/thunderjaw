@@ -1,6 +1,7 @@
 //! What can go wrong between a sensor and whoever listens to it.
 
 use crate::Result;
+use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use thunderjaw_core::checks::{finite, possible, zero_or_more};
 use thunderjaw_core::{Duration, Float, Reading, Rng, Stamped, Time};
@@ -52,12 +53,8 @@ use thunderjaw_core::{Duration, Float, Reading, Rng, Stamped, Time};
 /// assert!((870..930).contains(&count));
 /// # Ok::<(), thunderjaw_sim::Error>(())
 /// ```
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(bound = "", deny_unknown_fields)
-)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", default, deny_unknown_fields)]
 pub struct Faults<T: Float = f64> {
     /// How long every reading takes, at the least.
     pub delay: Duration,

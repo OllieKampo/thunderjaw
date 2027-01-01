@@ -44,7 +44,7 @@ One TOML file says everything a run starts from, what the robots are told and wh
 
 ## Commit points
 
-- [ ] `feat(sim): read and write a scenario as a file`: step 1
+- [x] `feat(sim): read and write a scenario as a file`: step 1
 - [ ] `feat(sim): follow a script, and say whether the run passed`: step 2
 - [ ] `feat(sim): add the scenario of the gate`: step 3
 - [ ] `docs: record scenarios, scripts and pass conditions`: step 4
@@ -56,7 +56,7 @@ One TOML file says everything a run starts from, what the robots are told and wh
 
 ## Next step
 
-Step 1: the scenario and its file.
+Step 2: `check.rs` and `run.rs`, with `script` and `pass` in `Scenario`.
 
 ## In progress
 
@@ -72,6 +72,10 @@ Nothing.
 - 2027-01-01, the developer, with the plan: a run cannot be stepped past its end, or the verdict would change after it was given.
 - 2027-01-01, the developer, with the plan: two pass conditions cannot have the same name, or the verdict would not say which one failed.
 - 2027-01-01, the developer, with the plan: a value that is not a number fails its condition. In the trial code it passed one that has to hold always, as every comparison with it is false.
+
+- 2027-01-01: `Scenario` has no field for the format. It is a matter of the file, so `to_toml` writes it and `from_toml` takes it off first. A log will have a number of its own.
+- 2027-01-01: one commit more, which shortens the changelog, for it was near its limit.
+- 2027-01-01: a name used twice has an error of its own, for `core`'s spoke of the number of a frame.
 
 ## Tried and dropped
 

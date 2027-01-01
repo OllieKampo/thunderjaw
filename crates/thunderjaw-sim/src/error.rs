@@ -2,6 +2,7 @@
 
 use crate::SolidId;
 use std::fmt;
+use std::path::PathBuf;
 use thunderjaw_core::{Duration, RobotId, Time};
 
 /// What a function of this crate gives when it can fail.
@@ -77,6 +78,11 @@ pub enum Error {
         /// What it is in. This is [`SolidId::GROUND`] for the floor.
         solid: SolidId,
     },
+    /// A robot or a sensor was given a name that something has already.
+    NameIsTaken {
+        /// The name, which for a sensor is the whole one.
+        name: String,
+    },
     /// A robot was added to as many as a [`RobotId`] can tell apart.
     TooManyRobots,
     /// A sensor is to read at a rate that is more than 5% off every rate that
@@ -103,6 +109,64 @@ pub enum Error {
     /// A step failed before this one, so some robots moved and others did
     /// not.
     StoppedHalfway,
+    /// A text is not a scenario. It is not TOML, it has a word that means
+    /// nothing there or lacks one that it needs, or a number in it makes no
+    /// sense.
+    NotAScenario {
+        /// The line that shows it, from 1 on, if there is one.
+        line: Option<usize>,
+        /// What is wrong, with the line itself if there is one.
+        reason: String,
+    },
+    /// A file could not be read or written.
+    File {
+        /// Which one.
+        path: PathBuf,
+        /// What kind of trouble it was.
+        kind: std::io::ErrorKind,
+        /// What the system says of it.
+        reason: String,
+    },
+    /// One part of a scenario makes no sense.
+    In {
+        /// Which part, such as ``robot `rover` ``.
+        place: String,
+        /// What is wrong with it.
+        error: Box<Error>,
+    },
+    /// A robot or a sensor was asked for by a name that none has.
+    NoSuchName {
+        /// What it was to be, such as `robot`.
+        kind: &'static str,
+        /// The name that was asked for.
+        name: String,
+        /// The names that there are.
+        known: Vec<String>,
+    },
+    /// A sensor was asked for readings of another type than it gives.
+    GivesSomethingElse {
+        /// Its name, with its robot's.
+        sensor: String,
+        /// What it gives.
+        gives: &'static str,
+        /// What it was asked for.
+        asked: &'static str,
+    },
+    /// A robot on wheels was to start above the floor, or leaning.
+    NotOnTheFloor {
+        /// Which number of its start it is, such as `z`.
+        part: &'static str,
+        /// What it is.
+        value: f64,
+    },
+}
+
+impl Error {
+    /// The same error, and where in a scenario it is.
+    pub(crate) fn within(self, place: String) -> Self {
+        let error = Box::new(self);
+        Self::In { place, error }
+    }
 }
 
 impl fmt::Display for Error {
@@ -150,8 +214,12 @@ impl fmt::Display for Error {
             ),
             Self::StartsInside { solid } => write!(
                 f,
-                "a robot starts where nothing is, and this one is in solid {}",
+                "a robot starts where nothing is, and this one is in the solid with the id {}",
                 solid.as_u32()
+            ),
+            Self::NameIsTaken { name } => write!(
+                f,
+                "every robot and every sensor has a name of its own, and `{name}` is taken"
             ),
             Self::TooManyRobots => write!(f, "a simulation holds up to 65,536 robots"),
             Self::NotARate { hz, below, above } => {
@@ -182,6 +250,33 @@ impl fmt::Display for Error {
             Self::StoppedHalfway => write!(
                 f,
                 "an earlier step failed half way, so this simulation cannot go on: make a new one"
+            ),
+            Self::NotAScenario { reason, .. } => f.write_str(reason),
+            Self::File { path, reason, .. } => write!(f, "{}: {reason}", path.display()),
+            Self::In { place, error } => write!(f, "{place}: {error}"),
+            Self::NoSuchName { kind, name, known } => {
+                write!(f, "there is no {kind} `{name}`")?;
+                match &known[..] {
+                    [] => write!(f, ", and no other one either"),
+                    [only] => write!(f, ", only `{only}`"),
+                    _ if known.len() <= 10 => write!(f, ", only `{}`", known.join("`, `")),
+                    _ => write!(
+                        f,
+                        ", only `{}` and {} more",
+                        known[..10].join("`, `"),
+                        known.len() - 10
+                    ),
+                }
+            }
+            Self::GivesSomethingElse {
+                sensor,
+                gives,
+                asked,
+            } => write!(f, "the sensor `{sensor}` gives {gives}, and not {asked}"),
+            Self::NotOnTheFloor { part, value } => write!(
+                f,
+                "a robot on wheels starts on the floor and upright, so the {part} of its start \
+                 is zero, and not {value}"
             ),
         }
     }

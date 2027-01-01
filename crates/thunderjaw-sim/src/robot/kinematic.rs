@@ -6,6 +6,7 @@
 
 use super::{BodyState, Robot};
 use crate::{Error, Result, Touch, World};
+use serde::{Deserialize, Serialize};
 use std::f64::consts::FRAC_PI_2;
 use thunderjaw_core::checks::{above_zero, finite};
 use thunderjaw_core::{
@@ -202,12 +203,8 @@ impl<D: Drive<T>, T: Float> Robot<T> for Kinematic<D, T> {
 /// same share, so that the robot keeps to the curve it was asked for. A
 /// change that is too quick is shared out in the same way, so a robot that
 /// starts from rest is on the curve at once.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(bound = "", deny_unknown_fields)
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", default, deny_unknown_fields)]
 pub struct Limits<T: Float = f64> {
     /// The highest speed, in m/s.
     pub speed: T,
@@ -313,12 +310,8 @@ fn stays_on_the_floor<T: Float>(
 
 /// Two driven wheels on one axle, which turn it by going at different speeds.
 /// Most robots indoors are driven so.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(bound = "", deny_unknown_fields)
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", default, deny_unknown_fields)]
 pub struct DiffDrive<T: Float = f64> {
     /// How far apart the two wheels are, in metres.
     pub wheel_base: T,
@@ -373,12 +366,8 @@ impl<T: Float> Drive<T> for DiffDrive<T> {
 /// wheels have to point. If they cannot point there, it takes its tightest
 /// turn. They keep their place while it is told to stand still. Its frame is
 /// under the middle of the rear axle.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(bound = "", deny_unknown_fields)
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", default, deny_unknown_fields)]
 pub struct Ackermann<T: Float = f64> {
     /// How far the front axle is from the rear one, in metres.
     pub wheel_base: T,
@@ -461,12 +450,8 @@ impl<T: Float> Drive<T> for Ackermann<T> {
 
 /// Goes in any direction and turns at the same time, as on mecanum wheels. It
 /// says nothing of how each wheel turns.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(bound = "", deny_unknown_fields)
-)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", default, deny_unknown_fields)]
 pub struct Omni<T: Float = f64> {
     /// Its limits. The speed is that of its frame, in whichever direction.
     pub limits: Limits<T>,
