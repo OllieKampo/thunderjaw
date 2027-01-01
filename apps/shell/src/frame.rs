@@ -25,7 +25,7 @@ use thunderjaw_core::{Duration, Point3, Time, Transform3};
 /// too, which is exact up to 2^53, because JavaScript has no other number.
 /// The places are such that a typed array can lie over the bytes.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Frame {
+pub struct Frame<'a> {
     /// The frame's number, by which the window says that it was drawn.
     pub number: u64,
     /// How many steps were made since the start.
@@ -42,11 +42,12 @@ pub struct Frame {
     pub origin: Point3<f64>,
     /// Where each robot is, and which way it faces, in the world.
     pub markers: Vec<Transform3>,
-    /// Loose points, in the world.
-    pub points: Vec<Point3<f64>>,
+    /// Loose points, in the world. They are only lent, for there may be a
+    /// hundred thousand of them in each frame.
+    pub points: &'a [Point3<f64>],
 }
 
-impl Frame {
+impl Frame<'_> {
     /// The layout that [`pack`](Self::pack) writes. The front end refuses
     /// any other, so it goes up with every change to the layout.
     pub const VERSION: u32 = 1;
@@ -85,7 +86,7 @@ impl Frame {
                 bytes.extend((*number as f32).to_le_bytes());
             }
         }
-        for point in &self.points {
+        for point in self.points {
             for number in (point - self.origin).iter() {
                 bytes.extend((*number as f32).to_le_bytes());
             }

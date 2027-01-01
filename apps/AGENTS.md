@@ -2,9 +2,10 @@
 
 The app is one window in three parts, and none of them is published.
 
-- `shell/`: what runs behind the window, without Tauri: the step loop's
-  pace, the frames and their layout, and how many may be on their way. It
-  is tested like any crate, and `just check` covers it.
+- `shell/`: what runs behind the window, without Tauri: the frames and
+  their layout, and which goes when. Until the simulator has a clock, it
+  keeps the pace as well. It is tested like any crate, and `just check`
+  covers it.
 - `ui/`: the front end, in TypeScript with React and three.js. It draws
   what Rust sends and passes on what the person does.
 - `desktop/`: the window, in Tauri. It joins the two and holds no logic

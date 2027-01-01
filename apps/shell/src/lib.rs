@@ -5,17 +5,21 @@
 //!   [`Command`](thunderjaw_core::Command)s and gives a [`Frame`].
 //! - [`Frame`] packs what is drawn and what is read into bytes, and the front
 //!   end in `apps/ui` takes them apart again.
-//! - [`Flow`] keeps frames from piling up in front of a slow window.
+//! - [`Feed`] says which frame goes to the window and when, so that none pile
+//!   up in front of a slow one.
 //!
-//! The scene is a [`StandIn`] until the simulator takes its place.
+//! Until there is a simulator, [`StandIn`] is the scene, and [`Pace`] and what
+//! [`Run`] does with the clock's commands stand in for the simulator's `Clock`
+//! and `Pacer` (`docs/sim.md`), which another program than the app needs too.
 
+mod feed;
 mod flow;
 mod frame;
 mod pace;
 mod run;
 mod stand_in;
 
-pub use flow::Flow;
+pub use feed::Feed;
 pub use frame::Frame;
 pub use pace::Pace;
 pub use run::{Refused, Run};

@@ -7,6 +7,9 @@ use thunderjaw_core::Duration;
 ///
 /// It reads no clock. Whoever asks says how much real time has gone, so a
 /// test can say so too.
+///
+/// It stands in for the `Pacer` that `docs/sim.md` puts beside the simulator's
+/// clock, and goes when that is built.
 #[derive(Clone, Copy, Debug)]
 pub struct Pace {
     step: Duration,

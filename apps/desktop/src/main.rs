@@ -12,7 +12,7 @@ use std::time::Instant;
 use tauri::State;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use thunderjaw_core::{Command, Duration, Point3};
-use thunderjaw_shell::{Flow, Run, StandIn};
+use thunderjaw_shell::{Feed, Run, StandIn};
 
 /// The length of a step of the simulation.
 const STEP: Duration = Duration::from_millis(2);
@@ -23,36 +23,9 @@ const REST: std::time::Duration = std::time::Duration::from_millis(4);
 
 /// What the loop and the window's commands share.
 struct Link {
-    run: Run,
-    flow: Flow,
+    feed: Feed,
     /// Where frames go, once the window has opened it.
     frames: Option<Channel<InvokeResponseBody>>,
-}
-
-impl Link {
-    fn new(scene: StandIn) -> Self {
-        Self {
-            run: Run::new(scene, STEP),
-            flow: Flow::default(),
-            frames: None,
-        }
-    }
-
-    /// Lets this much time pass, and sends what there is to see if the window
-    /// can take it. Nothing happens before there is a window to see it.
-    fn pass(&mut self, gone: Duration) {
-        let Some(frames) = &self.frames else {
-            return;
-        };
-        self.run.pass(gone);
-        if self.run.changed() && self.flow.may_send() {
-            let frame = self.run.frame(self.flow.send());
-            if frames.send(InvokeResponseBody::Raw(frame.pack())).is_err() {
-                // The window is gone, or is being loaded again.
-                self.frames = None;
-            }
-        }
-    }
 }
 
 /// The link, as Tauri hands it to a command.
@@ -71,21 +44,20 @@ impl Shared {
 fn open(frames: Channel<InvokeResponseBody>, link: State<'_, Shared>) {
     let mut link = link.lock();
     link.frames = Some(frames);
-    link.flow = Flow::default();
-    link.run.show_again();
+    link.feed.open();
 }
 
 /// The window drew this frame.
 #[tauri::command(async)]
 fn drawn(number: u64, link: State<'_, Shared>) {
-    link.lock().flow.drawn(number);
+    link.lock().feed.drawn(number);
 }
 
 /// The person gives an order. What is wrong with it comes back as text.
 #[tauri::command(async)]
 fn tell(command: Command, link: State<'_, Shared>) -> Result<(), String> {
     link.lock()
-        .run
+        .feed
         .tell(&command)
         .map_err(|why| why.to_string())
 }
@@ -99,7 +71,14 @@ fn keep_time(link: &Shared) {
         let now = Instant::now();
         let gone = i64::try_from((now - before).as_nanos()).unwrap_or(i64::MAX);
         before = now;
-        link.lock().pass(Duration::from_nanos(gone));
+        let mut link = link.lock();
+        if let Some(frame) = link.feed.pass(Duration::from_nanos(gone))
+            && let Some(frames) = &link.frames
+            && frames.send(InvokeResponseBody::Raw(frame)).is_err()
+        {
+            // The window is gone, or is being loaded again.
+            link.feed.close();
+        }
     }
 }
 
@@ -115,7 +94,10 @@ fn scene() -> StandIn {
 }
 
 fn main() {
-    let link = Shared(Arc::new(Mutex::new(Link::new(scene()))));
+    let link = Shared(Arc::new(Mutex::new(Link {
+        feed: Feed::new(Run::new(scene(), STEP)),
+        frames: None,
+    })));
     let clock = link.clone();
     let app = tauri::Builder::default().manage(link);
     #[cfg(feature = "driver")]

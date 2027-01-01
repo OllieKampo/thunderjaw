@@ -29,7 +29,7 @@ thunderjaw/
 │   ├── thunderjaw-lab/
 │   └── thunderjaw/         umbrella crate
 ├── apps/
-│   ├── shell/              shared Rust crate: the step loop's pace, frame encoding; without Tauri
+│   ├── shell/              shared Rust crate: frame encoding, and which frame goes to the window when; without Tauri
 │   ├── ui/                 shared front-end package: 3D view, plots, panels, video export from Replay
 │   ├── desktop/            the one Tauri app, with its commands: a workspace each for estimation, planning, mapping and simulator
 │   └── web/                the Planner race built for the browser (0.4.0)

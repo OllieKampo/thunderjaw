@@ -15,7 +15,7 @@ The app opens a scenario file, shows the robot driving it, and plays a finished 
   - The showcase worlds, the world generator and video export (0.4.0).
   - The scenario editor (0.11.0).
 
-Phase 1 is built beside the simulator, on a stand-in scene that the simulator replaces in phase 2 (the developer's choice, 1 January 2027). The other phases start once the simulator's [roadmap](sim.md) has a runner, its phase 7.
+Phase 1 is built beside the simulator, on a stand-in scene that the simulator replaces in phase 2 (the developer's choice, 1 January 2027). Its `Clock` and `Pacer` then also replace the shell's `Pace` and what the shell's `Run` does with the clock's commands, so that there is one of each. The other phases start once the simulator's [roadmap](sim.md) has a runner, its phase 7.
 
 ## Phases
 

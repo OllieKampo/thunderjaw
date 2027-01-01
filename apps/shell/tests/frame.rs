@@ -11,7 +11,7 @@ use thunderjaw_shell::{Frame, Run, StandIn};
 
 /// A frame that has something of everything, with no number twice. It is far
 /// out, so that it also shows how the origin is used.
-fn example() -> Frame {
+fn example() -> Frame<'static> {
     let tilted = Transform3::new(
         Rotation::from_euler_angles(0.1, -0.2, 0.3),
         Vector3::new(1_000_003.25, -2_002.5, 0.125),
@@ -27,10 +27,12 @@ fn example() -> Frame {
             Transform2::new(0.5, 1_000_001.1, -1_992.7).to_spatial(0.0),
             tilted,
         ],
-        points: vec![
-            Point3::new(999_999.9, -1_999.3, 0.3),
-            Point3::new(1_000_012.0, -2_003.1, 2.2),
-        ],
+        points: const {
+            &[
+                Point3::new(999_999.9, -1_999.3, 0.3),
+                Point3::new(1_000_012.0, -2_003.1, 2.2),
+            ]
+        },
     }
 }
 

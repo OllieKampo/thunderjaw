@@ -8,7 +8,7 @@ use thunderjaw_core::{ClockCommand, Command, Duration, Error, Point3, Time};
 /// A scene, its clock, and what the clock was told.
 ///
 /// Real time goes in through [`pass`](Self::pass) and orders through
-/// [`tell`](Self::tell). [`frame`](Self::frame) gives what there is to see.
+/// [`tell`](Self::tell), which the simulator and its clock take over. [`frame`](Self::frame) gives what there is to see.
 #[derive(Clone, Debug)]
 pub struct Run {
     scene: StandIn,
@@ -116,7 +116,7 @@ impl Run {
     }
 
     /// What there is to see now, as the frame of this number.
-    pub fn frame(&mut self, number: u64) -> Frame {
+    pub fn frame(&mut self, number: u64) -> Frame<'_> {
         self.changed = false;
         let step_length = self.pace.step();
         // From the count and not by adding up, though in whole nanoseconds
@@ -130,7 +130,7 @@ impl Run {
             paused: self.paused,
             origin: self.origin,
             markers: vec![self.scene.world_to_marker(time)],
-            points: self.scene.points().to_vec(),
+            points: self.scene.points(),
         }
     }
 
