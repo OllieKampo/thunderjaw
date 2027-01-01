@@ -53,7 +53,9 @@ fn steps<T: Float>(c: &mut Criterion, number: &str) {
     group.bench_function(format!("the same with four checks, {number}"), |b| {
         b.iter(|| run.step().expect("nothing goes wrong").time);
     });
-    assert!(run.verdict().passed());
+    // A filter can leave this one out.
+    let was_stepped = run.simulation().clock().steps() > 0;
+    assert_eq!(run.verdict().passed(), was_stepped);
 }
 
 /// From the text to the verdict.
