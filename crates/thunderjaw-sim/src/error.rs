@@ -78,7 +78,7 @@ pub enum Error {
         /// What it is in. This is [`SolidId::GROUND`] for the floor.
         solid: SolidId,
     },
-    /// A robot or a sensor was given a name that something has already.
+    /// A robot, a sensor or a check was given a name that another one has.
     NameIsTaken {
         /// The name, which for a sensor is the whole one.
         name: String,
@@ -152,6 +152,35 @@ pub enum Error {
         /// What it was asked for.
         asked: &'static str,
     },
+    /// A run was to take no time.
+    NoTimeToRun {
+        /// How long it was to be.
+        duration: Duration,
+    },
+    /// A run was to start with a simulation that has made steps.
+    HasBegun {
+        /// The time in it.
+        time: Time,
+    },
+    /// An order in a script is from before the start, or from after the last
+    /// step begins.
+    NeverActs {
+        /// When it was to act.
+        time: Duration,
+        /// When the last step begins.
+        last: Duration,
+    },
+    /// A check has no limit, so it could not fail.
+    NoLimit,
+    /// Nothing can be within the limits of a check.
+    CannotBeMet {
+        /// The least that it has to be, or that there can be.
+        least: f64,
+        /// The most that it may be.
+        most: f64,
+    },
+    /// A run was to make a step after its end.
+    IsOver,
     /// A robot on wheels was to start above the floor, or leaning.
     NotOnTheFloor {
         /// Which number of its start it is, such as `z`.
@@ -219,7 +248,7 @@ impl fmt::Display for Error {
             ),
             Self::NameIsTaken { name } => write!(
                 f,
-                "every robot and every sensor has a name of its own, and `{name}` is taken"
+                "a name stands for one thing alone, and `{name}` is taken"
             ),
             Self::TooManyRobots => write!(f, "a simulation holds up to 65,536 robots"),
             Self::NotARate { hz, below, above } => {
@@ -273,6 +302,32 @@ impl fmt::Display for Error {
                 gives,
                 asked,
             } => write!(f, "the sensor `{sensor}` gives {gives}, and not {asked}"),
+            Self::NoTimeToRun { duration } => write!(
+                f,
+                "a run takes some time, and not {} s",
+                duration.as_secs::<f64>()
+            ),
+            Self::HasBegun { time } => write!(
+                f,
+                "a run starts with a simulation that has made no step, and this one is at {} s",
+                (*time - Time::ZERO).as_secs::<f64>()
+            ),
+            Self::NeverActs { time, last } => write!(
+                f,
+                "an order acts on the first step that begins at its time or later, so from 0 s \
+                 to {} s, and never at {} s",
+                last.as_secs::<f64>(),
+                time.as_secs::<f64>()
+            ),
+            Self::NoLimit => write!(
+                f,
+                "it needs a limit, `at_most` or `at_least` or both, and has none"
+            ),
+            Self::CannotBeMet { least, most } => write!(
+                f,
+                "it would have to be {least} or more and {most} or less, which nothing is"
+            ),
+            Self::IsOver => write!(f, "the run is over, so it makes no more steps"),
             Self::NotOnTheFloor { part, value } => write!(
                 f,
                 "a robot on wheels starts on the floor and upright, so the {part} of its start \

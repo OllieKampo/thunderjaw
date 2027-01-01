@@ -189,3 +189,45 @@ height = 0.3
 
 [robots.body.at]
 z = 0.15
+
+[[script]]
+time = 1.5
+robot = "rover"
+
+[script.order.velocity]
+forward = 0.5
+sideways = 0.0
+up = 0.0
+turn = 0.0
+
+[[script]]
+time = 4.0
+robot = "rover"
+order = "stop"
+
+[[pass]]
+name = "gets there"
+at_most = 0.5
+when = "at_end"
+because = "a door is that wide"
+
+[pass.measure.distance]
+robot = "rover"
+to = [2.0, 0.0, 0.0]
+
+[[pass]]
+name = "touches nothing"
+at_most = 0.0
+when = "always"
+
+[pass.measure.collisions]
+robot = "rover"
+
+[[pass]]
+name = "knows the way"
+at_most = 2.0
+at_least = 0.5
+when = "once"
+
+[pass.measure]
+note = "progress"

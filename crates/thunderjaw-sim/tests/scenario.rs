@@ -9,9 +9,9 @@ use thunderjaw_core::{
     Time, Transform2, Transform3, Vector3, VelocityCommand,
 };
 use thunderjaw_sim::{
-    Ackermann, At, DiffDrive, Error, Faults, Gps, Imu, Kinematic, Lidar2, Limits, OdometryNoise,
-    Omni, Outage, Report, RobotModel, Scenario, SensorModel, Simulation, SolidSpec, WheelOdometry,
-    World,
+    Ackermann, At, Check, DiffDrive, Error, Faults, Gps, Imu, Kinematic, Lidar2, Limits, Measure,
+    OdometryNoise, Omni, Outage, Report, RobotModel, RobotSpec, Run, Scenario, SensorModel,
+    Simulation, SolidSpec, WheelOdometry, When, World,
 };
 
 /// Names that a file has to write with care are among them.
@@ -142,7 +142,7 @@ impl Draw<'_> {
         let mut scenario = Scenario {
             seed: self.0.below(u64::MAX),
             step: Duration::from_nanos(step),
-            duration: Duration::from_nanos(1 + self.0.below(1 << 50) as i64),
+            duration: Duration::from_nanos(1_000_000_000 + self.0.below(1 << 50) as i64),
             ..Scenario::default()
         };
         for _ in 0..self.0.below(6) {
@@ -190,7 +190,66 @@ impl Draw<'_> {
                 }
             }
         }
+        self.script(&mut scenario);
+        self.pass(&mut scenario);
         scenario
+    }
+
+    /// Up to five orders in the first half second, in no order of time.
+    fn script<T: Float>(&mut self, scenario: &mut Scenario<T>) {
+        for _ in 0..self.0.below(6) {
+            let Some(robot) = self.robot(scenario) else {
+                return;
+            };
+            let can_go_sideways = matches!(robot.model, RobotModel::Omni(_));
+            let time = Duration::from_nanos(self.0.below(500_000_000) as i64);
+            let order = match self.0.below(4) {
+                0 => Action::Stop,
+                _ => Action::Velocity(VelocityCommand {
+                    forward: self.number(-2.0, 2.0),
+                    sideways: match can_go_sideways {
+                        true => self.number(-2.0, 2.0),
+                        false => T::zero(),
+                    },
+                    turn: self.number(-3.0, 3.0),
+                    ..VelocityCommand::default()
+                }),
+            };
+            scenario.cue(time, &robot.name, order);
+        }
+    }
+
+    /// Up to four checks, of every kind.
+    fn pass<T: Float>(&mut self, scenario: &mut Scenario<T>) {
+        for name in &NAMES[..self.0.below(5) as usize] {
+            let robot = self.robot(scenario).map(|robot| robot.name);
+            let measure = match (robot, self.0.below(3)) {
+                (Some(robot), 0) => Measure::Distance {
+                    robot,
+                    to: Point3::from([(); 3].map(|()| self.number(-9.0, 9.0))),
+                },
+                (Some(robot), 1) => Measure::Collisions { robot },
+                _ => Measure::Note("said \"so\"".to_owned()),
+            };
+            let (low, high) = (self.number(0.0, 3.0), self.number(4.0, 9.0));
+            let (at_most, at_least) = match self.0.below(3) {
+                0 => (None, Some(low)),
+                1 => (Some(high), None),
+                _ => (Some(high), Some(low)),
+            };
+            scenario.pass.push(Check {
+                at_most,
+                at_least,
+                when: [When::AtEnd, When::Always, When::Once][self.0.below(3) as usize],
+                because: (self.0.below(2) == 0).then(|| "of a rule".to_owned()),
+                ..Check::new(name, measure)
+            });
+        }
+    }
+
+    fn robot<T: Float>(&mut self, scenario: &Scenario<T>) -> Option<RobotSpec<T>> {
+        let count = scenario.robots.len() as u64;
+        (count > 0).then(|| scenario.robots[self.0.below(count) as usize].clone())
     }
 }
 
@@ -220,8 +279,14 @@ fn a_scenario_comes_back_from_its_text_as_it_was() {
             assert_eq!(back, scenario, "{seed}");
             assert_eq!(back.to_toml().expect("it can be written"), text, "{seed}");
             if seed < 20 {
-                let build = |scenario: &Scenario<T>| scenario.build().expect("it makes sense");
-                assert_eq!(reports(build(&back)), reports(build(&scenario)), "{seed}");
+                let played = |scenario: Scenario<T>| {
+                    let mut run = Run::new(scenario).expect("it makes sense");
+                    let step = run.scenario().step.as_nanos();
+                    let mut next = || run.step().expect("nothing goes wrong").clone();
+                    let reports: Vec<_> = (0..500_000_000 / step).map(|_| next()).collect();
+                    (reports, run.verdict())
+                };
+                assert_eq!(played(back), played(scenario), "{seed}");
             }
         }
     }
@@ -244,8 +309,9 @@ fn a_zero_with_a_minus_is_not_left_out() {
     assert!(back.robots[0].start.x.is_sign_negative());
 }
 
-/// One robot of each kind, with one sensor of each kind on the first. All
-/// that has a default is left at it, but for two places.
+/// One robot of each kind, with one sensor of each kind on the first, an order
+/// of each kind and every measure. All that has a default is left at it, but
+/// for some places.
 fn one_of_each<T: Float>() -> Scenario<T> {
     let mut scenario = Scenario::default();
     let [low, high] = [0.5, 2.0].map(T::lit);
@@ -293,6 +359,33 @@ fn one_of_each<T: Float>() -> Scenario<T> {
     rover.mount("lidar", Lidar2::default(), 10.0, at(0.1, 0.0, 0.3));
     scenario.add_robot("car", Ackermann::default(), at(0.0, -2.0, 0.0));
     scenario.add_robot("cart", Omni::default(), at(0.0, 2.0, 0.0));
+
+    let ahead = VelocityCommand {
+        forward: low,
+        ..VelocityCommand::default()
+    };
+    scenario.cue(Duration::from_secs(1.5), "rover", Action::Velocity(ahead));
+    scenario.cue(Duration::from_secs(4.0), "rover", Action::Stop);
+    let robot = || "rover".to_owned();
+    let to = Point3::new(high, T::zero(), T::zero());
+    scenario.pass = vec![
+        Check {
+            at_most: Some(low),
+            because: Some("a door is that wide".to_owned()),
+            ..Check::new("gets there", Measure::Distance { robot: robot(), to })
+        },
+        Check {
+            at_most: Some(T::zero()),
+            when: When::Always,
+            ..Check::new("touches nothing", Measure::Collisions { robot: robot() })
+        },
+        Check {
+            at_least: Some(low),
+            at_most: Some(high),
+            when: When::Once,
+            ..Check::new("knows the way", Measure::Note("progress".to_owned()))
+        },
+    ];
     scenario
 }
 
@@ -503,7 +596,52 @@ fn a_mistake_in_the_text_is_refused_with_its_line() {
             "robots = [{ name = 'a', model = { omni = {} }, sensors = [{ name = 'b', rate = 10, sensor = { gps = {} } }] }]",
             "unknown field `rate`",
         ),
+        (
+            "script = [{ time = 1, robot = 'a', order = 'halt' }]",
+            "unknown variant `halt`",
+        ),
+        (
+            "script = [{ time = 1, robot = 'a', order = { velocity = { ahead = 1 } } }]",
+            "unknown field `ahead`",
+        ),
+        (
+            "script = [{ time = 1, robot = 'a', order = 'stop', for = 2 }]",
+            "unknown field `for`",
+        ),
+        (
+            "pass = [{ name = 'a', measure = { speed = { robot = 'b' } } }]",
+            "unknown variant `speed`",
+        ),
+        (
+            "pass = [{ name = 'a', measure = { collisions = { robot = 'b', with = 'c' } } }]",
+            "unexpected keys in table: with",
+        ),
+        (
+            "pass = [{ name = 'a', measure = { note = 'b' }, at_mots = 1 }]",
+            "unknown field `at_mots`",
+        ),
+        (
+            "pass = [{ name = 'a', measure = { note = 'b' }, when = 'never' }]",
+            "unknown variant `never`",
+        ),
         // A word that it needs.
+        (
+            "script = [{ robot = 'a', order = 'stop' }]",
+            "missing field `time`",
+        ),
+        (
+            "script = [{ time = 1, order = 'stop' }]",
+            "missing field `robot`",
+        ),
+        (
+            "script = [{ time = 1, robot = 'a' }]",
+            "missing field `order`",
+        ),
+        (
+            "pass = [{ measure = { note = 'b' } }]",
+            "missing field `name`",
+        ),
+        ("pass = [{ name = 'a' }]", "missing field `measure`"),
         (
             "world = { solids = [{ at = { x = 1 } }] }",
             "missing field `shape`",
@@ -523,7 +661,12 @@ fn a_mistake_in_the_text_is_refused_with_its_line() {
         ("robots = 3", "expected a sequence"),
         ("step = ", "TOML parse error"),
         ("format = 1", "duplicate key"),
-        // Numbers that no shape can have.
+        // Numbers that no shape and no order can have.
+        (
+            "script = [{ time = 1, robot = 'a', order = { velocity = { turn = inf } } }]",
+            "`turn` is inf",
+        ),
+        ("duration = nan", "NaN"),
         (
             "world = { solids = [{ shape = { sphere = { radius = 0 } } }] }",
             "`radius` is 0, and must be above zero",
@@ -636,11 +779,11 @@ fn a_mistake_in_what_a_scenario_says_is_refused_with_its_name() {
         ),
         (
             |s| s.robots[2].name = "rover".to_owned(),
-            "robot `rover`: every robot and every sensor has a name of its own, and `rover` is taken",
+            "robot `rover`: a name stands for one thing alone, and `rover` is taken",
         ),
         (
             |s| sensor(s, 1).name = "wheels".to_owned(),
-            "sensor `rover/wheels`: every robot and every sensor has a name of its own, and `rover/wheels` is taken",
+            "sensor `rover/wheels`: a name stands for one thing alone, and `rover/wheels` is taken",
         ),
         (
             |s| sensor(s, 3).hz = 400.0,

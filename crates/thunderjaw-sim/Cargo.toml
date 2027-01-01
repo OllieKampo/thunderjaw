@@ -1,6 +1,6 @@
 [package]
 name = "thunderjaw-sim"
-description = "A robot simulator that repeats to the last bit on every platform. So far it has the world, three kinds of robot on wheels, the clock that moves them, their sensors, and scenario files."
+description = "A robot simulator that repeats to the last bit on every platform. So far it has the world, three kinds of robot on wheels, the clock that moves them, their sensors, and scenario files that say what a run has to achieve."
 # It joins crates.io with release 0.4.0.
 publish = false
 version.workspace = true

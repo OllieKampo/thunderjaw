@@ -3,12 +3,12 @@
 mod model;
 mod part;
 
-use crate::{Error, Result, Simulation, World};
+use crate::{Check, Error, Result, Simulation, World};
 pub use model::{RobotModel, SensorModel};
-pub use part::{At, RobotSpec, SensorSpec, SolidSpec, WorldSpec};
+pub use part::{At, Cue, RobotSpec, SensorSpec, SolidSpec, WorldSpec};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use thunderjaw_core::{Duration, Float};
+use thunderjaw_core::{Action, Duration, Float};
 use toml::de::{DeTable, DeValue};
 
 /// The number of the file's format. It goes up with a change that would make
@@ -16,7 +16,8 @@ use toml::de::{DeTable, DeValue};
 const FORMAT: &str = "1";
 
 /// Everything that a run starts from: the world, the robots with their
-/// sensors, the length of a step and the seed.
+/// sensors, the length of a step and the seed. It also says what the robots
+/// are told, and what has to be true in the end.
 ///
 /// It is plain data. One that is read from a file and one that is put together
 /// in code are the same value, and give the same run.
@@ -63,6 +64,7 @@ const FORMAT: &str = "1";
 ///
 /// let mut simulation = built.build()?;
 /// simulation.step()?;
+/// // With a script and with checks it can be played, as `Run` shows.
 /// # Ok::<(), thunderjaw_sim::Error>(())
 /// ```
 ///
@@ -87,6 +89,13 @@ pub struct Scenario<T: Float = f64> {
     /// The robots, which move in this order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub robots: Vec<RobotSpec<T>>,
+    /// What the robots are told, and when. The entries can be in any order,
+    /// and those of the same time act in the order of this list.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub script: Vec<Cue<T>>,
+    /// What has to be true for a run to pass.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pass: Vec<Check<T>>,
 }
 
 impl<T: Float> Default for Scenario<T> {
@@ -98,6 +107,8 @@ impl<T: Float> Default for Scenario<T> {
             duration: Duration::from_millis(10_000),
             world: WorldSpec::default(),
             robots: Vec::new(),
+            script: Vec::new(),
+            pass: Vec::new(),
         }
     }
 }
@@ -185,7 +196,18 @@ impl<T: Float> Scenario<T> {
         self.robots.last_mut().expect("it was just added")
     }
 
-    /// Puts it all in place, ready for the first step.
+    /// Adds an order to the script.
+    pub fn cue(&mut self, time: Duration, robot: &str, order: Action<T>) {
+        self.script.push(Cue {
+            time,
+            robot: robot.to_owned(),
+            order,
+        });
+    }
+
+    /// Puts the world, the robots and the sensors in place, ready for the
+    /// first step. A [`Run`](crate::Run) does that too, and then follows the
+    /// script and checks what has to pass.
     ///
     /// What makes no sense is refused, and the error says which solid, robot
     /// or sensor it is: a size, a setting, a rate or a fault that cannot be, a

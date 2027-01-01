@@ -3,7 +3,9 @@
 use super::{RobotModel, SensorModel};
 use crate::{Error, Faults, Result, Simulation};
 use serde::{Deserialize, Serialize};
-use thunderjaw_core::{Float, RobotId, Rotation, Shape, Solid, Transform2, Transform3, Vector3};
+use thunderjaw_core::{
+    Action, Duration, Float, RobotId, Rotation, Shape, Solid, Transform2, Transform3, Vector3,
+};
 
 /// Where something is and which way it is turned, in six numbers that a
 /// person can read. What is left out is zero.
@@ -167,6 +169,19 @@ pub struct SensorSpec<T: Float = f64> {
     /// out, all come at once.
     #[serde(default)]
     pub faults: Faults<T>,
+}
+
+/// One order of the script: at this time, this robot is told that.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", deny_unknown_fields)]
+pub struct Cue<T: Float = f64> {
+    /// When, from the start of the run. It acts on the first step that begins
+    /// then or later, and holds until the robot is told something else.
+    pub time: Duration,
+    /// The name of the robot.
+    pub robot: String,
+    /// What it is told.
+    pub order: Action<T>,
 }
 
 impl<T: Float> RobotSpec<T> {

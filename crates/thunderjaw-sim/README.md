@@ -7,7 +7,8 @@ every platform, to the last bit.
 > **Status: being built.** So far it has the world, which is solids on a flat
 > floor, three kinds of robot on wheels, the clock that moves them, and four
 > sensors: wheel odometry, an IMU, a GPS and a flat lidar. All of it can
-> stand in a scenario file. The crate joins crates.io with release 0.4.0.
+> stand in a scenario file, with a script for the robots and with what has to
+> be true in the end. The crate joins crates.io with release 0.4.0.
 
 ```rust
 use thunderjaw_core::{Action, Duration, Occupancy, Point2, Solid, Transform2, VelocityCommand};

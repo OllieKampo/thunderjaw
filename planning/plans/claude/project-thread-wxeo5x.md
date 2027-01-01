@@ -45,7 +45,7 @@ One TOML file says everything a run starts from, what the robots are told and wh
 ## Commit points
 
 - [x] `feat(sim): read and write a scenario as a file`: step 1
-- [ ] `feat(sim): follow a script, and say whether the run passed`: step 2
+- [x] `feat(sim): follow a script, and say whether the run passed`: step 2
 - [ ] `feat(sim): add the scenario of the gate`: step 3
 - [ ] `docs: record scenarios, scripts and pass conditions`: step 4
 
@@ -56,7 +56,7 @@ One TOML file says everything a run starts from, what the robots are told and wh
 
 ## Next step
 
-Step 2: `check.rs` and `run.rs`, with `script` and `pass` in `Scenario`.
+Step 3: the route as a file, its test, and a benchmark of a run.
 
 ## In progress
 
@@ -76,6 +76,9 @@ Nothing.
 - 2027-01-01: `Scenario` has no field for the format. It is a matter of the file, so `to_toml` writes it and `from_toml` takes it off first. A log will have a number of its own.
 - 2027-01-01: one commit more, which shortens the changelog, for it was near its limit.
 - 2027-01-01: a name used twice has an error of its own, for `core`'s spoke of the number of a frame.
+
+- 2027-01-01: a run that checks nothing has not passed, so that a test never rests on an empty list. The runner can still tell it from one that failed.
+- 2027-01-01: an order that a program sends comes before those of the script for the same step, so the script's counts.
 
 ## Tried and dropped
 
