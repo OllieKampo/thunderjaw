@@ -311,7 +311,20 @@ Release 0.11.0. **Decided (1 January 2027):** a scenario can put a radio between
 - **How a run still repeats.** Each pair draws from a stream of its own in each direction, which goes by the robots' names. Late messages wait in a queue, as late readings do.
 - **Limits.** It decides for each message whether and when it arrives. It does not model waves, or robots that disturb each other by sending at the same time.
 
-Settled when 0.11.0 opens: what a wall costs, which may be a part of the range or decibels in a model of signal strength. The world says today whether a way is free, and not how many walls stand in it, so that question is new as well.
+**Decided (1 January 2027):** a scenario can also name a radio that is sold, in place of setting each value, and can then change single values.
+
+```toml
+[radio]
+model = "microhard-pmddl2450"
+power = 20.0 # dBm, in place of the 30 dBm of its data sheet
+```
+
+- **What a name stands for.** One product and not its maker, since most makers sell several: its frequency, transmit power, channel width, and the weakest signal it still hears at each data rate. Each value comes from the maker's public data sheet, which the code names with its date. A value that the maker does not publish is worked out, and marked as that.
+- **Signal strength.** These values need a model in decibels, so a wall costs decibels: what arrives is the power sent, less the loss over the distance and the loss in each wall. The data rate falls with the signal, as far as the product says at which signal. A plain range stays as the other way to set a radio, for tests that need a robot out of reach.
+- **Which ones.** Products of Persistent Systems (MPU5), Rajant, Domo Tactical Communications and Microhard first, and others by the same rule. Their names say where the numbers come from. The makers have no part in Thunderjaw, and nobody has compared the results with their radios.
+- **They reach far.** By their data sheets an MPU5 in the S band, a Rajant ES1 at 2.4 GHz, a BluSDR-30 and a pMDDL2450 still hear each other at about 800 m to 1,100 m in an office. That is at their lowest rate, with antennas without gain, by the indoor model of ITU-R P.1238-3, which loses 30 dB for ten times the distance in an office near 2 GHz. In one office of 30 m such a team is hardly ever cut off. Contact is lost in large buildings, behind thick walls, or with less power.
+
+Settled when 0.11.0 opens: the loss in each kind of wall, and how the world counts the walls in a way, for today it says only whether a way is free. Also open is whether a radio passes messages on through other robots. The products above do.
 
 ## Scenarios, recording and replay
 

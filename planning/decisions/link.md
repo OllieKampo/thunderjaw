@@ -4,6 +4,8 @@ Choices that constrain later work, newest first. This file covers `thunderjaw-li
 
 Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
 
+2027-01-01 · A scenario can name a radio that is sold, such as an MPU5 or one by Rajant, Domo Tactical Communications or Microhard, and gets the values of its public data sheet. The developer's own decision. It follows that the radio works with signal strength, so a wall costs decibels; a part of the range was the alternative. A name stands for one product, because most makers sell several, and values that a maker does not publish are marked as worked out.
+
 2027-01-01 · A scenario can put a radio between its robots from 0.11.0, off by default, with a range, a cost for each wall, random loss, a delay and a data rate. Studies of robot teams that explore with limited communication need messages that can fail. Only range and random loss, and leaving it to each program, were the alternatives. Walls are what cuts robots off indoors: in a trial, a radio of 8 m that walls block slowed three robots more than losing 70 % of the posts at random did. Proposal accepted.
 
 2027-01-01 · The radio is in `sim`, which has the walls, the clock and the random streams, and the server in `link` passes messages through it. In `link` itself, the alternative, robots driven by one program would have had none, and `link` would no longer depend on `core` alone. Proposal accepted.
