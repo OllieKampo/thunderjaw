@@ -43,7 +43,7 @@ A reading of any sensor can arrive late, or not at all, as on a real robot. It i
 ## Commit points
 
 - [x] `feat(sim): deliver readings late, or not at all`: step 1
-- [ ] `perf(sim): time late readings, and store what they give`: step 2
+- [x] `perf(sim): time late readings, and store what they give`: step 2
 - [ ] `docs: record late and lost readings`: step 3
 
 ## Checks
@@ -54,7 +54,7 @@ A reading of any sensor can arrive late, or not at all, as on a real robot. It i
 
 ## Next step
 
-Step 2.
+Step 3.
 
 ## In progress
 

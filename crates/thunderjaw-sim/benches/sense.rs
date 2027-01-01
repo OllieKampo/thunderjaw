@@ -9,7 +9,7 @@ use thunderjaw_core::{
     Action, Duration, Float, RobotId, Shape, Solid, Transform2, VelocityCommand,
 };
 use thunderjaw_sim::{
-    DiffDrive, Gps, Imu, Kinematic, Lidar2, Sensor, Simulation, WheelOdometry, World,
+    DiffDrive, Faults, Gps, Imu, Kinematic, Lidar2, Sensor, Simulation, WheelOdometry, World,
 };
 
 /// A square room with so many things in it, its walls included. They stand
@@ -91,13 +91,25 @@ impl Bench<'_> {
         hz: f64,
         sensor: impl Sensor<T> + 'static,
     ) {
+        self.faulty(name, things, hz, sensor, Faults::default());
+    }
+
+    fn faulty<T: Float>(
+        &mut self,
+        name: &str,
+        things: u32,
+        hz: f64,
+        sensor: impl Sensor<T> + 'static,
+        faults: Faults<T>,
+    ) {
         let (mut simulation, robot) = turning::<T>(things);
         // The wheels can be at no other place.
         let up = if name.starts_with("wheels") { 0.0 } else { 0.5 };
         let at = Transform2::identity().to_spatial(T::lit(up));
+        let sensor = simulation.mount(robot, "it", at, hz, sensor);
         simulation
-            .mount(robot, "it", at, hz, sensor)
-            .expect("it can be mounted");
+            .set_faults(sensor.expect("it can be mounted"), faults)
+            .expect("they make sense");
         self.time(name, simulation);
     }
 
@@ -108,6 +120,13 @@ impl Bench<'_> {
         self.sensor("wheels", 60, 1000.0, wheels);
         self.sensor("wheels, read once in 1,000 steps", 60, 1.0, wheels);
         self.sensor("IMU", 60, 1000.0, Imu::<T>::default());
+        // With 30 to 50 of its readings on their way at any time.
+        let faults = Faults {
+            delay: Duration::from_millis(30),
+            jitter: Duration::from_millis(20),
+            loss: T::lit(0.05),
+        };
+        self.faulty("IMU, late", 60, 1000.0, Imu::<T>::default(), faults);
         self.sensor("GPS", 60, 1000.0, Gps::<T>::default());
         let lidar = Lidar2::<T>::default();
         self.sensor("360 beams among 60 things", 60, 1000.0, lidar);
