@@ -44,6 +44,11 @@ oldest:
 package:
     {{ python }} tools/package.py
 
+# Say what a release would put on crates.io, and what would stop it. It
+# uploads nothing, and needs what `package` needs.
+publishable:
+    {{ python }} tools/publish.py
+
 # Build the API docs, which fails on a warning.
 docs:
     cargo doc --workspace --no-deps --all-features

@@ -422,6 +422,58 @@ class SameEverywhere(unittest.TestCase):
             self.assertIn(f"{crate} 0.35.0 is built without", problems[0])
 
 
+class PinnedActions(Repository):
+    PINNED = "actions/checkout@0123456789abcdef0123456789abcdef01234567"
+
+    def workflow(self, permission: str, *steps: str) -> list[str]:
+        """Check a workflow with a permission, a pinned action and more steps."""
+        lines = ["permissions:", f"  {permission}", "jobs:", "  one:", "    steps:"]
+        lines += [f"      - uses: {self.PINNED} # v6"]
+        lines += [f"      {step}" for step in steps]
+        self.write(".github/workflows/ci.yml", "\n".join(lines) + "\n")
+        return rules.check_pinned_actions(self.root)
+
+    def test_a_workflow_that_can_ask_for_a_token_names_commits(self) -> None:
+        self.assertEqual(self.workflow("id-token: write"), [])
+        for action in (
+            "some/action@v1",
+            "some/action@main",
+            "some/action@0123456",
+            "./.github/actions/own",
+            "./.github/workflows/own.yml",
+        ):
+            problems = self.workflow("id-token: write", f"- uses: {action}")
+            self.assertEqual(len(problems), 1)
+            self.assert_problem(problems, "ci.yml", action)
+
+    def test_no_way_to_write_it_gets_past(self) -> None:
+        for permission in ("id-token: write", '"id-token": write', "id-token: 'write'"):
+            for step in (
+                "- uses: some/action@v1",
+                "- 'uses': \"some/action@v1\"",
+                "- { name: One, uses: some/action@v1 }",
+                "- name: One\n        uses: some/action@v1",
+            ):
+                with self.subTest(permission=permission, step=step):
+                    problems = self.workflow(permission, step)
+                    self.assertEqual(len(problems), 1)
+                    self.assert_problem(problems, "some/action@v1")
+
+    def test_a_workflow_that_may_write_everything_can_ask(self) -> None:
+        self.write(
+            ".github/workflows/all.yaml",
+            "permissions: write-all\njobs:\n  one:\n    steps:\n"
+            "      - uses: some/action@v1\n",
+        )
+        problems = rules.check_pinned_actions(self.root)
+        self.assert_problem(problems, "all.yaml", "some/action@v1")
+
+    def test_another_workflow_may_name_a_version(self) -> None:
+        self.assertEqual(self.workflow("contents: read", "- uses: some/action@v1"), [])
+        commented = "contents: read # and not id-token"
+        self.assertEqual(self.workflow(commented, "- uses: ./own"), [])
+
+
 class Links(Repository):
     def test_a_link_to_a_file_that_exists_passes(self) -> None:
         self.write("docs/core.md", "# Core\n")
