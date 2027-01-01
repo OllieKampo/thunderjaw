@@ -163,9 +163,9 @@ impl<W: Write, T: Float> Recorder<W, T> {
             self.truth_due += self.keep.truth_every;
         }
         let report = simulation.report();
-        let readings = match self.keep.readings {
-            true => &report.readings[..],
-            false => &[],
+        let (readings, heard) = match self.keep.readings || report.readings.is_empty() {
+            true => (&report.readings[..], None),
+            false => (&[][..], Some(heard(report.readings.iter()))),
         };
         let truth = std::mem::take(&mut self.truth);
         self.push(&Record::Step(Step {
@@ -175,7 +175,7 @@ impl<W: Write, T: Float> Recorder<W, T> {
             collisions: Cow::Borrowed(&report.collisions),
             readings: Cow::Borrowed(readings),
             fingerprint: simulation.fingerprint(),
-            heard: heard(report.readings.iter()),
+            heard,
             // The last one of a block too. Whoever reads on into the next
             // block and whoever begins there then know the same.
             truth: (is_due || self.is_full).then(|| Cow::Borrowed(&truth[..])),

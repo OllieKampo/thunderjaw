@@ -151,7 +151,8 @@ pub(crate) struct Step<'a, T: Float> {
     pub(crate) collisions: Cow<'a, [Collision<T>]>,
     pub(crate) readings: Cow<'a, [(u16, Stamped<Reading<T>>)]>,
     pub(crate) fingerprint: u64,
-    pub(crate) heard: u64,
+    /// In place of readings that the log is not to keep.
+    pub(crate) heard: Option<u64>,
     pub(crate) truth: Option<Cow<'a, [BodyState<T>]>>,
 }
 

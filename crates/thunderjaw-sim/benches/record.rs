@@ -2,7 +2,8 @@
 //! sim` runs this. The run is the one behind release 0.2.0's gate: 16 s in
 //! 8,000 steps, with wheel odometry and a lidar.
 
-use criterion::Criterion;
+use criterion::{BatchSize, Criterion};
+use std::fs::{self, File};
 use std::io::{self, Cursor, Write};
 use std::sync::{Arc, Mutex};
 use thunderjaw_core::{Duration, Float, Rng, Time};
@@ -35,20 +36,31 @@ fn finish<T: Float>(mut run: Run<T>) {
     assert!(verdict.passed());
 }
 
-/// Nothing is stored, so that a disk or a memory that grows does not count.
+/// All of a run but putting it together: its steps, and its log from the
+/// header to the index.
 fn writing<T: Float>(c: &mut Criterion, number: &str) {
     let mut group = c.benchmark_group("record");
     group.sample_size(20);
-    group.bench_function(format!("the route without a log, {number}"), |b| {
-        b.iter(|| finish(route::<T>()));
-    });
-    group.bench_function(format!("the route with a log, {number}"), |b| {
-        b.iter(|| {
-            let mut run = route::<T>();
-            run.record(io::sink(), Keep::default()).expect("it begins");
-            finish(run);
+    let mut time = |name: &str, record: &dyn Fn(&mut Run<T>)| {
+        group.bench_function(format!("{name}, {number}"), |b| {
+            let play = |mut run: Run<T>| {
+                record(&mut run);
+                finish(run);
+            };
+            b.iter_batched(route::<T>, play, BatchSize::LargeInput);
         });
+    };
+    time("the route without a log", &|_| {});
+    time("the route with a log that is not stored", &|run| {
+        run.record(io::sink(), Keep::default()).expect("it begins");
     });
+    let path = std::env::temp_dir().join(format!("thunderjaw-{}.tjlog", std::process::id()));
+    time("the route with a log in a file", &|run| {
+        let file = File::create(&path).expect("there is a folder for it");
+        run.record(file, Keep::default()).expect("it begins");
+    });
+    // It is not there if only others were asked for.
+    _ = fs::remove_file(path);
 }
 
 fn reading<T: Float>(c: &mut Criterion, number: &str) {

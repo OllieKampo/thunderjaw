@@ -63,8 +63,9 @@ pub struct Entry<T: Float = f64> {
     /// [`Simulation::fingerprint`](crate::Simulation::fingerprint) after the
     /// step.
     pub fingerprint: u64,
-    /// The same for what the sensors read, also if the log did not keep it.
-    pub heard: u64,
+    /// The same for what the sensors read, if they did and the log was to keep
+    /// none of it.
+    pub heard: Option<u64>,
     /// How each robot truly was after the step, in the order of the names. A
     /// log has it for some of the steps only, as [`Keep::truth_every`] says.
     pub truth: Option<Vec<BodyState<T>>>,

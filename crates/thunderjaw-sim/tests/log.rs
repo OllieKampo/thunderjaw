@@ -412,9 +412,9 @@ fn what_was_heard_is_known_without_the_readings() {
         let heard = entries.map(|entry| entry.heard).collect::<Vec<_>>();
         (heard, played.steps)
     };
-    let ((all, steps), (same, _)) = (heard(keep), heard(without));
-    assert_eq!(all, same);
-    // Steps with nothing to hear have one number, and all others another one.
+    let ((none, _), (all, steps)) = (heard(keep), heard(without));
+    assert!(none.iter().all(Option::is_none));
+    // Steps with nothing to hear have none, and all others another number.
     for (a, one) in all.iter().zip(&steps) {
         for (b, other) in all.iter().zip(&steps) {
             let is_same = one.report.readings == other.report.readings;

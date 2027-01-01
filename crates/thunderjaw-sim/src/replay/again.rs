@@ -185,7 +185,7 @@ impl<R: Read + Seek, T: Float> Replay<R, T> {
                 Some(What::Motion)
             } else if !is_same(&now.report().collisions, &then.report.collisions) {
                 Some(What::Collisions)
-            } else if hears && heard(readings.iter()) != self.heard(&then, count) {
+            } else if hears && heard(readings.iter()) != Self::heard(&then, count) {
                 Some(What::Readings)
             } else {
                 None
@@ -266,7 +266,7 @@ impl<R: Read + Seek, T: Float> Replay<R, T> {
                 Some(What::Motion)
             } else if !is_same(&one.report.collisions, &two.report.collisions) {
                 Some(What::Collisions)
-            } else if self.heard(&one, count) != other.heard(&two, count) {
+            } else if Self::heard(&one, count) != Replay::<S, T>::heard(&two, count) {
                 Some(What::Readings)
             } else if !are_same_notes(&one.notes, &two.notes) {
                 Some(What::Notes)
@@ -288,17 +288,15 @@ impl<R: Read + Seek, T: Float> Replay<R, T> {
         }
     }
 
-    /// The number for what the first so many sensors read.
-    fn heard(&self, entry: &Entry<T>, sensors: usize) -> u64 {
-        let readings = &entry.report.readings;
-        match self.header.keep.readings {
+    /// The number for what the first so many sensors read, or for what all of
+    /// them did if the log has nothing else.
+    fn heard(entry: &Entry<T>, sensors: usize) -> u64 {
+        entry.heard.unwrap_or_else(|| {
+            let readings = &entry.report.readings;
             // They are in the order of the sensors.
-            true => {
-                let count = readings.partition_point(|(index, _)| usize::from(*index) < sensors);
-                heard(readings[..count].iter())
-            }
-            false => entry.heard,
-        }
+            let count = readings.partition_point(|(index, _)| usize::from(*index) < sensors);
+            heard(readings[..count].iter())
+        })
     }
 
     /// What is different before the first step. This run may have more sensors
@@ -342,9 +340,10 @@ impl<R: Read + Seek, T: Float> Replay<R, T> {
 
 /// Whether both take the same bytes in a log. A robot of somebody's own can be
 /// told something that is not a number, and that is never equal to itself.
-fn is_same<V: Serialize>(one: &V, other: &V) -> bool {
+fn is_same<V: Serialize>(one: &[V], other: &[V]) -> bool {
     let bytes = |value| postcard::to_allocvec(value).expect("a list takes any bytes");
-    bytes(one) == bytes(other)
+    // Most steps have nothing to compare, and then no memory is taken.
+    one.len() == other.len() && (one.is_empty() || bytes(one) == bytes(other))
 }
 
 fn are_same_notes<T: Float>(one: &[(String, T)], other: &[(String, T)]) -> bool {
