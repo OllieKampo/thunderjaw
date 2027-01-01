@@ -66,7 +66,7 @@ thunderjaw-filters/
 
 - **Flat public surface.** `lib.rs` re-exports every public type, so users write `thunderjaw_filters::Ekf` and never a deep module path.
 - **One error type.** Each crate has one `Error` enum and a `Result<T>` alias.
-- **Two standard features.** `serde` is optional in every crate. `std` is a default feature in the `no_std` crates. Any other feature is listed with its crate below.
+- **Two standard features.** `serde` is optional in every crate but those that read and write files themselves, such as `sim` with its scenarios (decided 1 January 2027). `std` is a default feature in the `no_std` crates. Any other feature is listed with its crate below.
 - **Two layers of tests.** Unit tests beside the code check the mathematics against closed-form answers. Integration tests under `tests/` run a simulator scenario with a fixed seed and check a number.
 - **The simulator is a dev-dependency.** Algorithm crates use `thunderjaw-sim` in tests and examples only, so the published dependency graph stays one-way.
 - **References in the docs.** Each algorithm's module doc names the paper or textbook it follows.
@@ -86,7 +86,7 @@ No algorithm crate depends on the simulator, and only the gym crate, and the sim
 | `thunderjaw-planning` | `core` | `nalgebra` | No | Yes |
 | `thunderjaw-control` | `core` | `nalgebra` | Yes | Yes |
 | `thunderjaw-nav` | `core`, `filters`, `planning`, `control`, and `mapping` from 0.10.0 | `nalgebra` | No | Yes |
-| `thunderjaw-sim` | `core`, and `dynamics` behind a feature | `nalgebra`, `parry3d`, `toml` | No | Yes |
+| `thunderjaw-sim` | `core`, and `dynamics` behind a feature | `nalgebra`, `parry3d`, `serde`, `toml` | No | Yes |
 | `thunderjaw-dynamics` | `core` | `nalgebra`, `glamx`, `mjcf-rs`, `roxmltree` | No | Yes |
 | `thunderjaw-gym` | `core`, `filters`, `sim`, `dynamics` | `rayon`, `safetensors`, `serde`, `toml` | No | No |
 | `thunderjaw-link` | `core`; `sim` behind the feature `sim`, for the server that steps a simulation (decided 22 and 25 December 2026) | `serde` and `postcard` for the schema, and `mavlink` behind the bridge's feature. No `tokio`, because the link runs on the standard library's threads; an async client behind an optional `tokio` feature may join when an outside system needs it (decided 25 December 2026) | No | No |
@@ -95,7 +95,7 @@ No algorithm crate depends on the simulator, and only the gym crate, and the sim
 
 The `wasm32` column is the target, not a result. For `sim` and `dynamics` it depends on `parry3d` and the model readers building there, which is one of the dependency checks listed in the [overview](overview.md#open-questions).
 
-`serde` is left out of the table because every crate offers it as an optional feature.
+`serde` is left out of the table where a crate offers it as an optional feature.
 
 The two crates under `apps/` are left out of the table because they are not published. They share the workspace's one lock file, so the app and a program in the same checkout use the same versions. The window's crate needs a newer Rust than the published crates promise, and Node and a web view to be built, so `just check` and the check on the oldest Rust leave it out, and `just check-app` checks it (decided 1 January 2027).
 

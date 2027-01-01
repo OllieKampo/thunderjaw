@@ -43,11 +43,12 @@ parry3d-f64 = { version = "0.31", default-features = false, features = ["require
 # algorithm, so another version gives the same words.
 rand_chacha = { version = "0.10", default-features = false }
 serde = { version = "1", default-features = false, features = ["derive"] }
+# What a person writes by hand is TOML. Its reader gives an f64 back exactly.
+toml = "1.2"
 # Only tests use these three. JSON gives an f64 back exactly only when asked.
 postcard = { version = "1.1", default-features = false, features = ["alloc"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 serde_test = "1"
-toml = "1.2"
 # Only benchmarks use it. Left out are the plots, and threads for its sums.
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 

@@ -1,6 +1,8 @@
 //! A robot simulator that gives the same run on every platform, to the last
 //! bit. So far robots on wheels drive in it, and carry sensors.
 //!
+//! - A [`Scenario`] is everything that a run starts from, in one text file or
+//!   put together in code. It builds the simulation.
 //! - A [`World`] holds solids on a flat floor. A ray that is cast into it
 //!   gives a [`RayHit`], which names the solid by its [`SolidId`]. Planners
 //!   ask it where a robot can go.
@@ -16,24 +18,34 @@
 //!   what the sensors read.
 //! - A [`Clock`] counts the time in whole steps, and a [`Pacer`] says how many
 //!   are due for somebody who watches.
+//! - A [`Run`] plays a scenario. It follows the script, looks at every
+//!   [`Check`] after each step, and ends in a [`Verdict`].
 //! - [`Error`] says why something was refused.
 //!
 //! Lengths are in metres and angles in radians. Z is up, and the floor is at
-//! z = 0. The `serde` feature reads and writes what rays and robots met, where
-//! robots are and the settings of their drives and sensors.
+//! z = 0. With `serde` you can read and write a scenario and its parts, and
+//! also what rays and robots met and where robots are.
 
+mod check;
 mod clock;
 mod error;
 mod fingerprint;
 mod geom;
 mod robot;
+mod run;
+mod scenario;
 mod sensor;
 mod simulation;
 mod world;
 
+pub use check::{Check, CheckResult, Measure, Measured, Verdict, When};
 pub use clock::{Clock, Pacer};
 pub use error::{Error, Result};
 pub use robot::{Ackermann, BodyState, DiffDrive, Drive, Kinematic, Limits, Omni, Robot};
+pub use run::Run;
+pub use scenario::{
+    At, Cue, RobotModel, RobotSpec, Scenario, SensorModel, SensorSpec, SolidSpec, WorldSpec,
+};
 pub use sensor::{Faults, Gps, Imu, Lidar2, OdometryNoise, Outage, WheelOdometry};
 pub use sensor::{Scene, Sensor, SensorFrame, SensorId};
 pub use simulation::{Collision, Report, Simulation};

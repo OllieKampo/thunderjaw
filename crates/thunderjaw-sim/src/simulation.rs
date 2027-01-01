@@ -6,6 +6,8 @@ use crate::sensor::{Delivery, Mounted, Running, Scene, SensorFrame};
 use crate::{
     BodyState, Clock, Error, Faults, Result, Robot, Sensor, SensorId, SolidId, Touch, World,
 };
+use serde::{Deserialize, Serialize};
+use std::any::TypeId;
 use thunderjaw_core::checks::finite;
 use thunderjaw_core::{
     Action, Duration, Float, FrameId, FrameTree, Measurement, Reading, Rng, RobotId, Stamped, Time,
@@ -125,12 +127,8 @@ impl<T: Float> Report<T> {
 /// pushing, or that turns beside what it touches, is still in the same
 /// collision. It can have a new one with the same solid after it was 1 cm
 /// away from it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(bound = "", deny_unknown_fields)
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", deny_unknown_fields)]
 pub struct Collision<T: Float = f64> {
     /// The time at the end of the step in which it ran into it.
     pub time: Time,
@@ -178,7 +176,7 @@ impl<T: Float> Simulation<T> {
                 return Err(Error::StartsInside { solid });
             }
         }
-        let frame = self.frames.add(FrameId::WORLD, name, pose)?;
+        let frame = add_frame(&mut self.frames, FrameId::WORLD, name, pose)?;
         self.robots.push(Member {
             robot: Box::new(robot),
             name: name.to_owned(),
@@ -243,11 +241,12 @@ impl<T: Float> Simulation<T> {
         };
         let state = sensor.start(&scene, &mut noise)?;
         // Last, for it is the first thing that changes anything.
+        let frames = &mut self.frames;
         let frame = match sensor.frame() {
-            SensorFrame::Own => self.frames.add(member.frame, &name, robot_to_sensor)?,
-            SensorFrame::Start => (self.frames).add(FrameId::WORLD, &name, scene.body().pose)?,
+            SensorFrame::Own => add_frame(frames, member.frame, &name, robot_to_sensor)?,
+            SensorFrame::Start => add_frame(frames, FrameId::WORLD, &name, scene.body().pose)?,
             SensorFrame::World => {
-                self.frames.add(member.frame, &name, robot_to_sensor)?;
+                add_frame(frames, member.frame, &name, robot_to_sensor)?;
                 FrameId::WORLD
             }
         };
@@ -260,6 +259,10 @@ impl<T: Float> Simulation<T> {
             since: self.clock.steps(),
             noise,
             delivery,
+            gives: (
+                TypeId::of::<S::Output>(),
+                std::any::type_name::<S::Output>(),
+            ),
             sensor: Box::new(Running { sensor, state }),
         });
         Ok(SensorId::new(index))
@@ -410,11 +413,63 @@ impl<T: Float> Simulation<T> {
         names.map(|(i, member)| (RobotId(i as u16), &*member.name))
     }
 
+    /// The robot with this name.
+    pub fn find_robot(&self, name: &str) -> Result<RobotId> {
+        let found = self.robots().find(|(_, one)| *one == name);
+        found.map(|(id, _)| id).ok_or_else(|| Error::NoSuchName {
+            kind: "robot",
+            name: name.to_owned(),
+            known: self.robots().map(|(_, one)| one.to_owned()).collect(),
+        })
+    }
+
     /// The name of every sensor with that of its robot, such as `rover/lidar`,
     /// in the order in which they were mounted.
     pub fn sensors(&self) -> impl ExactSizeIterator<Item = (u16, &str)> {
         let names = self.sensors.iter().enumerate();
         names.map(|(i, mounted)| (i as u16, &*mounted.name))
+    }
+
+    /// The sensor with this name, such as `rover/lidar`. One that gives
+    /// something else than what is asked for is refused.
+    ///
+    /// ```
+    /// use thunderjaw_core::LaserScan;
+    /// use thunderjaw_sim::Scenario;
+    ///
+    /// let mut simulation = Scenario::<f64>::from_toml(
+    ///     r#"
+    ///     format = 1
+    ///     robots = [{ name = "rover", model = { diff_drive = {} }, sensors = [
+    ///         { name = "lidar", hz = 10.0, sensor = { lidar2 = {} } },
+    ///     ] }]
+    ///     "#,
+    /// )?
+    /// .build()?;
+    /// let lidar = simulation.find_sensor::<LaserScan>("rover/lidar")?;
+    /// for _ in 0..49 {
+    ///     simulation.step()?;
+    /// }
+    /// assert_eq!(simulation.step()?.readings_of(lidar).count(), 1);
+    /// # Ok::<(), thunderjaw_sim::Error>(())
+    /// ```
+    pub fn find_sensor<M: Measurement<T> + 'static>(&self, name: &str) -> Result<SensorId<M>> {
+        let Some(index) = self.sensors.iter().position(|one| one.name == name) else {
+            return Err(Error::NoSuchName {
+                kind: "sensor",
+                name: name.to_owned(),
+                known: self.sensors().map(|(_, one)| one.to_owned()).collect(),
+            });
+        };
+        let (gives, type_name) = self.sensors[index].gives;
+        if gives != TypeId::of::<M>() {
+            return Err(Error::GivesSomethingElse {
+                sensor: name.to_owned(),
+                gives: type_name,
+                asked: std::any::type_name::<M>(),
+            });
+        }
+        Ok(SensorId::new(index as u16))
     }
 
     /// How long it is from one reading of a sensor to the next. None if there
@@ -447,6 +502,21 @@ impl<T: Float> Simulation<T> {
         }
         fingerprint.number()
     }
+}
+
+/// Names a robot or a sensor, unless something else has that name.
+fn add_frame<T: Float>(
+    frames: &mut FrameTree<T>,
+    parent: FrameId,
+    name: &str,
+    pose: Transform3<T>,
+) -> Result<FrameId> {
+    frames.add(parent, name, pose).map_err(|error| match error {
+        thunderjaw_core::Error::FrameAlreadyPlaced { .. } => Error::NameIsTaken {
+            name: name.to_owned(),
+        },
+        other => other.into(),
+    })
 }
 
 fn is_near<T: Float>(

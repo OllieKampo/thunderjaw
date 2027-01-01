@@ -1,6 +1,4 @@
-//! What rays, bodies and robots met, and more, written and read back with the `serde` feature
-//! on.
-#![cfg(feature = "serde")]
+//! What rays, bodies and robots met, and more, written and read back.
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;

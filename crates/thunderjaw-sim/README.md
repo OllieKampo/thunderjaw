@@ -6,8 +6,9 @@ every platform, to the last bit.
 
 > **Status: being built.** So far it has the world, which is solids on a flat
 > floor, three kinds of robot on wheels, the clock that moves them, and four
-> sensors: wheel odometry, an IMU, a GPS and a flat lidar. Scenario files
-> follow in release 0.2.0, and the crate joins crates.io with 0.4.0.
+> sensors: wheel odometry, an IMU, a GPS and a flat lidar. All of it can
+> stand in a scenario file, with a script for the robots and with what has to
+> be true in the end. The crate joins crates.io with release 0.4.0.
 
 ```rust
 use thunderjaw_core::{Action, Duration, Occupancy, Point2, Solid, Transform2, VelocityCommand};
@@ -46,6 +47,5 @@ fn main() -> thunderjaw_sim::Result<()> {
 
 Lengths are in metres, z is up and the floor is at z = 0, as
 [the conventions](https://github.com/OllieKampo/thunderjaw/blob/main/docs/conventions.md)
-have it. The `serde` feature reads and writes what rays and robots met, where
-robots are and the settings of their drives and sensors. You may use the crate under the
-MIT licence or Apache 2.0, whichever you prefer.
+have it. You may use the crate under the MIT licence or Apache 2.0, whichever
+you prefer.

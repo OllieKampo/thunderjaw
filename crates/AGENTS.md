@@ -27,8 +27,9 @@ one can find their way in the next.
   a formula that is exact in `f64` can lose every digit in `f32`, and a
   small-angle formula needs a form that stays exact near zero.
 - `std` is a default feature in the crates that build `no_std`, and
-  `serde` is an optional feature in every crate. Any other feature is
-  listed in the crate's design page.
+  `serde` is an optional feature in every crate but those that read and
+  write files themselves, such as `sim`. Any other feature is listed in
+  the crate's design page.
 - An error says what was received and what is valid. A value that is not
   finite, a step back in time or a matrix that lost its form is an error
   that leaves the state as it was, never a silent fallback.

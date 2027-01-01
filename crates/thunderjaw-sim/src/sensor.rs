@@ -14,6 +14,7 @@ pub use gps::{Gps, Outage};
 pub use imu::Imu;
 pub use lidar::Lidar2;
 pub use odometry::{OdometryNoise, WheelOdometry};
+use std::any::TypeId;
 use std::fmt;
 use std::marker::PhantomData;
 use thunderjaw_core::{
@@ -230,6 +231,8 @@ pub(crate) struct Mounted<T: Float> {
     pub(crate) since: i64,
     pub(crate) noise: Rng,
     pub(crate) delivery: Delivery<T>,
+    /// The type of its readings, and what that is called.
+    pub(crate) gives: (TypeId, &'static str),
     pub(crate) sensor: Box<dyn AnySensor<T>>,
 }
 

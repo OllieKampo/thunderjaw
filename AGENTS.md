@@ -28,23 +28,22 @@ Without `just`, as in cloud sessions: `uvx --from rust-just just check`.
 
 ## Where things live
 
-- `crates/`: the published crates, one folder each. `thunderjaw-core`
-  holds every type that crosses a crate boundary, and `thunderjaw` passes
-  on the others.
+- `crates/`: the published crates. `thunderjaw-core` holds every type that
+  crosses a crate boundary, and `thunderjaw` passes on the others.
 - `apps/`: the desktop app. The `run-app` skill opens it.
 - `docs/`: the design.
 - `planning/`: a milestone for each release, roadmaps, branch plans and
   decisions. [`planning/README.md`](planning/README.md) explains each
   record.
 - `changelogs/`: one file for each release.
+- `scenarios/`: files the simulator runs.
 - `sketches/`: the frozen trial code behind the API sketches in
   `docs/sketches/`. Never change it or depend on it. What a crate takes
   from it goes through the branch's plan, tests and review.
 - `tools/`: the scripts behind the `just` recipes.
 - `.claude/`: the workflow's skills, agents and hooks.
 
-Demos, scenarios and the Python package get a folder, and a line here,
-when built.
+Demos and the Python package get a folder and a line when built.
 
 ## Rules no tool checks
 
