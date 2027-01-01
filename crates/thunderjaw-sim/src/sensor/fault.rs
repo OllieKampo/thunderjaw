@@ -90,7 +90,7 @@ pub(crate) struct Delivery<T: Float> {
 }
 
 impl<T: Float> Delivery<T> {
-    /// Without faults, and with its draws from this stream once it has some.
+    /// Without faults, and with the draws for them from this stream.
     pub(crate) fn new(draws: Rng) -> Self {
         Self {
             faults: Faults::default(),
@@ -130,15 +130,15 @@ impl<T: Float> Delivery<T> {
     /// When a reading taken at this time arrives, if none holds it up. None if
     /// it never does.
     fn arrival(&mut self, taken: Time, are_faults_on: bool) -> Option<Time> {
-        let faults = self.faults;
-        if !are_faults_on || faults == Faults::default() {
+        // Both are drawn for every reading, whatever is set and also when
+        // nothing is. So whether one is lost goes by its number and the loss,
+        // and not by the other settings or by those before.
+        let part = self.draws.uniform::<f64>();
+        let is_lost = self.draws.happens(self.faults.loss);
+        if !are_faults_on {
             return Some(taken);
         }
-        // Both are drawn every time, so that one setting does not change what
-        // comes of the other.
-        let part = self.draws.uniform::<f64>();
-        let is_lost = self.draws.happens(faults.loss);
-        let jitter = Duration::from_secs(part * faults.jitter.as_secs::<f64>());
-        (!is_lost).then(|| taken + faults.delay + jitter)
+        let jitter = Duration::from_secs(part * self.faults.jitter.as_secs::<f64>());
+        (!is_lost).then(|| taken + self.faults.delay + jitter)
     }
 }

@@ -399,6 +399,30 @@ fn which_readings_are_lost_does_not_depend_on_how_late_they_are() {
             assert!(wanted.len() - found.len() < 20);
             assert_eq!(found, wanted[..found.len()]);
         }
+
+        // Nor on what was set before, or whether it was switched on.
+        for (delay, jitter, loss, is_on) in [
+            (0, 0, 0.0, true),
+            (5, 0, 0.0, true),
+            (0, 5, 0.0, true),
+            (0, 0, 0.4, false),
+            (5, 5, 0.9, false),
+        ] {
+            let (mut simulation, gps) = with_gps::<T>(50.0, faults(delay, jitter, loss));
+            simulation.switch_faults(is_on);
+            listen(&mut simulation, gps, 1010);
+            let then = simulation.set_faults(gps, faults(0, 0, 0.4));
+            then.expect("they make sense");
+            simulation.switch_faults(true);
+            let heard = listen(&mut simulation, gps, 3990);
+            let found: Vec<i64> = heard.iter().map(|(_, taken)| *taken).collect();
+            let later = wanted.iter().copied().filter(|taken| *taken > 1010);
+            assert_eq!(
+                found,
+                later.collect::<Vec<_>>(),
+                "{delay}, {jitter}, {loss}"
+            );
+        }
     }
     check::<f32>();
     check::<f64>();
