@@ -4,6 +4,8 @@ Choices that constrain later work, newest first. This file covers `thunderjaw-si
 
 Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
 
+2027-01-01 · A beacon's name, distance and direction can each be left out, where the page of 19 December 2026 had all three always. So the sensor also stands for reflectors that look alike and for radio anchors. With names, an EKF finds its place again after a robot was moved, in 92 of 100 runs, so the Lighthouse demo needs beacons that look alike: 4 of 100. Always naming them, and leaving out only the name, were the alternatives. The developer's choice, wider than what was proposed.
+
 2027-01-01 · Readings that arrive in the same step are listed by sensor, in the order they were mounted, and those of one sensor from old to new. This changes the sim page, which listed them by arrival time first. That tells apart only what happens within one step, where everything else counts as happening at its end, and it takes one sorted queue for all sensors. Proposal accepted.
 
 2027-01-01 · A jitter may be longer than the time between two readings. Some then wait for the one before, so they are later on average than half of it: 137 ms and not 100 at 50 Hz with a jitter of 200 ms. Refusing it would rule out a slow link for every fast sensor. Proposal accepted.

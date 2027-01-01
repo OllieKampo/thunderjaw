@@ -22,7 +22,7 @@ filter.rs        the Filter trait; Innovation, how a reading compared
 gate.rs          Mahalanobis gating: whether a reading is near enough to count, for the tracker and for pose fusion
 model.rs         MotionModel, MeasurementModel
 equations.rs     the update equations, shared by both kinds of size (private)
-models/          ready-made models: constant velocity, constant acceleration, coordinated turn, unicycle, range-bearing, GPS position, wheel odometry
+models/          ready-made models: constant velocity, constant acceleration, coordinated turn, unicycle, range-bearing (or either alone), GPS position, wheel odometry
                  (as what drives the filter, or as a reading), the same with the offset of a GPS that wanders, turn rate, a body in space driven by its IMU
 kalman.rs        KalmanFilter
 ekf.rs           Ekf
@@ -45,7 +45,7 @@ dynamic.rs       run-time-sized forms of the Gaussian, the models and the filter
 One pair of models drives every filter, so swapping the filter in the Estimation workspace changes nothing else.
 
 - **How it works.** A motion model predicts the next state from the current state, a control and a time step, and gives the process noise of that step. A measurement model predicts the measurement a state would produce, with its noise. Either may also give its Jacobian, which is otherwise found by small steps. The EKF uses the Jacobians. The UKF and the particle filter call only the prediction.
-- **Ready-made models.** Constant velocity and unicycle for motion, and range-bearing for measurement. A position model for GPS and an odometry model are needed for the 0.3.0 gate, and are now on the 0.3.0 list and in models/ on the crate pages (applied, 21 December 2026).
+- **Ready-made models.** Constant velocity and unicycle for motion, and range-bearing for measurement. A position model for GPS and an odometry model are needed for the 0.3.0 gate, and are now on the 0.3.0 list and in models/ on the crate pages (applied, 21 December 2026). Range and bearing each have a model of their own as well, for [beacons](sim.md#beacon-sensor) that give only one of them (decided 1 January 2027).
 - **A GPS that wanders.** Decided (1 January 2027): one more pair of ready-made models has a place for it, [below](#a-gps-that-wanders).
 - **Sizes.** The state size is a const generic, so small filters never allocate. Each filter also has a form sized at run time behind `alloc`. Decided (14 December 2026).
 - **Angles.** A heading near 180 degrees wraps, so a model must say how to subtract two measurements and how to average states. The state stays a flat vector, and each model lists which of its numbers are angles. The filters do the rest.
@@ -127,7 +127,7 @@ A filter that represents the belief by samples, so it can hold several hypothese
 - **How it works.** Each particle is one guess at the state. Predict moves each particle through the motion model with random noise. Update multiplies each particle's weight by how well it explains the measurement. When too few particles carry most of the weight, the next predict first resamples the set: likely particles are copied and unlikely ones dropped.
 - **Parameters.** The number of particles, 1,000 unless set, the resampling scheme, and the share of particles that must still count, a half unless set, below which the set is resampled. Systematic resampling is the default, with stratified and multinomial also offered (1 January 2027).
 - **Takes and gives.** Takes readings through a measurement model, or any likelihood for a whole scan. Gives the weighted mean and covariance, the best particle, how many particles still count, and the whole set for drawing.
-- **Limits.** The number of particles needed grows quickly with the size of the state, so it suits states of a few dimensions. It needs `alloc`.
+- **Limits.** The number of particles needed grows quickly with the size of the state, so it suits states of a few dimensions. It needs `alloc`. If the truth jumps to where no particle is, as when a robot is picked up, the caller has to spread them anew: [how many that takes](sim.md#beacon-sensor).
 - **What it enables.** Monte Carlo localisation in `thunderjaw-slam` is this filter with a map-based measurement model.
 - **Follows.** Gordon, Salmond and Smith (1993); Arulampalam, Maskell, Gordon and Clapp, "A tutorial on particle filters" (2002).
 

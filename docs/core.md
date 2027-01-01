@@ -43,7 +43,7 @@ The simulator and the algorithm crates never import each other, so everything th
 | `LaserScan` | Ranges at even angular steps | `sim` | `mapping`, `slam` |
 | `Reading` | One reading of any sensor, or a list of numbers from one that `core` does not know (0.2.0) | `sim` | Logs, `link`, the app |
 | `DepthImage` | The depth at each pixel, with the camera's `CameraIntrinsics` | `sim` | `cloud` |
-| `RangeBearing` | Range and bearing to a known landmark, with their noise (0.3.0) | `sim` | `filters` |
+| `RangeBearing` | Range and bearing to a known landmark, with their noise; the landmark's number, the range and the bearing may each be missing (0.3.0, decided 1 January 2027) | `sim` | `filters` |
 | `PointCloud` | Points with optional normals, intensities and ages, and where the sensor was | `sim`, `cloud` | `cloud`, `mapping`, `slam` |
 | `JointState` | Joint positions, velocities and efforts | `sim` | `control`, `gym` |
 | `JointCommand` | Joint targets or torques | `control`, `gym` | `sim` |

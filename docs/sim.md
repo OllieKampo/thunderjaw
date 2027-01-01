@@ -35,7 +35,7 @@ sensor/
 ├── lidar.rs        2D and 3D lidar by ray casting
 ├── depth.rs        depth camera, gives a DepthImage
 ├── detector.rs     detections with misses and false alarms
-├── beacon.rs     range and bearing to known landmarks
+├── beacon.rs       BeaconReceiver: range and bearing to known landmarks, each with or without its name
 └── joints.rs       JointEncoders for any robot with joints (0.4.0), and foot contact for dynamic robots
 radio.rs         Radio: messages between robots that can be late, lost or out of range, and a count of them (0.11.0, decided 1 January 2027)
 scenario.rs      Scenario: world, robots, sensors and seed, read from TOML, with a script of timed commands, disturbances and pass conditions
@@ -195,7 +195,7 @@ Each sensor reads the true state of the world and returns a measurement with rea
 | GPS | `PositionFix` | Position with a covariance, at a low rate | White noise, with optional dropouts | 0.2.0 |
 | 2D lidar | `LaserScan` | Range along evenly spaced beams in a plane | Gaussian range noise, no return beyond maximum range | 0.2.0 |
 | Detection sensor | `Detection` | Position of each target in view | Each target missed with a set probability, plus false alarms | 0.3.0 |
-| Beacon sensor | Range and bearing per landmark | Range and bearing to each known landmark in view, with its identity | Gaussian noise on range and on bearing; nothing beyond maximum range | 0.3.0 |
+| Beacon sensor | `RangeBearing` for each landmark | Range and bearing to each known landmark in view, with its identity; each of the three can be left out | Gaussian noise on range and on bearing; nothing beyond maximum range | 0.3.0 |
 | Joint encoders | `JointState` | Joint positions and velocities | Position rounded to the encoder's resolution | 0.4.0 |
 | Foot contact | Contact flags | Whether each foot is touching | A force threshold on the contact solver's result | 0.6.0 |
 | 3D lidar | `PointCloud` | Range along beams in several stacked rings | Gaussian range noise | 0.9.0 |
@@ -259,13 +259,29 @@ Each sensor reads the true state of the world and returns a measurement with rea
 
 ### Beacon sensor
 
-Release 0.3.0. **Decided (19 December 2026):** a beacon sensor in `sim` gives range and bearing to known landmarks, with noise (gap G11 on the algorithms page). The details below are proposals.
+Release 0.3.0. **Decided (19 December 2026):** a beacon sensor in `sim` gives range and bearing to known landmarks, with noise (gap G11 on the algorithms page). **Decided (1 January 2027):** the name, the distance and the direction can each be left out.
 
-- **How it works.** The scenario places landmarks at fixed positions, each with an identity. When the sensor is due, it casts one ray to each landmark within its range and field of view, and reports the range and bearing of each one it can see, with Gaussian noise on both and the landmark's identity.
-- **Takes and gives.** Feeds the range-bearing measurement model in `thunderjaw-filters`, so an EKF, UKF or particle filter can localise against the landmarks before any map exists.
-- **Parameters.** Landmark positions, range noise, bearing noise, maximum range, field of view, rate.
-- **Limits.** Each reading carries its landmark's identity, so the sensor never tests data association. A mode without identities is a possible addition.
+- **How it works.** The scenario places landmarks at fixed positions, and each has a number. When the sensor is due, it casts one ray to each landmark within its range and field of view. Each one that nothing solid hides gives a reading, with Gaussian noise on what is measured.
+- **What can be left out.** `names`, `ranges` and `bearings` are all on unless set. A sensor that measures neither distance nor direction is refused. Readings without names come in random order, so that the order gives nothing away.
+- **Takes and gives.** A list of `RangeBearing`, in which each of the three may be missing. `thunderjaw-filters` has a measurement model for both numbers and one for each alone, so any of its filters can localise against the landmarks before a map exists.
+- **Without names,** the program says which landmark a reading belongs to. The filters tell it how likely each one is, and in the particle filter each particle can take the likeliest for itself.
+- **Parameters.** What is left out, the deviation of the distance (0.1 m) and of the direction (0.03 rad), the maximum range (10 m), the field of view (all round), and `detects`, the chance that a landmark in view is heard, 1 unless set. The landmarks belong to the scenario, so every robot hears the same ones.
 - **Follows.** The landmark measurement model in Thrun, Burgard and Fox, *Probabilistic Robotics* (2005), chapter 6.
+
+```toml
+sensor = { beacon_receiver = { names = false, detects = 0.95 } }
+```
+
+What is left out decides whether a robot that was picked up and put down elsewhere finds its place again. In the trial code, 100 robots (seeds 0 to 99) were moved by at least 4 m in a room of 12 by 16 m with six landmarks, and had 12 s to find themselves:
+
+| What the sensor gives | Stands for | EKF | Particle filter, spread out again |
+| --- | --- | --- | --- |
+| Name, distance and direction | A marker with a code on it, seen by a camera | 92 | 100 |
+| Distance and direction | Reflectors, as many factory vehicles steer by | 4 | 100 |
+| Name and distance | Radio anchors | 39 | 100 |
+| Name and direction | Lamps or radio beacons | 35 | 100 |
+
+The particle filter did not find a single one by itself, because its particles are all at the old place. The program has to see that no particle fits any more, three times in a row here, and spread them over the room again. Spreading 2,000 was too few: one survived, 94 robots were found again and the filter was far too sure of where. With 50,000 spread once and the best 2,000 kept, half of the robots knew their place after 0.5 s, and after 1.5 s with distances only.
 
 ### Joint encoders and foot contact
 
