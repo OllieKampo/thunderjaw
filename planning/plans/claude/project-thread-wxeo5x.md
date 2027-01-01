@@ -43,7 +43,7 @@ Robots drive through the world on a fixed clock: on two wheels, like a car, and 
 - [x] `feat(sim): add the clock and the pacer`: step 2
 - [x] `feat(sim): add robots that drive in three ways`: step 3
 - [x] `feat(sim): step a simulation and report collisions`: steps 4 and 5
-- [ ] `perf(sim): time a step`: step 6
+- [x] `perf(sim): time a step`: step 6
 - [ ] `docs: record the clock and the robots`: step 7
 
 ## Checks
@@ -55,7 +55,7 @@ Robots drive through the world on a fixed clock: on two wheels, like a car, and 
 
 ## Next step
 
-The fifth commit point: `benches/step.rs` and `just bench`.
+The sixth commit point: the sim page, the decisions and the other records.
 
 ## In progress
 
