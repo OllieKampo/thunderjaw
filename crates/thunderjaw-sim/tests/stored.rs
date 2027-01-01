@@ -8,7 +8,7 @@ use std::fmt::Debug;
 use thunderjaw_core::{Duration, Point3, RobotId, Solid, Time, Transform3, Twist3, Vector3};
 use thunderjaw_sim::{
     Ackermann, BodyState, Collision, DiffDrive, Gps, Limits, Omni, Outage, RayHit, SolidId, Touch,
-    World,
+    WheelOdometry, World,
 };
 
 /// Writes a value and reads it again, which gives the same one.
@@ -105,6 +105,13 @@ fn a_sensors_settings_come_back_as_they_were() {
     };
     comes_back(&gps);
     comes_back(&Gps::<f32>::default());
+    let wheels = WheelOdometry {
+        radius_error: 0.01,
+        base_error: -0.03,
+        ..WheelOdometry::default()
+    };
+    comes_back(&wheels);
+    comes_back(&WheelOdometry::<f32>::default());
     let text = serde_json::to_string(&gps).expect("it can be written");
     let misspelt = text.replace("level_noise", "levle_noise");
     assert!(serde_json::from_str::<Gps>(&misspelt).is_err());

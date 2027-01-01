@@ -2,9 +2,11 @@
 //! is mounted on a robot.
 
 mod gps;
+mod odometry;
 
 use crate::{BodyState, Result, Robot, World};
 pub use gps::{Gps, Outage};
+pub use odometry::{OdometryNoise, WheelOdometry};
 use std::fmt;
 use std::marker::PhantomData;
 use thunderjaw_core::{

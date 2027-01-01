@@ -50,7 +50,7 @@ A robot carries wheel odometry, an IMU, a GPS and a 2D lidar. Each reads the tru
 
 - [x] `feat(core): hold a reading of any sensor in one type`: step 1
 - [x] `feat(sim): mount sensors on a robot, and the GPS`: step 2
-- [ ] `feat(sim): add wheel odometry`: step 3
+- [x] `feat(sim): add wheel odometry`: step 3
 - [ ] `feat(sim): add the IMU`: step 4
 - [ ] `feat(sim): add the 2D lidar`: step 5
 - [ ] `perf(sim): time each sensor`: step 6
@@ -64,7 +64,7 @@ A robot carries wheel odometry, an IMU, a GPS and a 2D lidar. Each reads the tru
 
 ## Next step
 
-Step 3: `WheelOdometry` in `sensor/odometry.rs`.
+Step 4: `Imu` in `sensor/imu.rs`.
 
 ## In progress
 
