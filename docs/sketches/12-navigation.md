@@ -402,6 +402,6 @@ Everything here compiles and runs, and every earlier test and example still pass
 - **[Chunk 7](07-tracking.md):** `gate` moved from the tracking crate to the filters, because pose fusion needs it too. Tracking still exports it.
 - **Python:** `Transform3.from_matrix`, `Simulation.add_person` and `people`. `PositionFix`, `Stamped` and `TrackedObject` can now be made by hand. A `CellMap` is no longer copied at every step.
 
-The source is in the project files under `api-sketches/crates/thunderjaw-nav` and `api-sketches/crates/thunderjaw-planning/src/local/dwa.rs`, with `python/example_nav.py` and `python/check_nav.py`.
+The source is in [`sketches/crates/thunderjaw-nav`](../../sketches/crates/thunderjaw-nav) and [`sketches/crates/thunderjaw-planning/src/local/dwa.rs`](../../sketches/crates/thunderjaw-planning/src/local/dwa.rs), with [`sketches/python/example_nav.py`](../../sketches/python/example_nav.py) and [`sketches/python/check_nav.py`](../../sketches/python/check_nav.py).
 
 **Added on 25 December.** A robot that stands within its goal's tolerance for half a second has arrived. A walking robot does not follow the last slow bit of an order, and could stand just before its goal for ever.
