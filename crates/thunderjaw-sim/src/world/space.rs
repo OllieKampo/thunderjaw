@@ -1,16 +1,14 @@
 //! What a planner asks about space, where the floor counts as well.
 
-use super::{Placed, World, is_finite, measure};
+use super::{World, is_finite, measure};
 use crate::geom;
-use parry3d_f64::math::Vector as Vec3;
-use parry3d_f64::query::Ray;
 use thunderjaw_core::{Float, Occupancy, Point3};
 
 /// In space a place is a place, and the floor is in the way like any solid.
 impl<T: Float> Occupancy<3, T> for World {
     fn is_free(&self, point: &Point3<T>) -> bool {
-        let at = geom::to_parry(&point.coords);
-        is_finite(point) && !self.is_within(at, at, 0.0)
+        let at = point.map(T::to_f64);
+        is_finite(point) && !self.is_within(&at, &at, 0.0)
     }
 
     /// The same as whether a ray along it meets nothing, so the two fit
@@ -23,9 +21,11 @@ impl<T: Float> Occupancy<3, T> for World {
         if !is_finite(point) {
             return Some(T::zero());
         }
-        let at = geom::to_parry(&point.coords);
+        let at = point.map(T::to_f64);
         let height = at.z.larger(0.0);
-        Some(T::lit(self.nearest_solid(at, at, height).unwrap_or(height)))
+        Some(T::lit(
+            self.nearest_solid(&at, &at, height).unwrap_or(height),
+        ))
     }
 
     fn is_sweep_free(&self, from: &Point3<T>, to: &Point3<T>, radius: T) -> bool {
@@ -33,18 +33,18 @@ impl<T: Float> Occupancy<3, T> for World {
             return self.is_segment_free(from, to);
         }
         let makes_sense = is_finite(from) && is_finite(to) && radius.is_finite();
-        let (from, to) = (geom::to_parry(&from.coords), geom::to_parry(&to.coords));
-        makes_sense && radius > T::zero() && !self.is_within(from, to, radius.to_f64())
+        let (from, to) = (from.map(T::to_f64), to.map(T::to_f64));
+        makes_sense && radius > T::zero() && !self.is_within(&from, &to, radius.to_f64())
     }
 
     fn first_hit(&self, from: &Point3<T>, to: &Point3<T>) -> Option<Point3<T>> {
         if !is_finite(to) || !Occupancy::<3, T>::is_free(self, from) {
             return Some(*from);
         }
-        let start = geom::to_parry(&from.coords);
-        let (length, along) = measure(geom::to_parry(&to.coords) - start)?;
-        match self.cast(&Ray::new(start, along), length) {
-            Some((_, far, _)) => Some(from.lerp(to, T::lit(far / length))),
+        let start = from.map(T::to_f64);
+        let (length, along) = measure(&(to.map(T::to_f64) - start))?;
+        match self.cast(&start, &along, length) {
+            Some(hit) => Some(from.lerp(to, T::lit(hit.range / length))),
             // The ray stops just short of it.
             None => (!Occupancy::<3, T>::is_free(self, to)).then_some(*to),
         }
@@ -53,25 +53,23 @@ impl<T: Float> Occupancy<3, T> for World {
 
 impl World {
     /// Whether a way comes this near to a solid or to the floor, or nearer.
-    fn is_within(&self, from: Vec3, to: Vec3, radius: f64) -> bool {
+    fn is_within(&self, from: &Point3<f64>, to: &Point3<f64>, radius: f64) -> bool {
         let floor = from.z.smaller(to.z);
         floor <= radius || self.nearest_solid(from, to, radius.next_up()).is_some()
     }
 
     /// How near a way comes to a solid, if it is nearer than the limit.
-    fn nearest_solid(&self, from: Vec3, to: Vec3, limit: f64) -> Option<f64> {
-        self.nearest(
-            &self.tree,
-            [from, to],
-            limit,
-            |Placed { shape, at, .. }| {
-                let far = |place| shape.distance_to_point(at, place, true);
-                Some(match from == to {
-                    true => far(from),
-                    false => least(|share| far(from.lerp(to, share))),
-                })
-            },
-        )
+    fn nearest_solid(&self, from: &Point3<f64>, to: &Point3<f64>, limit: f64) -> Option<f64> {
+        self.nearest(&self.tree, [*from, *to], limit, |placed| {
+            let far = |place: Point3<f64>| {
+                let place = geom::to_parry(&place.coords);
+                placed.shape.distance_to_point(&placed.at, place, true)
+            };
+            Some(match from == to {
+                true => far(*from),
+                false => least(|share| far(from.lerp(to, share))),
+            })
+        })
     }
 }
 

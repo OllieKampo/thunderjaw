@@ -8,10 +8,9 @@ mod space;
 use crate::error::finite;
 use crate::{Error, Result, geom};
 use cylinder::meet_cylinder;
-use parry3d_f64::bounding_volume::Aabb;
-use parry3d_f64::math::{Pose, Vector as Vec3};
+use parry3d_f64::math::Pose;
 use parry3d_f64::partitioning::Bvh;
-use parry3d_f64::query::{Ray, RayIntersection};
+use parry3d_f64::query::RayIntersection;
 use parry3d_f64::shape::{FeatureId, SharedShape};
 use shadow::Shadow;
 use std::fmt;
@@ -209,45 +208,51 @@ impl World {
         if !is_range {
             return Err(Error::NotARange { range });
         }
-        let (_, along) = measure(geom::to_parry(direction)).ok_or(Error::NoDirection)?;
-        let ray = Ray::new(geom::to_parry(&from.coords), along);
-        Ok(self.cast(&ray, range).map(|(solid, range, normal)| RayHit {
-            range: T::lit(range),
-            normal: geom::from_parry(normal),
-            solid,
+        let (_, along) = measure(&direction.map(T::to_f64)).ok_or(Error::NoDirection)?;
+        let hit = self.cast(&from.map(T::to_f64), &along, range);
+        Ok(hit.map(|hit| RayHit {
+            range: T::lit(hit.range),
+            normal: hit.normal.map(T::lit),
+            solid: hit.solid,
         }))
     }
 
-    /// The same for a ray of length 1: what it meets, how far away and which
-    /// way that faces.
-    fn cast(&self, ray: &Ray, range: f64) -> Option<(SolidId, f64, Vec3)> {
-        let (from, along) = (
-            geom::from_parry(ray.origin).into(),
-            geom::from_parry(ray.dir),
-        );
-        let floor = floor(ray).filter(|far| *far < range);
+    /// The same for a direction of length 1.
+    fn cast(&self, from: &Point3<f64>, along: &Vector3<f64>, range: f64) -> Option<RayHit> {
+        let floor = floor(from, along).filter(|far| *far < range);
+        let ray = geom::ray(from, along);
         let hit = self.tree.find_best(
             floor.unwrap_or(range),
-            |node, nearest| node.cast_ray(ray, nearest),
+            |node, nearest| node.cast_ray(&ray, nearest),
             |i, nearest| {
                 let placed = &self.placed[i as usize];
                 match placed.solid.shape {
                     Shape::Cylinder { .. } => {
-                        let (far, normal) = meet_cylinder(&placed.solid, &from, &along)?;
+                        let (far, normal) = meet_cylinder(&placed.solid, from, along)?;
                         let normal = geom::to_parry(&normal);
                         Some(RayIntersection::new(far, normal, FeatureId::Unknown))
                     }
-                    _ => (placed.shape).cast_ray_and_get_normal(&placed.at, ray, nearest, true),
+                    _ => (placed.shape).cast_ray_and_get_normal(&placed.at, &ray, nearest, true),
                 }
             },
         );
-        let (solid, far, normal) = match hit {
-            Some((i, hit)) => (SolidId(i), hit.time_of_impact, hit.normal),
-            None => (SolidId::GROUND, floor?, Vec3::Z),
+        let mut hit = match hit {
+            Some((i, hit)) => RayHit {
+                range: hit.time_of_impact,
+                normal: geom::from_parry(hit.normal),
+                solid: SolidId(i),
+            },
+            None => RayHit {
+                range: floor?,
+                normal: Vector3::z(),
+                solid: SolidId::GROUND,
+            },
         };
         // From inside, parry gives some shapes a normal and others none.
-        let normal = if far > 0.0 { normal } else { Vec3::ZERO };
-        Some((solid, far, normal))
+        if hit.range == 0.0 {
+            hit.normal = Vector3::zeros();
+        }
+        Some(hit)
     }
 
     /// The least of how far the solids are from a way, if it is less than the
@@ -255,14 +260,14 @@ impl World {
     fn nearest(
         &self,
         tree: &Bvh,
-        [from, to]: [Vec3; 2],
+        [from, to]: [Point3<f64>; 2],
         limit: f64,
         far: impl Fn(&Placed) -> Option<f64>,
     ) -> Option<f64> {
-        let way = Aabb::new(from.min(to), from.max(to));
+        let way = geom::around(&from, &to);
         let nearest = tree.find_best(
             limit,
-            |node, _| apart(&node.aabb(), &way),
+            |node, _| geom::apart(&node.aabb(), &way),
             |i, _| far(&self.placed[i as usize]),
         );
         nearest.map(|(_, far)| far)
@@ -275,22 +280,16 @@ impl Default for World {
     }
 }
 
-/// How far apart two boxes are, which is never more than what is in them.
-fn apart(one: &Aabb, other: &Aabb) -> f64 {
-    let gap = (one.mins - other.maxs).max(other.mins - one.maxs);
-    gap.max(Vec3::ZERO).length()
-}
-
 /// How long a vector is, and the same one with a length of 1. None for zero.
-fn measure(vector: Vec3) -> Option<(f64, Vec3)> {
+fn measure(vector: &Vector3<f64>) -> Option<(f64, Vector3<f64>)> {
     // By its largest number first, for the square of a number can be too
     // large or too small for an f64.
-    let largest = vector.abs().max_element();
+    let largest = vector.amax();
     if largest == 0.0 {
         return None;
     }
     let scaled = vector / largest;
-    let length = scaled.length();
+    let length = scaled.norm();
     Some((length * largest, scaled / length))
 }
 
@@ -299,12 +298,11 @@ fn is_finite<const D: usize, T: Float>(place: &Point<T, D>) -> bool {
 }
 
 /// How far along a ray of length 1 the floor is.
-fn floor(ray: &Ray) -> Option<f64> {
-    let (height, climb) = (ray.origin.z, ray.dir.z);
-    if height < 0.0 {
+fn floor(from: &Point3<f64>, along: &Vector3<f64>) -> Option<f64> {
+    if from.z < 0.0 {
         return Some(0.0);
     }
-    (climb < 0.0).then_some(height / -climb)
+    (along.z < 0.0).then_some(from.z / -along.z)
 }
 
 /// Parry's shapes say nothing of themselves, so these are the solids as they

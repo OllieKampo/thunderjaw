@@ -1,7 +1,7 @@
 //! What a solid covers of the floor, seen from straight above.
 
+use crate::geom;
 use parry3d_f64::bounding_volume::Aabb;
-use parry3d_f64::math::Vector as Vec3;
 use std::f64::consts::{PI, TAU};
 use thunderjaw_core::nalgebra::ComplexField;
 use thunderjaw_core::{Float, Point2, Shape, Solid, Vector2, Vector3};
@@ -80,7 +80,7 @@ impl Shadow {
         }
     }
 
-    /// The box that it has in the tree of shadows, flat on the floor.
+    /// The box that it has in the tree of shadows.
     pub(super) fn bounds(&self) -> Aabb {
         let round = Vector2::repeat(self.radius);
         let (mut low, mut high) = (self.low, self.high);
@@ -88,13 +88,7 @@ impl Shadow {
             low = low.inf(&(middle - round));
             high = high.sup(&(middle + round));
         }
-        // The tree sorts its boxes by their volume, and without a height
-        // they would have none. The little on every side is for rounding.
-        let little = 1e-9;
-        Aabb::new(
-            Vec3::new(low.x - little, low.y - little, -0.5),
-            Vec3::new(high.x + little, high.y + little, 0.5),
-        )
+        geom::box_on_floor(&low, &high)
     }
 
     /// Which part of a way lies before this, from 0 to 1, or none if it does
@@ -314,9 +308,10 @@ mod tests {
                     "{solid:?} {along}: {off:e}"
                 );
                 // And the box in the tree holds it.
-                let corner = Vec3::new(x.signum(), y.signum(), 0.0);
-                let corner = bounds.center() + bounds.half_extents() * corner;
-                assert!(corner.x * x + corner.y * y >= right);
+                let Aabb { mins, maxs } = bounds;
+                let far = |along, low, high| if along > 0.0 { high } else { low };
+                let corner = [far(x, mins.x, maxs.x), far(y, mins.y, maxs.y)];
+                assert!(corner[0] * x + corner[1] * y >= right);
             }
         }
     }

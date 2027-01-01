@@ -2,9 +2,8 @@
 //! shadow.
 
 use super::{World, is_finite};
-use parry3d_f64::math::Vector as Vec3;
-use parry3d_f64::query::Ray;
-use thunderjaw_core::{Float, Occupancy, Point2};
+use crate::geom;
+use thunderjaw_core::{Float, Occupancy, Point2, Point3};
 
 /// In the plane a solid counts if any part of it stands in the
 /// [band](World::band), and then its whole shadow on the floor is in the way.
@@ -49,7 +48,7 @@ impl<T: Float> Occupancy<2, T> for World {
 impl World {
     /// Which part of a way lies before the first shadow.
     fn enter_shadow(&self, from: &Point2<f64>, to: &Point2<f64>) -> Option<f64> {
-        let ray = Ray::new(on_floor(from), on_floor(to) - on_floor(from));
+        let ray = geom::ray(&on_floor(from), &(on_floor(to) - on_floor(from)));
         let first = self.shadows.find_best(
             1.0_f64.next_up(),
             |node, first| node.cast_ray(&ray, first),
@@ -72,6 +71,6 @@ impl World {
     }
 }
 
-fn on_floor(place: &Point2<f64>) -> Vec3 {
-    Vec3::new(place.x, place.y, 0.0)
+fn on_floor(place: &Point2<f64>) -> Point3<f64> {
+    Point3::new(place.x, place.y, 0.0)
 }
