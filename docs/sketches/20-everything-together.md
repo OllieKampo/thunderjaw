@@ -369,4 +369,4 @@ Everything here compiles and runs, and so does everything from the 19 chunks bef
 - [Chunk 15](15-gym-and-gait-testing.md): `Lockstep` waits until it has heard the joints and the IMU once, and gives the step's report.
 - [Chunk 18](18-slam.md): `Slam2d::start_at` begins from a known place.
 
-The source is in the project files under `api-sketches/crates/thunderjaw`, `api-sketches/demos`, `api-sketches/scenarios` and `api-sketches/python`, with `python/example_demos.py`.
+The source is in [`sketches/crates/thunderjaw`](../../sketches/crates/thunderjaw), [`sketches/demos`](../../sketches/demos), [`sketches/scenarios`](../../sketches/scenarios) and [`sketches/python`](../../sketches/python), with [`sketches/python/example_demos.py`](../../sketches/python/example_demos.py).

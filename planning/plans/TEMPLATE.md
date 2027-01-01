@@ -15,7 +15,7 @@ to the objective, the scope or a criterion needs their agreement again.
 
 ## Scope
 
-- **In:** {what this branch changes}
+- **In:** {what this branch changes, with a link to each section of an API sketch it builds on}
 - **Out:** {what it leaves alone that a reader might expect}
 
 ## Acceptance criteria
@@ -50,6 +50,7 @@ Nothing.
 ## Decisions
 
 - {date}: {what was decided, and why}
+- {date}: {what differs from the sketch or is left out of it, names included, and why}
 
 ## Tried and dropped
 

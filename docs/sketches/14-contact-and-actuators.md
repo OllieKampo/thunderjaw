@@ -361,6 +361,6 @@ Everything here compiles and runs, and every earlier test and example still pass
 - [Chunk 2](02-simulator-world-and-robots.md): `Shape`, `Solid` and `SolidId` live in core, and the simulator still offers them. A robot that slides along a wall counts as one collision, and no longer as a new one every centimetre.
 - [Chunk 4](04-simulator-scenarios.md): a script holds an `Order`, which may be a push, and a log starts with the terrain and the friction. Older logs from these sketches cannot be read any more.
 
-The source is in the project files under `api-sketches/crates/thunderjaw-dynamics` and `api-sketches/crates/thunderjaw-sim`, with `python/example_contact.py` and `python/check_contact.py`.
+The source is in [`sketches/crates/thunderjaw-dynamics`](../../sketches/crates/thunderjaw-dynamics) and [`sketches/crates/thunderjaw-sim`](../../sketches/crates/thunderjaw-sim), with [`sketches/python/example_contact.py`](../../sketches/python/example_contact.py) and [`sketches/python/check_contact.py`](../../sketches/python/check_contact.py).
 
 **Corrected on 25 December.** Between two strides of a fast trot no foot stands firmly for a moment, and leg odometry then counted nothing. On the trained trot it came out a third too short. It now goes on at the pace it had, and is 2 to 6 % off.

@@ -369,4 +369,4 @@ Everything here compiles and runs, and every earlier test and example still pass
 - [Chunk 4](04-simulator-scenarios.md): a scenario can name a robot's file, see D13.
 - [Chunk 2](02-simulator-world-and-robots.md): the comment on `Robot` spoke of the dynamic robot of 0.6.0. It is there from 0.5.0, and meets the ground from 0.6.0.
 
-The source is in the project files under `api-sketches/crates/thunderjaw-dynamics` and `api-sketches/crates/thunderjaw-sim/src/robot/dynamic.rs`, with `python/example_dynamics.py` and `python/check_dynamics.py`.
+The source is in [`sketches/crates/thunderjaw-dynamics`](../../sketches/crates/thunderjaw-dynamics) and [`sketches/crates/thunderjaw-sim/src/robot/dynamic.rs`](../../sketches/crates/thunderjaw-sim/src/robot/dynamic.rs), with [`sketches/python/example_dynamics.py`](../../sketches/python/example_dynamics.py) and [`sketches/python/check_dynamics.py`](../../sketches/python/check_dynamics.py).

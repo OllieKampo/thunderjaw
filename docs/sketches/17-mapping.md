@@ -276,4 +276,4 @@ It all compiles, and 12 tests run on it, nearly all in both f64 and f32. With th
 - `cells_between` in core, and `Grid::cells_along` returns `impl Iterator`. Tab 9 shows it. Its numbers are the same.
 - In Python, `LaserScan` has `min_range` and `max_range`.
 
-The source is in the project files under `api-sketches/crates/thunderjaw-mapping`, with `python/example_mapping.py` and `python/check_mapping.py`.
+The source is in [`sketches/crates/thunderjaw-mapping`](../../sketches/crates/thunderjaw-mapping), with [`sketches/python/example_mapping.py`](../../sketches/python/example_mapping.py) and [`sketches/python/check_mapping.py`](../../sketches/python/check_mapping.py).

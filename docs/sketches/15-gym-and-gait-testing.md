@@ -353,6 +353,6 @@ Everything here compiles and runs, and every earlier test and example still pass
 - [Chunk 8](08-lab.md): the lab has a second reader, for the record of a training.
 - [Chunk 14](14-contact-and-actuators.md): a robot's settings have a `load`, and a `Motion` can begin again. A step took new memory for two matrices each time, and no longer does.
 
-The source is in the project files under `api-sketches/crates/thunderjaw-gym` and `api-sketches/crates/thunderjaw-sim`, with `python/example_gym.py`, `python/check_gym.py`, `python/check_walk.py`, `python/train_quadruped.py` and `python/race_gym.py`.
+The source is in [`sketches/crates/thunderjaw-gym`](../../sketches/crates/thunderjaw-gym) and [`sketches/crates/thunderjaw-sim`](../../sketches/crates/thunderjaw-sim), with [`sketches/python/example_gym.py`](../../sketches/python/example_gym.py), [`sketches/python/check_gym.py`](../../sketches/python/check_gym.py), [`sketches/python/check_walk.py`](../../sketches/python/check_walk.py), [`sketches/python/train_quadruped.py`](../../sketches/python/train_quadruped.py) and [`sketches/python/race_gym.py`](../../sketches/python/race_gym.py).
 
 **Added on 25 December.** `Lockstep::new` waits until it has heard the joints and the IMU once, because with sensor faults the first reading can be lost. `report()` hands over what the robot's other sensors said, for whatever else runs on it.
