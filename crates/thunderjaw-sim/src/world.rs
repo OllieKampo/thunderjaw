@@ -1,0 +1,188 @@
+//! The world: everything solid, and what rays meet in it.
+
+use crate::error::finite;
+use crate::{Error, Result, geom};
+use parry3d_f64::math::{Pose, Vector as Vec3};
+use parry3d_f64::partitioning::Bvh;
+use parry3d_f64::query::Ray;
+use parry3d_f64::shape::SharedShape;
+use std::fmt;
+use thunderjaw_core::{Float, Point3, Solid, Vector3};
+
+/// Which solid of a world something is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct SolidId(u32);
+
+impl SolidId {
+    /// The flat floor at z = 0, which every world has.
+    pub const GROUND: Self = Self(u32::MAX);
+
+    /// Its number: the first solid that was added is 0, and the next is 1.
+    /// The floor has the largest there is.
+    pub const fn as_u32(self) -> u32 {
+        self.0
+    }
+}
+
+/// Where a ray met something.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RayHit<T: Float = f64> {
+    /// How far along the ray, in metres. Zero if it starts in the solid, or
+    /// on its surface and does not leave it.
+    pub range: T,
+    /// Which way the surface faces there, in the world's frame. It has
+    /// length 1, or is zero if the range is.
+    pub normal: Vector3<T>,
+    /// What it met.
+    pub solid: SolidId,
+}
+
+/// Everything solid: simple shapes that do not move, on a flat floor.
+///
+/// Everything is worked out in `f64`. One world answers in `f32` and in
+/// `f64`, so it has no number type of its own.
+///
+/// ```
+/// use thunderjaw_core::{Point3, Solid, Vector3};
+/// use thunderjaw_sim::{SolidId, World};
+///
+/// // A wall 4 m long, 20 cm thick and 1 m high, which stands across x at 3 m.
+/// let mut world = World::new();
+/// let wall = world.add(Solid::block([0.2, 4.0, 1.0], 3.0, 0.0, 0.0))?;
+///
+/// // What is ahead of a lidar 30 cm up, at most 10 m away?
+/// let lidar = Point3::new(0.0, 0.0, 0.3);
+/// let hit = world.cast_ray(&lidar, &Vector3::x(), 10.0)?.expect("a wall");
+/// assert_eq!(hit.solid, wall);
+/// assert!((hit.range - 2.9_f64).abs() < 1e-12);
+/// assert_eq!(hit.normal, -Vector3::x());
+///
+/// // Below it is the floor, and above it nothing.
+/// let down = world.cast_ray(&lidar, &-Vector3::z(), 10.0)?.expect("the floor");
+/// assert_eq!(down.solid, SolidId::GROUND);
+/// assert_eq!(world.cast_ray(&lidar, &Vector3::z(), 10.0)?, None);
+/// # Ok::<(), thunderjaw_sim::Error>(())
+/// ```
+#[derive(Clone, Default)]
+pub struct World {
+    placed: Vec<Placed>,
+    /// The boxes round them, so that a question looks at few.
+    tree: Bvh,
+}
+
+/// A solid, and the same as parry has it.
+#[derive(Clone)]
+struct Placed {
+    solid: Solid<f64>,
+    shape: SharedShape,
+    at: Pose,
+}
+
+impl World {
+    /// An empty floor.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds a solid, which may overlap others and the floor. One that makes
+    /// no sense is refused.
+    pub fn add<T: Float>(&mut self, solid: Solid<T>) -> Result<SolidId> {
+        solid.validate()?;
+        let solid = solid.cast();
+        let (shape, at) = geom::solid(&solid);
+        // Memory is full long before this is.
+        let id = self.placed.len() as u32;
+        self.tree.insert(shape.compute_aabb(&at), id);
+        self.placed.push(Placed { solid, shape, at });
+        Ok(SolidId(id))
+    }
+
+    /// The solid with this number. None for the floor, and for a number that
+    /// this world has not given yet.
+    pub fn solid(&self, id: SolidId) -> Option<&Solid<f64>> {
+        self.placed.get(id.0 as usize).map(|placed| &placed.solid)
+    }
+
+    /// Every solid, in the order in which they were added.
+    pub fn solids(&self) -> impl ExactSizeIterator<Item = (SolidId, &Solid<f64>)> {
+        let numbered = self.placed.iter().enumerate();
+        numbered.map(|(i, placed)| (SolidId(i as u32), &placed.solid))
+    }
+
+    /// The first thing along a ray, if it is nearer than the range. The
+    /// direction may have any length but zero. The range may be infinite.
+    ///
+    /// A cylinder is met to within a thousandth of a millimetre, and
+    /// everything else far closer than that. A ray that starts on the floor
+    /// sees what is above it, and one that starts below it is in the ground.
+    pub fn cast_ray<T: Float>(
+        &self,
+        from: &Point3<T>,
+        direction: &Vector3<T>,
+        max_range: T,
+    ) -> Result<Option<RayHit<T>>> {
+        finite("from", from.coords.as_slice())?;
+        finite("direction", direction.as_slice())?;
+        let range = max_range.to_f64();
+        // False for NaN as well.
+        let is_range = range >= 0.0;
+        if !is_range {
+            return Err(Error::NotARange { range });
+        }
+        let along = geom::to_parry(direction);
+        // By its largest number first, whose square might be too large or too
+        // small for an f64.
+        let largest = along.abs().max_element();
+        if largest == 0.0 {
+            return Err(Error::NoDirection);
+        }
+        let along = (along / largest).normalize();
+        let ray = Ray::new(geom::to_parry(&from.coords), along);
+        Ok(self.cast(&ray, range).map(|(solid, range, normal)| RayHit {
+            range: T::lit(range),
+            normal: geom::from_parry(normal),
+            solid,
+        }))
+    }
+
+    /// The same for a ray of length 1: what it meets, how far away and which
+    /// way that faces.
+    fn cast(&self, ray: &Ray, range: f64) -> Option<(SolidId, f64, Vec3)> {
+        let floor = floor(ray).filter(|far| *far < range);
+        let hit = self.tree.find_best(
+            floor.unwrap_or(range),
+            |node, nearest| node.cast_ray(ray, nearest),
+            |i, nearest| {
+                let Placed { shape, at, .. } = &self.placed[i as usize];
+                shape.cast_ray_and_get_normal(at, ray, nearest, true)
+            },
+        );
+        let (solid, far, normal) = match hit {
+            Some((i, hit)) => (SolidId(i), hit.time_of_impact, hit.normal),
+            None => (SolidId::GROUND, floor?, Vec3::Z),
+        };
+        // From inside, parry gives some shapes a normal and others none.
+        let normal = if far > 0.0 { normal } else { Vec3::ZERO };
+        Some((solid, far, normal))
+    }
+}
+
+/// How far along a ray of length 1 the floor is.
+fn floor(ray: &Ray) -> Option<f64> {
+    let (height, climb) = (ray.origin.z, ray.dir.z);
+    if height < 0.0 {
+        return Some(0.0);
+    }
+    (climb < 0.0).then_some(height / -climb)
+}
+
+/// Parry's shapes say nothing of themselves, so these are the solids as they
+/// were added.
+impl fmt::Debug for World {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let solids = self.solids().map(|(_, solid)| solid);
+        f.debug_tuple("World")
+            .field(&solids.collect::<Vec<_>>())
+            .finish()
+    }
+}

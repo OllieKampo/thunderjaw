@@ -47,6 +47,7 @@ CHANGELOG_INTERNAL_WORDS = 500
 ALLOWED_CRATES: dict[str, set[str]] = {
     "thunderjaw": {"thunderjaw-core"},
     "thunderjaw-core": set(),
+    "thunderjaw-sim": {"thunderjaw-core"},
 }
 
 DATE = r"\d{4}-\d{2}-\d{2}"
@@ -460,7 +461,7 @@ def cargo_metadata(root: Path) -> dict:
 
 
 def check_same_everywhere(metadata: dict) -> list[str]:
-    """Hold nalgebra to the features that give the same result everywhere.
+    """Hold nalgebra and parry to what gives the same result everywhere.
 
     Any crate in the build can turn a feature on for all the others, so
     this reads what cargo settled on and not what our manifests ask for.
@@ -469,9 +470,16 @@ def check_same_everywhere(metadata: dict) -> list[str]:
     versions = {package["id"]: package for package in metadata["packages"]}
     for node in metadata["resolve"]["nodes"]:
         package = versions[node["id"]]
+        what = f"{package['name']} {package['version']}"
+        if package["name"].startswith("parry"):
+            if "enhanced-determinism" not in node["features"]:
+                problems.append(
+                    f"{what} is built without enhanced-determinism, so what a "
+                    "ray meets differs between platforms"
+                )
+            continue
         if package["name"] != "nalgebra":
             continue
-        what = f"nalgebra {package['version']}"
         if "std" in node["features"]:
             problems.append(
                 f"a crate turns on the feature std of {what}, whose matrix "

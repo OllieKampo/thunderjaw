@@ -29,6 +29,11 @@ thunderjaw-core = { path = "crates/thunderjaw-core", version = "0.2.0", default-
 # Without the default features, "std" is off: it brings matrix kernels that
 # pick their instructions by processor. `just rules` holds both.
 nalgebra = { version = "0.35", default-features = false, features = ["libm-force"] }
+# Solids, rays and trees of boxes, all in f64. enhanced-determinism takes its
+# maths from the libm crate and its vectors from plain code, so that it gives
+# the same on every platform, and `just rules` holds it. Each of its releases
+# breaks the one before, and may change what a run gives.
+parry3d-f64 = { version = "0.31", default-features = false, features = ["required-features", "alloc", "enhanced-determinism"] }
 # The words that every random draw is made from. ChaCha8 is a published
 # algorithm, so another version gives the same words.
 rand_chacha = { version = "0.10", default-features = false }

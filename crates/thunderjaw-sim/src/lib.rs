@@ -1,0 +1,21 @@
+//! A robot simulator that gives the same run on every platform, to the last
+//! bit. So far it has the world that robots will drive in.
+//!
+//! - A [`World`] holds solids on a flat floor. A ray that is cast into it
+//!   gives a [`RayHit`], which names the solid by its [`SolidId`].
+//! - [`Error`] says why something was refused.
+//!
+//! Lengths are in metres and angles in radians. Z is up, and the floor is at
+//! z = 0.
+
+mod error;
+mod geom;
+mod world;
+
+pub use error::{Error, Result};
+pub use world::{RayHit, SolidId, World};
+
+/// Runs the README's example as a test.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

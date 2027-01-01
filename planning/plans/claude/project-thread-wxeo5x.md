@@ -40,7 +40,7 @@
 
 ## Commit points
 
-- [ ] `feat(sim): add a world that rays can be cast into`: steps 1 and 2
+- [x] `feat(sim): add a world that rays can be cast into`: steps 1 and 2
 - [ ] `feat(sim): answer a map's questions in space`: step 3
 - [ ] `feat(sim): answer a map's questions in the plane`: step 4
 - [ ] `test(sim): hold the world's answers to the last bit`: step 5
@@ -56,7 +56,7 @@
 
 ## Next step
 
-The first commit point: the crate, `geom.rs` and `World` with its rays.
+The second commit point: `world/space.rs`, with `Occupancy<3, T>` for `World`, and `tests/kit.rs`.
 
 ## In progress
 
