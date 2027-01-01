@@ -80,8 +80,7 @@ impl<T: Float> Run<T> {
 
     /// The same with a simulation that [`Scenario::build`] gave, and that got
     /// something since which no file can hold: a robot or a sensor of your
-    /// own, which the script and the checks can then name, or its
-    /// [faults switched off](Simulation::switch_faults).
+    /// own, which the script and the checks can then name.
     ///
     /// One that has made a step is refused as well.
     pub fn with_simulation(scenario: Scenario<T>, simulation: Simulation<T>) -> Result<Self> {
@@ -177,6 +176,12 @@ impl<T: Float> Run<T> {
     /// [`Simulation::send`] does.
     pub fn send(&mut self, robot: RobotId, order: Action<T>) -> Result<()> {
         self.simulation.send(robot, order)
+    }
+
+    /// Switches the faults of all the sensors off, or on again, as
+    /// [`Simulation::switch_faults`] does.
+    pub fn switch_faults(&mut self, on: bool) {
+        self.simulation.switch_faults(on);
     }
 
     /// Gives a number for the checks that ask for it by this name, as what it

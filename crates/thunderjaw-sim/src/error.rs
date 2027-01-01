@@ -2,7 +2,9 @@
 
 use crate::SolidId;
 use std::fmt;
+use std::ops::Deref;
 use std::path::PathBuf;
+use std::sync::Arc;
 use thunderjaw_core::{Duration, RobotId, Time};
 
 /// What a function of this crate gives when it can fail.
@@ -188,9 +190,51 @@ pub enum Error {
         /// What it is.
         value: f64,
     },
+    /// A robot or a sensor of your own gave an error of its own. Make one with
+    /// [`Error::outside`].
+    Outside(OutsideError),
+}
+
+/// The error of a robot or a sensor that is not of this crate, as it is.
+///
+/// It lends the error inside, and `downcast_ref` gives that as its own type.
+/// Two are equal only if one is a clone of the other, for nobody else knows
+/// what makes such errors the same.
+#[derive(Clone, Debug)]
+pub struct OutsideError(Arc<dyn std::error::Error + Send + Sync>);
+
+impl Deref for OutsideError {
+    type Target = dyn std::error::Error + Send + Sync;
+
+    fn deref(&self) -> &Self::Target {
+        &*self.0
+    }
+}
+
+impl PartialEq for OutsideError {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
 }
 
 impl Error {
+    /// Lets the error of a robot or a sensor of your own through a step. The
+    /// program that made the step gets it back as it is.
+    ///
+    /// ```
+    /// use thunderjaw_sim::Error;
+    ///
+    /// let error = "a hand".parse::<f64>().map_err(Error::outside);
+    /// let Err(Error::Outside(inside)) = error else {
+    ///     panic!("it is no number");
+    /// };
+    /// assert_eq!(inside.to_string(), "invalid float literal");
+    /// assert!(inside.downcast_ref::<std::num::ParseFloatError>().is_some());
+    /// ```
+    pub fn outside(error: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        Self::Outside(OutsideError(error.into().into()))
+    }
+
     /// The same error, and where in a scenario it is.
     pub(crate) fn within(self, place: String) -> Self {
         let error = Box::new(self);
@@ -333,14 +377,20 @@ impl fmt::Display for Error {
                 "a robot on wheels starts on the floor and upright, so the {part} of its start \
                  is zero, and not {value}"
             ),
+            Self::Outside(OutsideError(error)) => write!(f, "{error}"),
         }
     }
 }
 
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        // Its text is this error's own, so there is nothing behind it.
-        None
+        // The text of an error inside is this error's own, so what comes next
+        // is what lies behind that one.
+        match self {
+            Self::Outside(error) => error.source(),
+            Self::In { error, .. } => error.source(),
+            _ => None,
+        }
     }
 }
 

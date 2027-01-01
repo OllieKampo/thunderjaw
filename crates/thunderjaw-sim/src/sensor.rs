@@ -7,6 +7,8 @@ mod imu;
 mod lidar;
 mod odometry;
 
+#[cfg(doc)]
+use crate::Error;
 use crate::{BodyState, Result, Robot, World};
 pub(crate) use fault::Delivery;
 pub use fault::Faults;
@@ -27,7 +29,8 @@ use thunderjaw_core::{
 /// The type holds the settings and nothing else, so it can be copied, stored
 /// and mounted on any number of robots. What one of them remembers is its
 /// [`State`](Self::State). A [`Simulation`](crate::Simulation) says when a
-/// reading is due, and stamps it with its time and its frame.
+/// reading is due, and stamps it with its time and its frame. An error that
+/// this crate does not know goes through [`Error::outside`].
 ///
 /// A sonar, which says how far away the nearest thing ahead is:
 ///

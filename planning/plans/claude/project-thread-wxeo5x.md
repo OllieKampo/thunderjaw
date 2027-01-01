@@ -38,7 +38,7 @@ A run can be written to a log, read back from any moment, run again and compared
 
 ## Commit points
 
-- [ ] `feat(sim): let through the error of somebody's own robot`: step 1
+- [x] `feat(sim): let through the error of somebody's own robot`: step 1
 - [ ] `feat(sim): write a run to a log`: step 2
 - [ ] `feat(sim): read a log back from any moment`: step 3
 - [ ] `feat(sim): run a log again and compare two`: step 4
@@ -55,7 +55,7 @@ A run can be written to a log, read back from any moment, run again and compared
 
 ## Next step
 
-The first commit point.
+The second commit point: `record.rs` and `record/format.rs`.
 
 ## In progress
 

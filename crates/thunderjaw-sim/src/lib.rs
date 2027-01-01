@@ -40,7 +40,7 @@ mod world;
 
 pub use check::{Check, CheckResult, Measure, Measured, Verdict, When};
 pub use clock::{Clock, Pacer};
-pub use error::{Error, Result};
+pub use error::{Error, OutsideError, Result};
 pub use robot::{Ackermann, BodyState, DiffDrive, Drive, Kinematic, Limits, Omni, Robot};
 pub use run::Run;
 pub use scenario::{
