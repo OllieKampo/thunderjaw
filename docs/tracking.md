@@ -64,6 +64,18 @@ Chooses all pairings together so that the total cost is smallest.
 - **Limits.** It still commits to one answer each step and cannot revise it later. In dense false alarms, methods that weigh several pairings (JPDA) do better, and JPDA is deferred until after 1.0.0.
 - **Follows.** Kuhn (1955) and Munkres (1957) for the Hungarian method; Jonker and Volgenant (1987); Bertsekas (1988) for the auction algorithm; Blackman and Popoli, *Design and Analysis of Modern Tracking Systems* (1999).
 
+## When the solver matters
+
+At a single crossing it does not. What keeps two walkers apart there is where each one is going, which is part of the cost, and not who chooses first. It matters where targets stay close together, so that one wrong choice takes the next one's detection. How often a target's number changed in a run of 20 s, on average:
+
+| Targets | Greedy | Hungarian |
+| --- | --- | --- |
+| Six walkers whose ways cross near one point | 0.22 | 0.20 |
+| Three pairs side by side, 0.6 m apart | 1.20 | 0.52 |
+| Two rows of four, 0.8 m apart, that pass through each other | 6.42 | 2.00 |
+
+Measured in the trial code on 1 January 2027: 60 runs each, seeds 0 to 59, ten scans a second that see a target nine times in ten, with a deviation of 0.2 m and five false alarms within 20 m. In the third scene the Hungarian solver kept every number in half of the runs, and the greedy one in 5 of 60. That scene is the Crossing targets [demo](demos.md#supporting-demos).
+
 ## Track management (`track.rs`, `tracker.rs`)
 
 Decides when a track is born, trusted and dropped.

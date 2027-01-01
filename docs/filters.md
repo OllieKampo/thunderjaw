@@ -22,8 +22,8 @@ filter.rs        the Filter trait; Innovation, how a reading compared
 gate.rs          Mahalanobis gating: whether a reading is near enough to count, for the tracker and for pose fusion
 model.rs         MotionModel, MeasurementModel
 equations.rs     the update equations, shared by both kinds of size (private)
-models/          ready-made models: constant velocity, constant acceleration, coordinated turn, unicycle, range-bearing, GPS position, wheel odometry
-                 (as what drives the filter, or as a reading), turn rate, a body in space driven by its IMU
+models/          ready-made models: constant velocity, constant acceleration, coordinated turn, unicycle, range-bearing (or either alone), GPS position, wheel odometry
+                 (as what drives the filter, or as a reading), the same with the offset of a GPS that wanders, turn rate, a body in space driven by its IMU
 kalman.rs        KalmanFilter
 ekf.rs           Ekf
 ukf.rs           Ukf, with one setting for how far its points reach
@@ -45,7 +45,8 @@ dynamic.rs       run-time-sized forms of the Gaussian, the models and the filter
 One pair of models drives every filter, so swapping the filter in the Estimation workspace changes nothing else.
 
 - **How it works.** A motion model predicts the next state from the current state, a control and a time step, and gives the process noise of that step. A measurement model predicts the measurement a state would produce, with its noise. Either may also give its Jacobian, which is otherwise found by small steps. The EKF uses the Jacobians. The UKF and the particle filter call only the prediction.
-- **Ready-made models.** Constant velocity and unicycle for motion, and range-bearing for measurement. A position model for GPS and an odometry model are needed for the 0.3.0 gate, and are now on the 0.3.0 list and in models/ on the crate pages (applied, 21 December 2026).
+- **Ready-made models.** Constant velocity and unicycle for motion, and range-bearing for measurement. A position model for GPS and an odometry model are needed for the 0.3.0 gate, and are now on the 0.3.0 list and in models/ on the crate pages (applied, 21 December 2026). Range and bearing each have a model of their own as well, for [beacons](sim.md#beacon-sensor) that give only one of them (decided 1 January 2027).
+- **A GPS that wanders.** Decided (1 January 2027): one more pair of ready-made models has a place for it, [below](#a-gps-that-wanders).
 - **Sizes.** The state size is a const generic, so small filters never allocate. Each filter also has a form sized at run time behind `alloc`. Decided (14 December 2026).
 - **Angles.** A heading near 180 degrees wraps, so a model must say how to subtract two measurements and how to average states. The state stays a flat vector, and each model lists which of its numbers are angles. The filters do the rest.
 - **Limits.** The state is a flat vector, and a full 3D orientation does not fit a flat vector well. The error-state form below handles it.
@@ -54,9 +55,30 @@ One pair of models drives every filter, so swapping the filter in the Estimation
 
 **Decided (23 December 2026):** only the error-state filter takes a state with its own way to add and compare. In it, an error in the heading turns the velocity along. A quadrotor in flight gets its attitude from the error-state filter, and the complementary attitude filter serves robots that stand, hover or drive gently. Every filter can start a belief and give it as one best guess, so any filter can take another's place. The particle filter resamples just before it predicts, reports how many particles still count and leaves the remedy to its caller, and can weigh a whole scan by any likelihood. The low-pass filter is set by a frequency, the complementary filter by a time, and the attitude filter by one settling time and a tolerance. An IMU's noise numbers live in `core`, shared with the simulator. In Python, the error-state filter comes with its ready-made state only.
 
-## Error-state EKF (`eskf.rs`)
+### A GPS that wanders
 
-Release 0.3.0. **Decided (19 December 2026):** the filters crate handles states that contain a 3D rotation (gap G8 on the algorithms page). The details below are proposals.
+The error of a real GPS lasts for many seconds, and the receiver does not report it. A filter takes it for noise that averages out, and ends up at the wrong place and sure of it.
+
+**Decided (1 January 2027):** a ready-made pair of models gives that error a place in the state.
+
+- **How it works.** Beside x, y and heading, the state holds how far off the GPS is now along x and along y. The motion model drives the first three by the wheels, as dead reckoning does, and lets the other two fade toward zero and be topped up at random. The sensor model reads the place with the offset on it.
+- **Parameters.** How large the offset usually is, in metres, and how long it lasts, in seconds. The GPS's `drift` in the [simulator](sim.md#limits-shared-by-all-sensors) is set by the same two.
+- **When to use it.** When the GPS wanders. It is a model of its own and not a part of the plain one, because it costs accuracy where there is nothing to find.
+- **Who else uses it.** Pose fusion in [`nav`](nav.md) takes it from here in 0.4.0.
+
+| How far off the place usually was | GPS wanders by 2 m | GPS does not wander |
+| --- | --- | --- |
+| Plain dead reckoning with GPS | 2.25 m, surprise 443 | 0.18 m, surprise 2.6 |
+| With a place for the offset | 0.83 m, surprise 2.3 | 0.55 m, surprise 1.9 |
+| Plain, with the GPS taken to be 28 m rough | 0.96 m, surprise 2.5 | 0.84 m, surprise 2.3 |
+
+Measured in the trial code with the EKF: 24 drives of two minutes, seeds 0 to 23, GPS with noise of 1 m five times a second, an offset that lasts 20 s. An honest filter's surprise is 3.
+
+Wheel slip needs no model of its own. The setting `doubt` of the wheel odometry models takes the wheels to be less exact than they say. Set to 30, in the same drives with a good GPS and wheels that slip, it brought the surprise from 17 to 2 and the error from 0.37 to 0.29 m.
+
+## Error-state EKF (`error_state.rs`)
+
+Release 0.3.0. **Decided (19 December 2026):** the filters crate handles states that contain a 3D rotation (gap G8 on the algorithms page).
 
 - **How it works.** The filter keeps the full state, with its rotation as a unit quaternion, outside the filter. The filter itself tracks only a small error around it, with the rotation error as a three-number vector. A turn in that error takes the velocity along, because a robot that has its heading wrong has the direction of its velocity wrong too. After each correction the error is folded into the full state and reset to zero, so the rotation never leaves the rotation group.
 - **Takes and gives.** Takes a motion model and measurement models written for the full state, plus their Jacobians with respect to the error where they are known. Gives the full state and a covariance over the error.
@@ -76,7 +98,7 @@ $$\begin{matrix}
 
 - **How it works.** Predict moves the estimate forward and grows its uncertainty. Update compares the measurement with what was expected, and moves the estimate toward it in proportion to how much the prediction is trusted against the sensor.
 - **Takes and gives.** Takes a control and a measurement. Gives the mean, the covariance, and the innovation with its covariance, which tracking uses for gating.
-- **Proposed.** The covariance update uses the Joseph form shown above, which stays symmetric and positive under rounding. The gain is found by a Cholesky solve, not an explicit inverse.
+- **Under rounding.** The covariance update uses the Joseph form shown above, which stays symmetric and positive. The gain is found by a Cholesky solve, not an explicit inverse. Settled with 0.3.0's other filter choices (1 January 2027).
 - **Limits.** Optimal only for linear models with correctly known noise. Badly chosen noise values make it overconfident, which the app's error plots are meant to show.
 - **Follows.** Kalman (1960); Bar-Shalom, Li and Kirubarajan (2001).
 
@@ -86,7 +108,7 @@ The Kalman filter applied to nonlinear models by linearising them at the current
 
 - **How it works.** The state is pushed through the nonlinear model itself. The covariance uses the model's Jacobian in place of the fixed matrices.
 - **What it is for.** Fusing wheel odometry, IMU and GPS into a pose is the 0.3.0 gate. It is also the per-target filter in the tracker.
-- **Limits.** The linearisation is first order, so the filter can diverge when the model bends sharply or the first guess is far off. A wrong Jacobian fails silently, so as proposed each ready-made model's Jacobian is tested against finite differences.
+- **Limits.** The linearisation is first order, so the filter can diverge when the model bends sharply or the first guess is far off. A wrong Jacobian fails silently, so each ready-made model's Jacobian is tested against small steps (1 January 2027).
 - **Follows.** Thrun, Burgard and Fox (2005), chapter 3.
 
 ## Unscented Kalman filter (`Ukf`)
@@ -103,9 +125,9 @@ A Kalman filter that needs no Jacobians: it samples the uncertainty and watches 
 A filter that represents the belief by samples, so it can hold several hypotheses at once.
 
 - **How it works.** Each particle is one guess at the state. Predict moves each particle through the motion model with random noise. Update multiplies each particle's weight by how well it explains the measurement. When too few particles carry most of the weight, the next predict first resamples the set: likely particles are copied and unlikely ones dropped.
-- **Parameters.** The number of particles, the resampling scheme, and the effective-sample-size threshold that triggers resampling. As proposed, systematic resampling is the default, with stratified and multinomial also offered.
+- **Parameters.** The number of particles, 1,000 unless set, the resampling scheme, and the share of particles that must still count, a half unless set, below which the set is resampled. Systematic resampling is the default, with stratified and multinomial also offered (1 January 2027).
 - **Takes and gives.** Takes readings through a measurement model, or any likelihood for a whole scan. Gives the weighted mean and covariance, the best particle, how many particles still count, and the whole set for drawing.
-- **Limits.** The number of particles needed grows quickly with the size of the state, so it suits states of a few dimensions. It needs `alloc`.
+- **Limits.** The number of particles needed grows quickly with the size of the state, so it suits states of a few dimensions. It needs `alloc`. If the truth jumps to where no particle is, as when a robot is picked up, the caller has to spread them anew: [how many that takes](sim.md#beacon-sensor).
 - **What it enables.** Monte Carlo localisation in `thunderjaw-slam` is this filter with a map-based measurement model.
 - **Follows.** Gordon, Salmond and Smith (1993); Arulampalam, Maskell, Gordon and Clapp, "A tutorial on particle filters" (2002).
 
@@ -115,7 +137,7 @@ Smooths a signal by letting slow changes through and damping fast ones.
 
 - **How it works.** Each new output moves a fraction of the way from the old output toward the new input. The fraction comes from the cutoff frequency and the time step.
 - **What it is for.** Cleaning a single noisy reading before it is used. The PID controller carries its own small copy for its derivative term, because the control crate does not depend on the filters crate.
-- **Limits.** Smoothing always adds delay. As proposed it is first order; a second-order form is a possible addition.
+- **Limits.** Smoothing always adds delay. It is first order only (1 January 2027).
 
 ## Complementary filter (`Complementary`)
 
