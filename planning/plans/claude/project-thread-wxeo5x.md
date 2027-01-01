@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-wxeo5x`
 
-**Status:** Draft
+**Status:** Agreed 2027-01-01
 
 **Part of:** [the simulator without a window](../../roadmaps/sim.md), phase 7: G12 and G13 of [0.2.0](../../milestones/0.2.md)
 
@@ -55,7 +55,7 @@ A run can be written to a log, read back from any moment, run again and compared
 
 ## Next step
 
-Refine the plan with the developer.
+The first commit point.
 
 ## In progress
 
@@ -71,7 +71,7 @@ Nothing.
   - `rerun` and `compare` say what they left out and that a log was cut off. In the sketch both give `None` for the same run and nothing else.
   - The runner has `--compare`, as decided on 28 December 2026, and `--f32`, for the gate holds in both.
 - 2027-01-01: a log does not say that a reading was lost, which was left open for this plan. The gap shows in the readings and the faults are in the scenario, and a log from a real robot can never say it.
-- 2027-01-01: the four places that the roadmap lists:
+- 2027-01-01, by the developer, with the plan: a log that was cut off never counts as the same run, for nothing is known of the rest. And the four places that the roadmap lists:
   - `Simulation::run` waits for Python (0.6.0), which needs one call for many steps. In Rust a loop does it, and can look at each step.
   - `Error::Outside` and `Report::faults_on` join.
   - `field_of_view` and `gyroscope` stay: they say what they are.
@@ -83,5 +83,4 @@ Nothing.
 
 ## Open questions
 
-1. Do the four places stay or change as above? Recommended: yes.
-2. Does a log that was cut off count as not the same, also if all it holds comes out again? Recommended: yes, for nothing is known of the rest.
+None.
