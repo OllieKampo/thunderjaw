@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-7318t7`
 
-**Status:** Draft
+**Status:** Agreed 2027-01-01
 
 **Part of:** phase 1 of the [app's roadmap](../../roadmaps/app.md), for G15 and G16 of [0.2.0](../../milestones/0.2.md)
 
@@ -35,7 +35,7 @@ One command opens the app's window from a clone. Rust steps a scene at a fixed p
 ## Approach
 
 1. **The shell, `apps/shell`** (`thunderjaw-shell`, unpublished, without Tauri). `frame.rs` packs a frame: a version, the step and the time, an origin in `f64`, then what is drawn, in `f32` from that origin. Each number sits where a typed array can read it. `pace.rs` turns real time that it is handed into steps. `stand_in.rs` is the circle in closed form. `run.rs` joins them and takes `Command`s.
-2. **The front end, `apps/ui`** (npm, TypeScript, Svelte, Vite, three.js). `frame.ts` reads a frame, `view.ts` draws it, `palette.css` holds the colours, and `Shell.svelte` the bars. The drawing's three typefaces are bundled. It draws only when something changed.
+2. **The front end, `apps/ui`** (npm, TypeScript, React, Vite, three.js). `frame.ts` reads a frame, `view.ts` draws it, `palette.css` holds the colours, and `Shell.tsx` the bars. The drawing's three typefaces are bundled. It draws only when something changed.
 3. **The window, `apps/desktop`** (`thunderjaw-app`, Tauri 2.13). Three commands: open the channel, say that a frame was drawn, and pass on a `Command`. `just app` checks what is needed, builds both and starts them, optimised.
 4. **The checks.** `just check-app` runs the front end's types, format and tests, Clippy for the window, and the window's test. CI gives it a job on each system. `tests/driver.ts` speaks WebDriver to a server inside the app, which `tauri-plugin-wdio-webdriver` brings behind a feature that is off.
 5. **The rules.** `just rules` holds the app to the workspace's version and lints, and the shell to `core` alone.
@@ -60,7 +60,7 @@ After the fourth, a draft pull request opens, since only GitHub has Windows and 
 
 ## Next step
 
-Refine the plan with the developer, who chooses what the panels are built with.
+The first commit point: `apps/shell`, with `frame.rs`, `pace.rs`, `stand_in.rs` and `run.rs`, its place in the workspace and in `tools/rules.py`.
 
 ## In progress
 
@@ -73,7 +73,8 @@ Nothing.
 - 2027-01-01: one workspace and one lock file, as designed, so that the app and the runner can never use two versions of a crate and so leave two logs. The lock file grows from 45 packages to 413, and no crate's own changed. Tauri needs Rust 1.92, so `just oldest` leaves the app out.
 - 2027-01-01: the shell holds no Tauri, where the design put the commands there. With one app in place of four nobody would share them, and the browser page of 0.4.0 can use the frames. `just check` then covers the shell everywhere.
 - 2027-01-01: the test's server sits in the app. It is the only free way that works on macOS, and on Windows it needs no driver that matches the system's web view.
-- 2027-01-01: TypeScript stays at 6.0, because Svelte's checker calls its support for 7 experimental.
+- 2027-01-01: the developer agreed the plan, and chose React for the panels over Svelte, which was the proposal, and plain TypeScript. React is the best known and has the most ready-made parts. Svelte is smaller and redraws less for values that change 60 times a second. So such a value gets a component of its own here, which listens to the frames by itself, and the panels around it are not drawn again.
+- 2027-01-01: TypeScript 7.1, which React's types need nothing more for, and Biome for the format and the lint, because typescript-eslint stops at TypeScript 6.
 
 ## Tried and dropped
 
@@ -81,5 +82,5 @@ Nothing.
 
 ## Open questions
 
-- **What are the panels built with?** Svelte 5 is the pick. Some fifteen views will need settings, lists and values that change 60 times a second. Svelte updates only the text that changed, and a first page with a slider came to 36 kB. React is better known and heavier, and such values have to go round it. Plain TypeScript adds no dependency, but every panel is then wired by hand.
-- **To check, not to decide:** whether WebGL works on GitHub's Windows machine, which has no graphics card. If not, the test alone switches software drawing on. The axes are drawn in neutral colours with letters, as in the drawing, and not in red, green and blue.
+- **To check, not to decide:** whether WebGL works on GitHub's Windows machine, which has no graphics card. If not, the test alone switches software drawing on.
+- The axes are drawn in neutral colours with letters, as in the drawing, and not in red, green and blue.
