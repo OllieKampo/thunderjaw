@@ -327,6 +327,21 @@ class Crates(Repository):
         )
         self.assertEqual(rules.check_crates(self.root), [])
 
+    def test_a_part_of_the_app_goes_by_the_name_of_its_crate(self) -> None:
+        shell = CRATE.replace("thunderjaw-core", "thunderjaw-shell")
+        core = "\n[dependencies]\nthunderjaw-core.workspace = true\n"
+        self.write("apps/shell/Cargo.toml", shell + core)
+        self.assertEqual(rules.check_crates(self.root), [])
+        self.write("apps/shell/Cargo.toml", shell + core.replace("core", "sim"))
+        self.assert_problem(
+            rules.check_crates(self.root),
+            "apps/shell/Cargo.toml depends on thunderjaw-sim, which thunderjaw-shell",
+        )
+        self.write(
+            "apps/shell/Cargo.toml", shell.replace("version.workspace", "v.workspace")
+        )
+        self.assert_problem(rules.check_crates(self.root), "apps/shell/Cargo.toml must")
+
     def test_a_version_of_our_own_crate_comes_from_the_workspace(self) -> None:
         unix = "target.'cfg(unix)'.dependencies"
         for table in ("dependencies", "dev-dependencies", unix):

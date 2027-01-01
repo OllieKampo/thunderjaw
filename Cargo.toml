@@ -1,8 +1,8 @@
 [workspace]
 resolver = "3"
-# crates/ holds the published crates, one folder each. The app, the demos
-# and the Python binding crate join the workspace as they are built.
-members = ["crates/*"]
+# crates/ holds the published crates, one folder each, and apps/ the app. The
+# demos and the Python binding crate join the workspace as they are built.
+members = ["crates/*", "apps/shell"]
 # sketches/ is the frozen trial code behind the API sketches, a workspace
 # of its own that no check here builds.
 exclude = ["sketches"]

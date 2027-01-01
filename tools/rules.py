@@ -42,11 +42,12 @@ CHANGELOG_USER_WORDS = 1000
 CHANGELOG_INTERNAL_WORDS = 500
 
 # Which Thunderjaw crates each crate may use, outside its tests and
-# examples. A crate's row is added in the branch that adds the crate, from
-# the dependency table in the design.
+# examples, the parts of the app included. A crate's row is added in the
+# branch that adds the crate, from the dependency table in the design.
 ALLOWED_CRATES: dict[str, set[str]] = {
     "thunderjaw": {"thunderjaw-core"},
     "thunderjaw-core": set(),
+    "thunderjaw-shell": {"thunderjaw-core"},
 }
 
 DATE = r"\d{4}-\d{2}-\d{2}"
@@ -337,10 +338,14 @@ def check_crates(root: Path) -> list[str]:
         for licence in ("LICENSE-MIT", "LICENSE-APACHE")
         if (root / licence).is_file()
     }
-    for manifest_path in sorted(root.glob("crates/*/Cargo.toml")):
+    manifests = [*root.glob("crates/*/Cargo.toml"), *root.glob("apps/*/Cargo.toml")]
+    for manifest_path in sorted(manifests):
         crate = manifest_path.parent
         manifest = tomllib.loads(read(manifest_path))
         package = manifest.get("package", {})
+        # The app's folders are named for their part, and not for their crate.
+        in_app = crate.parent.name == "apps"
+        crate_name = package.get("name", crate.name) if in_app else crate.name
         where = name(manifest_path, root)
         if package.get("version") != {"workspace": True}:
             problems.append(
@@ -363,13 +368,13 @@ def check_crates(root: Path) -> list[str]:
                     )
         if manifest.get("lints") != {"workspace": True}:
             problems.append(f"{where} must take its lints from the workspace")
-        if not (crate / "README.md").is_file():
+        if not in_app and not (crate / "README.md").is_file():
             problems.append(f"{name(crate, root)} has no README.md")
 
-        allowed = ALLOWED_CRATES.get(crate.name)
+        allowed = ALLOWED_CRATES.get(crate_name)
         if allowed is None:
             problems.append(
-                f"{crate.name} has no row in ALLOWED_CRATES in tools/rules.py; "
+                f"{crate_name} has no row in ALLOWED_CRATES in tools/rules.py; "
                 "add the Thunderjaw crates the design lets it use"
             )
         else:
@@ -381,7 +386,7 @@ def check_crates(root: Path) -> list[str]:
             }
             for dependency in sorted(used - allowed):
                 problems.append(
-                    f"{where} depends on {dependency}, which {crate.name} may "
+                    f"{where} depends on {dependency}, which {crate_name} may "
                     "use only in tests and examples"
                 )
 

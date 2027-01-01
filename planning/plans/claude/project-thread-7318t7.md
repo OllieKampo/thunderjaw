@@ -6,7 +6,7 @@
 
 ## Objective
 
-One command opens the app's window from a clone. Rust steps a scene at a fixed pace and sends each picture as a packed frame, and the window draws it on a grid with axes. The scene is a stand-in, a marker that drives in a circle, until the simulator takes its place in phase 2.
+One command opens the app's window from a clone. Rust steps a scene at a fixed pace and sends each picture as a packed frame, and the window draws it on a grid with axes. The scene is a stand-in, a marker that drives in a circle, until the simulator replaces it in phase 2.
 
 ## Scope
 
@@ -37,13 +37,13 @@ One command opens the app's window from a clone. Rust steps a scene at a fixed p
 1. **The shell, `apps/shell`** (`thunderjaw-shell`, unpublished, without Tauri). `frame.rs` packs a frame: a version, the step and the time, an origin in `f64`, then what is drawn, in `f32` from that origin. Each number sits where a typed array can read it. `pace.rs` turns real time that it is handed into steps. `stand_in.rs` is the circle in closed form. `run.rs` joins them and takes `Command`s.
 2. **The front end, `apps/ui`** (npm, TypeScript, React, Vite, three.js). `frame.ts` reads a frame, `view.ts` draws it, `palette.css` holds the colours, and `Shell.tsx` the bars. The drawing's three typefaces are bundled. It draws only when something changed.
 3. **The window, `apps/desktop`** (`thunderjaw-app`, Tauri 2.13). Three commands: open the channel, say that a frame was drawn, and pass on a `Command`. `just app` checks what is needed, builds both and starts them, optimised.
-4. **The checks.** `just check-app` runs the front end's types, format and tests, Clippy for the window, and the window's test. CI gives it a job on each system. `tests/driver.ts` speaks WebDriver to a server inside the app, which `tauri-plugin-wdio-webdriver` brings behind a feature that is off.
+4. **The checks.** `just check-app` runs the front end's types, format and tests, Clippy for the window, and the window's test. CI runs it on each system. `tests/driver.ts` speaks WebDriver to a server inside the app, which `tauri-plugin-wdio-webdriver` brings behind a feature that is off.
 5. **The rules.** `just rules` holds the app to the workspace's version and lints, and the shell to `core` alone.
 6. **Records.** The run-app skill, `apps/AGENTS.md`, the app and repository pages, the decisions, the milestone, the roadmap and the changelog.
 
 ## Commit points
 
-- [ ] `feat(app): step a stand-in scene and pack its frames`: step 1, and its part of 5
+- [x] `feat(app): step a stand-in scene and pack its frames`: step 1, and its part of 5
 - [ ] `feat(app): draw the frames that Rust sends`: step 2
 - [ ] `feat(app): open the window`: step 3, and the rest of 5
 - [ ] `test(app): start the window in CI and press its buttons`: step 4
@@ -60,7 +60,7 @@ After the fourth, a draft pull request opens, since only GitHub has Windows and 
 
 ## Next step
 
-The first commit point: `apps/shell`, with `frame.rs`, `pace.rs`, `stand_in.rs` and `run.rs`, its place in the workspace and in `tools/rules.py`.
+The second commit point: `apps/ui`, with `frame.ts` held to `apps/shell/tests/stored/`, `view.ts`, the palette and `Shell.tsx`. The throwaway window in the decisions below drew the same with three.js.
 
 ## In progress
 
