@@ -4,9 +4,9 @@ A drawing of each view of the app, in the workspace it belongs to. The [app page
 
 Read the drawings as wireframes:
 
-- **A layout is a proposal until its release opens.** Those of the shell, Scenarios and Replay in 0.2.0 are settled, and their drawings show them. Where each headline demo runs is decided.
+- **A layout is a proposal until its release opens.** Those of the shell, Scenarios and Replay in 0.2.0 and of Localisation in 0.3.0 are settled, and their drawings show them. Where each headline demo runs is decided.
 - **The numbers are samples.** Figures on screen are there for layout. A pass threshold in square brackets is not set yet: the Lab views show how thresholds will be measured.
-- **They show the design as it stood on 22 December 2026**, except those three, which were drawn on 28 December. Where a later decision differs from a drawing, the decision holds.
+- **They show the design as it stood on 22 December 2026**, except those four. Three were drawn on 28 December, and Localisation on 1 January 2027. Where a later decision differs from a drawing, the decision holds.
 
 Each drawing is kept twice in [`views/`](views/). The image is what this page shows, in the dark theme, and it is stored with Git LFS. The HTML file beside it is the drawing itself: it opens in a browser from a clone of the repository, its theme button switches to the light theme, and its tabs lead to the other drawings. The HTML files ask Google Fonts for their three typefaces, and fall back to the system's fonts without a connection.
 
@@ -58,11 +58,13 @@ As HTML: [`shell-replay.html`](views/shell-replay.html)
 
 ### Localisation
 
-0.3.0. Runs Lighthouse: a particle filter and an EKF side by side on beacons, just after the robot was kidnapped.
+0.3.0, as [decided on 1 January 2027](app.md#localisation). Runs Lighthouse. What is drawn comes from a run of the trial code with seed 11, 0.6 s after the robot was picked up and put down elsewhere. The particles stand in three places that fit what the beacons say, and the EKF is still sure of the old one. A button changes between two panes, with a filter in each, and one scene with every filter that runs.
 
-![Localisation: a drawing of the view](views/estimation-localisation.png)
+![Localisation in two panes: a drawing of the view](views/estimation-localisation.png)
 
-As HTML: [`estimation-localisation.html`](views/estimation-localisation.html)
+![Localisation in one scene: a drawing of the view](views/estimation-localisation-one-scene.png)
+
+As HTML: [`estimation-localisation.html`](views/estimation-localisation.html) and [`estimation-localisation-one-scene.html`](views/estimation-localisation-one-scene.html)
 
 ### Tracking
 

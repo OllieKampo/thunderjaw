@@ -42,6 +42,16 @@ Workspace names are working titles. The app is not a published crate.
 - **Scenarios lists files:** the examples, one folder that the person chooses, and the recordings with their verdicts. A preview shows the world from above, the robots, the script and the pass conditions before anything runs. A file with a mistake is listed with the line and the reason, and a recording that was cut off is marked as one.
 - **Later.** The showcase worlds, the world generator and video export join in 0.4.0.
 
+### Localisation
+
+**Decided (1 January 2027).** The view has the layout of [its drawings](views.md#localisation), on the shell's panels.
+
+- **Two panes, or one scene.** Two panes show a filter each on the same readings, and the title of a pane is a menu that picks its filter. A button puts every filter that runs into one scene, for a wider view and for all three at once.
+- **Which filters run** is ticked at the left: the extended and the unscented Kalman filter and the particle filter. A plain Kalman filter refuses the robot's motion, which is not linear, and the error-state and complementary filters are for robots in space.
+- **Settings.** At the right are those of the selected filter, then which sensors all filters use, then the sensor that is selected in the scene. How rough a sensor is belongs to the sensor, and how rough a filter takes it to be belongs to the filter. So a person can make a filter trust a sensor too much and watch what happens.
+- **Two plots.** One is the error in metres. The other is surprise, which is how wrong a filter is for how sure it says it is, with a line that an honest one stays below in 95 of 100 cases. A filter that is overconfident shows there long before its error is large.
+- **Pick up and move.** A button puts the robot down where the person clicks. The filters are not told. It gives the order that a [script](sim.md#the-script-and-the-pass-conditions) can give too, so the run can be saved with it.
+
 ### How an app is built
 
 - **Simulation runs in Rust at a fixed step.** The front end never advances the world, so an app session and a headless run of the same scenario give the same result.
