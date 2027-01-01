@@ -406,13 +406,13 @@ class Crates(Repository):
 
 
 class SameEverywhere(unittest.TestCase):
-    def problems(self, *features: str) -> list[str]:
-        """Check a build with one crate beside nalgebra, which has these."""
+    def problems(self, *features: str, crate: str = "nalgebra") -> list[str]:
+        """Check a build with one of ours beside a crate that has these."""
         return rules.check_same_everywhere(
             {
                 "packages": [
                     {"id": "core", "name": "thunderjaw-core", "version": "0.1.0"},
-                    {"id": "maths", "name": "nalgebra", "version": "0.35.0"},
+                    {"id": "maths", "name": crate, "version": "0.35.0"},
                 ],
                 "resolve": {
                     "nodes": [
@@ -435,6 +435,13 @@ class SameEverywhere(unittest.TestCase):
         problems = self.problems("alloc")
         self.assertEqual(len(problems), 1)
         self.assertIn("without libm-force", problems[0])
+
+    def test_parry_needs_its_own_switch(self) -> None:
+        for crate in ("parry3d-f64", "parry3d"):
+            self.assertEqual(self.problems("enhanced-determinism", crate=crate), [])
+            problems = self.problems("alloc", "f64", crate=crate)
+            self.assertEqual(len(problems), 1)
+            self.assertIn(f"{crate} 0.35.0 is built without", problems[0])
 
 
 class PinnedActions(Repository):
