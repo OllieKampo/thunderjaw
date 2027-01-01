@@ -17,6 +17,8 @@ until the developer agrees it. Until then, write no code.
 - **The milestone goal,** and the roadmap phase if the work is one.
 - **The design page** of each crate the work touches, and the decisions
   for its area in `planning/decisions/`, which are not argued again.
+- **The API sketch,** if one covers it: its page in `docs/sketches/` and
+  its code in `sketches/`.
 - **The code** the work touches, enough to name the files each step
   changes. A plan written without it is a guess.
 - **The reference** each formula follows. Open it now, and note the
@@ -35,7 +37,8 @@ git switch -c <type>/<short-name> --no-track origin/main
 
 Copy `planning/plans/TEMPLATE.md` to `planning/plans/<branch>.md`,
 slashes included. Fill in every section and delete the comments. Link
-the goal and the design for the rest; do not repeat them.
+the goal, the design and the sketch's sections for the rest; do not
+repeat them.
 
 - **Objective:** what the branch adds and why, in two or three sentences.
 - **Scope:** what is in, and what a reader might expect that is out.
@@ -54,7 +57,7 @@ the goal and the design for the rest; do not repeat them.
 - **Next step:** "Refine the plan with the developer."
 - **In progress**, **Tried and dropped:** "Nothing."
 - **Decisions:** what the request and the reading settled, dated, each
-  with its reason.
+  with its reason, and what differs from the sketch or is left out.
 - **Open questions:** what the developer must decide, each with the
   option you recommend, and the assumptions they should check.
 
