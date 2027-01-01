@@ -1,5 +1,7 @@
 //! The world: everything solid, and what rays meet in it.
 
+mod space;
+
 use crate::error::finite;
 use crate::{Error, Result, geom};
 use parry3d_f64::math::{Pose, Vector as Vec3};
@@ -7,7 +9,7 @@ use parry3d_f64::partitioning::Bvh;
 use parry3d_f64::query::Ray;
 use parry3d_f64::shape::SharedShape;
 use std::fmt;
-use thunderjaw_core::{Float, Point3, Solid, Vector3};
+use thunderjaw_core::{Float, Point, Point3, Solid, Vector3};
 
 /// Which solid of a world something is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -41,6 +43,9 @@ pub struct RayHit<T: Float = f64> {
 ///
 /// Everything is worked out in `f64`. One world answers in `f32` and in
 /// `f64`, so it has no number type of its own.
+///
+/// It answers a planner's questions, those of
+/// [`Occupancy`](thunderjaw_core::Occupancy), in space.
 ///
 /// ```
 /// use thunderjaw_core::{Point3, Solid, Vector3};
@@ -129,14 +134,7 @@ impl World {
         if !is_range {
             return Err(Error::NotARange { range });
         }
-        let along = geom::to_parry(direction);
-        // By its largest number first, whose square might be too large or too
-        // small for an f64.
-        let largest = along.abs().max_element();
-        if largest == 0.0 {
-            return Err(Error::NoDirection);
-        }
-        let along = (along / largest).normalize();
+        let (_, along) = measure(geom::to_parry(direction)).ok_or(Error::NoDirection)?;
         let ray = Ray::new(geom::to_parry(&from.coords), along);
         Ok(self.cast(&ray, range).map(|(solid, range, normal)| RayHit {
             range: T::lit(range),
@@ -165,6 +163,23 @@ impl World {
         let normal = if far > 0.0 { normal } else { Vec3::ZERO };
         Some((solid, far, normal))
     }
+}
+
+/// How long a vector is, and the same one with a length of 1. None for zero.
+fn measure(vector: Vec3) -> Option<(f64, Vec3)> {
+    // By its largest number first, for the square of a number can be too
+    // large or too small for an f64.
+    let largest = vector.abs().max_element();
+    if largest == 0.0 {
+        return None;
+    }
+    let scaled = vector / largest;
+    let length = scaled.length();
+    Some((length * largest, scaled / length))
+}
+
+fn is_finite<const D: usize, T: Float>(place: &Point<T, D>) -> bool {
+    place.iter().all(|number| number.is_finite())
 }
 
 /// How far along a ray of length 1 the floor is.
