@@ -97,8 +97,8 @@ The 0.10.0 gate, made watchable.
 
 | Demo | What a viewer sees | Release | App |
 | --- | --- | --- | --- |
-| Crossing targets | Nearest neighbour swaps identities at crossings while global nearest neighbour holds them | 0.3.0 | Estimation |
-| Lighthouse (new) | Beacons (G11) localise a robot; a particle filter and an EKF run side by side, and only the particle filter survives a kidnapping | 0.3.0 | Estimation |
+| Crossing targets | Two rows of walkers pass through each other. Nearest neighbour swaps their identities while global nearest neighbour holds most of them ([measured](tracking.md#when-the-solver-matters)) | 0.3.0 | Estimation |
+| Lighthouse (new) | Beacons (G11) that all look alike localise a robot; a particle filter and an EKF run side by side, and only the particle filter, which the demo spreads out again when nothing fits, survives a kidnapping ([measured](sim.md#beacon-sensor)) | 0.3.0 | Estimation |
 | Balance | LQR holds a cart-pole from noisy sensors through a shove; PID on the same plant keeps the pole up, but its cart runs away | 0.4.0 | Planning |
 | Drone slalom (new) | The quadrotor plans with 3D Theta\* on a 3D grid of the true course (the voxel map arrives in 0.9.0) and flies it on its error-state EKF pose | 0.5.0 | Planning |
 | Pose puppet (new) | Inverse kinematics (G14) poses the quadruped: crouch, stand, lift a paw, all from a scenario script | 0.6.0 | Simulator |

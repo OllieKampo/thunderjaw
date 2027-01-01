@@ -42,6 +42,25 @@ Workspace names are working titles. The app is not a published crate.
 - **Scenarios lists files:** the examples, one folder that the person chooses, and the recordings with their verdicts. A preview shows the world from above, the robots, the script and the pass conditions before anything runs. A file with a mistake is listed with the line and the reason, and a recording that was cut off is marked as one.
 - **Later.** The showcase worlds, the world generator and video export join in 0.4.0.
 
+### Localisation
+
+**Decided (1 January 2027).** The view has the layout of [its drawings](views.md#localisation), on the shell's panels.
+
+- **Two panes, or one scene.** Two panes show a filter each on the same readings, and the title of a pane is a menu that picks its filter. A button puts every filter that runs into one scene, for a wider view and for all three at once.
+- **Which filters run** is ticked at the left: the extended and the unscented Kalman filter and the particle filter. A plain Kalman filter refuses the robot's motion, which is not linear, and the error-state and complementary filters are for robots in space.
+- **Settings.** At the right are those of the selected filter, then which sensors all filters use, then the sensor that is selected in the scene. How rough a sensor is belongs to the sensor, and how rough a filter takes it to be belongs to the filter. So a person can make a filter trust a sensor too much and watch what happens.
+- **Two plots.** One is the error in metres. The other is surprise, which is how wrong a filter is for how sure it says it is, with a line that an honest one stays below in 95 of 100 cases. A filter that is overconfident shows there even while its error is small.
+- **Pick up and move.** A button puts the robot down where the person clicks. The filters are not told. It gives the order that a [script](sim.md#the-script-and-the-pass-conditions) can give too, so the run can be saved with it.
+
+### Tracking
+
+**Decided (1 January 2027).** The view has the layout of [its drawing](views.md#tracking), on the shell's panels.
+
+- **Two panes** show a tracker each on the same detections. The title of a pane is a menu that picks its solver, greedy or Hungarian. Everything else is set once for both, so a difference between the panes comes from the solver alone. There is no single scene with both, because they follow the same targets and would cover each other.
+- **What is drawn.** Each track with its number, its gate, the last half second of detections, the true paths, and a ring where a target's number changed. Tracks that are not yet confirmed can be shown as well.
+- **Settings.** At the right are the motion model, the filter and the numbers of the tracker: what the gate keeps, how often it expects to see a target and a false alarm, how sure it has to be of a track, and after how long without a detection a track is lost. Below them is the detector, with how often it really sees a target and raises a false alarm. So a person can tell the tracker something wrong and watch what happens.
+- **The dock** lists the tracks with the target that each one follows, plots the swaps so far, and has the [score](tracking.md#track-management-trackrs-trackerrs) of both trackers side by side: swaps, missed targets, false tracks and the error.
+
 ### How an app is built
 
 - **Simulation runs in Rust at a fixed step.** The front end never advances the world, so an app session and a headless run of the same scenario give the same result.
