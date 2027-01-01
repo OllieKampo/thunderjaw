@@ -52,7 +52,8 @@ After a change, build again first: `npm run build` in `apps/ui` for the
 front end, then
 `cargo build --package thunderjaw-app --features driver`, which takes the
 built front end in. A front end that was not built again is the usual
-reason why a change does not show.
+reason why a change does not show. `npm run window` in `apps/ui` then
+runs the window's test alone, under `xvfb-run` if there is no screen.
 
 ## What to look at
 

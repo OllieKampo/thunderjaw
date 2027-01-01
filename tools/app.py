@@ -93,12 +93,16 @@ def packages(front_end: Path) -> list[list[str]]:
     return [["npm", "ci", "--no-audit", "--no-fund"]]
 
 
+# What `just app` starts. It is optimised, because people use it.
+STARTED = ["--release", "--package", "thunderjaw-app"]
+
+
 def start() -> list[list[str]]:
     """Return what builds the app and opens its window."""
     return [
         *packages(FRONT_END),
         ["npm", "run", "build"],
-        ["cargo", "run", "--release", "--package", "thunderjaw-app"],
+        ["cargo", "run", *STARTED],
     ]
 
 
@@ -115,6 +119,7 @@ def check() -> list[list[str]]:
         ["cargo", "clippy", *window, "--all-targets", "--all-features"]
         + ["--", "-D", "warnings"],
         ["cargo", "build", *window, "--features", "driver"],
+        ["cargo", "build", *STARTED],
         [*screen(os.environ, sys.platform), "npm", "run", "window"],
     ]
 

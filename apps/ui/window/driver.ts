@@ -5,14 +5,29 @@
  * it was built with its feature `driver`, and is told a port. This speaks the
  * few words of it that are needed. It is the same on every system.
  */
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const target = join(import.meta.dirname, "../../../target/debug");
-const program = process.platform === "win32" ? "thunderjaw-app.exe" : "thunderjaw-app";
+/**
+ * The app as Cargo built it, for the test or as people start it. Cargo says
+ * where, for a person can have it build in another folder, and an old build
+ * in the usual one would be tested in place of the new.
+ */
+export function builtApp(profile: "debug" | "release"): string {
+  const asked = ["metadata", "--format-version=1", "--no-deps"];
+  const answer = execFileSync("cargo", asked, { cwd: import.meta.dirname });
+  const folder = JSON.parse(answer.toString()).target_directory as string;
+  const program =
+    process.platform === "win32" ? "thunderjaw-app.exe" : "thunderjaw-app";
+  const path = join(folder, profile, program);
+  if (!existsSync(path)) {
+    throw new Error(`there is no ${path}; \`just check-app\` builds it`);
+  }
+  return path;
+}
 
 /** How long anything may take to come, in milliseconds. */
 const PATIENCE = 30_000;
@@ -39,12 +54,8 @@ export class Driver {
 
   /** Opens the window, with more in its environment if it is given. */
   static async start(environment: Record<string, string> = {}): Promise<Driver> {
-    const path = join(target, program);
-    if (!existsSync(path)) {
-      throw new Error(`there is no ${path}; \`just check-app\` builds it`);
-    }
     const port = await freePort();
-    const app = spawn(path, {
+    const app = spawn(builtApp("debug"), {
       env: { ...process.env, ...environment, TAURI_WEBDRIVER_PORT: String(port) },
     });
     const driver = new Driver(app, port);
@@ -147,7 +158,7 @@ export class Driver {
 }
 
 /** A port that nothing listens on. */
-function freePort(): Promise<number> {
+export function freePort(): Promise<number> {
   return new Promise((done, fail) => {
     const server = createServer();
     server.once("error", fail);

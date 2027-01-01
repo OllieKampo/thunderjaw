@@ -13,7 +13,7 @@
     "lint": "biome check --error-on-warnings",
     "test": "vitest run --project unit",
     "types": "tsc",
-    "window": "vitest run --project window"
+    "window": "vitest run --project window --no-file-parallelism"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^6.0.1",
