@@ -37,11 +37,14 @@ sensor/
 ├── detector.rs     detections with misses and false alarms
 ├── beacon.rs     range and bearing to known landmarks
 └── joints.rs       JointEncoders for any robot with joints (0.4.0), and foot contact for dynamic robots
-scenario.rs      Scenario: world, robots, sensors and seed, read from TOML, with a script of timed commands, disturbances and pass conditions
+scenario.rs      Scenario: world, robots, sensors and seed, read from TOML, with a script of timed commands and pass conditions; disturbances join in 0.6.0
+scenario/
+├── part.rs         At, a solid, a robot, a sensor and a line of the script, as a file has them
+└── model.rs        the kinds of robots and sensors that a file can name, and the usual body of each robot
 check.rs         Check: a measure, a limit and when it counts; Verdict
 fingerprint.rs   one number for the state of a whole simulation
 simulation.rs    Simulation and its step, with its Report and every Collision in it; takes core's Command for a robot (velocity, thrusts, joints, stop) from the shell's controls, scripts and link; the Pacer takes those for the clock, and waypoints, goals and exploring go to nav
-run.rs           Run: a scenario being played, with its script, checks and log; the app, the runner and Python all step it; put adds a solid while it runs, and the log keeps it
+run.rs           Run: a scenario being played, with its script and checks, and with its log once record.rs is there; the app, the runner and Python all step it; put adds a solid while it runs, and the log keeps it
 lockstep.rs      Lockstep: a robot's own control loop against the simulator, one control period at a time; replays a log (0.7.0)
 gait.rs          speed, joint error, falls, foot slip and the other measures of a walk (0.7.0)
 record.rs        Recorder, Replay; logs are Thunderjaw's own format (decided 22 December 2026)
@@ -309,8 +312,11 @@ Release 0.2.0. These are not algorithms, but they decide what a demo can be made
 
 ### Scenarios (`Scenario`)
 
-- **What it holds.** The world's shapes and terrain, each robot with its model and start pose, each robot's sensors with their mounting and noise, the step length and the seed.
-- **How it works.** A scenario is a plain value that reads from and writes to a TOML file. A scenario built in code, in Rust or in Python, is the same value, so anything arranged in code can be saved and opened in an app.
+- **What it holds.** The world's shapes, and its terrain from 0.6.0, each robot with its model, start pose and body, each robot's sensors with their mounting, noise and faults, the step length, the length of the run and the seed.
+- **How it works.** A scenario is a plain value that reads from and writes to a TOML file. A scenario built in code, in Rust or in Python, is the same value, so anything arranged in code can be saved and opened in an app. `build` makes the simulation, and a robot or a sensor that no file can name is added to that. `find_robot` and `find_sensor` give the ids of what the file names.
+- **The file.** It says `format = 1`, and another number is refused before all else. What it leaves out has its default, and a saved one leaves out only the zeros of a place and lists without an entry. A place is turned by its yaw, its pitch and its roll in that order, as [the conventions](conventions.md) have it. [`scenarios/route.toml`](../scenarios/route.toml) is the run behind the gate of 0.2.0.
+- **The body.** A robot that is given none gets the usual one for its kind (decided 1 January 2027). On two wheels it is a cylinder 1.4 times as wide as the wheels are apart, and as high as that distance. A car gets a box over both axles, 1.4 times as long as they are apart and 0.6 times as wide and high. One that goes any way has no size in its settings, and gets a cylinder 42 cm wide and 30 cm high.
+- **What is refused.** A mistake in the text, with its line: a word that means nothing or is missing, and a number that no shape and no order can have. A mistake in what the text says, before the first step and with the solid, robot or sensor that it is in: settings, rates and faults that make no sense, a name used twice, and a robot that starts in something or not on the floor.
 - **Limits.** From 0.2.0 a scenario also holds a script of timed commands and pass conditions, so a gate is a scenario that checks itself. Disturbances join as their physics arrives, such as pushes in 0.6.0, which a script gives beside its orders (decided 24 December 2026). This was decided on 19 December 2026 (gap G7). Its syntax is [below](#the-script-and-the-pass-conditions).
 
 ### The script and the pass conditions
@@ -337,8 +343,10 @@ at_most = 0.05
 - **An order** acts on the first step that begins at or after its time, and holds until the next one for that robot. Orders of the same time act as the file lists them. TOML also takes the script as one array, with an order on each line.
 - **What a script can say.** `velocity` and `stop` in 0.2.0. Goals and waypoints join in 0.4.0, with the planners that carry them out.
 - **A pass condition** has a name, a measure and a limit, `at_most`, `at_least` or both. `when` says which moment counts: `at_end` unless it is set, `always` for the worst one, and `once` for the best. `because` can say where the limit comes from. In 0.2.0 the measures are the distance from a robot to a place, how often a robot ran into something, and a number that the program gives by name.
-- **What is refused** before the first step, with the entry's name or its place in the list: a robot that is not there, an order timed before the start or after the last step begins, which would never act, a pass condition without a limit, a limit that is not finite, and limits that nothing can meet, such as a distance of at most -1 or an `at_least` above the `at_most`. In the trial code a condition without a limit, and one of at most infinity, passed with the robot 96 m from its mark.
-- **Without pass conditions** a scenario runs, and the runner says that it checked nothing.
+- **The verdict** has for each condition the one value that decided it, how far that is inside the nearer limit, and when it was measured, which for equal values is the first time. Everything is measured after every step. What was never measured has not passed, and neither has a value that is not a number.
+- **A program of its own** steps the run, reads its reports and sends orders. Of two orders for one step, the script's counts. A run ends with the first step that reaches its duration, and a step after that is refused (decided 1 January 2027).
+- **What is refused** before the first step, with the entry's name or its place in the list: a robot that is not there, an order that its robot cannot carry out, an order timed before the start or after the last step begins, which would never act, two pass conditions with one name, a pass condition without a limit, a limit that is not finite, and limits that nothing can meet, such as a distance of at most -1 or an `at_least` above the `at_most`. In the trial code a condition without a limit, and one of at most infinity, passed with the robot 96 m from its mark.
+- **Without pass conditions** a scenario runs, and the runner says that it checked nothing. Such a run has not passed, so that a test never rests on an empty list.
 
 ### Headless runner
 

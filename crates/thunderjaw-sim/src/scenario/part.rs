@@ -10,8 +10,8 @@ use thunderjaw_core::{
 /// Where something is and which way it is turned, in six numbers that a
 /// person can read. What is left out is zero.
 ///
-/// It is turned by the roll about x first, then by the pitch about y, and then
-/// by the yaw about z, all three about axes that stay.
+/// It is turned by the yaw about z first, then by the pitch about the y that
+/// this gives, and then by the roll about the new x.
 ///
 /// A scenario keeps these six and works out the transform from them each time.
 /// So no rounding gets in by saving and loading it.

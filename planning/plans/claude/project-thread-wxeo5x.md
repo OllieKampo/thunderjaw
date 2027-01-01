@@ -6,7 +6,7 @@
 
 ## Objective
 
-One TOML file says everything a run starts from, what the robots are told and when, and what counts as a pass. The runner, the app, and later gates and demos start from it.
+One TOML file says everything a run starts from, what the robots are told and when, and what counts as a pass. The runner, the app, later gates and demos start from it.
 
 ## Scope
 
@@ -47,7 +47,7 @@ One TOML file says everything a run starts from, what the robots are told and wh
 - [x] `feat(sim): read and write a scenario as a file`: step 1
 - [x] `feat(sim): follow a script, and say whether the run passed`: step 2
 - [x] `feat(sim): add the scenario of the gate`: step 3
-- [ ] `docs: record scenarios, scripts and pass conditions`: step 4
+- [x] `docs: record scenarios, scripts and pass conditions`: step 4
 
 ## Checks
 
@@ -56,7 +56,7 @@ One TOML file says everything a run starts from, what the robots are told and wh
 
 ## Next step
 
-Step 4: the sim page, the sketch of the module tree, the decisions, the goals and the roadmap. Then `finish-branch`.
+`finish-branch`.
 
 ## In progress
 

@@ -879,7 +879,7 @@ fn a_file_is_saved_and_loaded() {
 }
 
 #[test]
-fn a_place_is_turned_by_roll_then_pitch_then_yaw() {
+fn a_place_is_turned_by_yaw_then_pitch_then_roll() {
     let quarter = std::f64::consts::FRAC_PI_2;
     let turned = |at: At, along: Vector3<f64>| at.transform().direction_to_parent(along);
     let is = |found: Vector3<f64>, expected: [f64; 3]| {
@@ -918,7 +918,8 @@ fn a_place_is_turned_by_roll_then_pitch_then_yaw() {
         ),
         [0.0, 0.0, 1.0],
     );
-    // All three: y goes up, then along x, and then along y.
+    // All three. After the yaw and the pitch its y is along -x and its z
+    // along y, and the roll brings its y to where its z was.
     let all = At {
         yaw: quarter,
         pitch: quarter,

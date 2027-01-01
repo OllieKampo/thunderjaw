@@ -73,7 +73,7 @@ more than one can be open. A goal's is *To do*, *In progress*, *Done*,
 *In progress*, *Done* or *Dropped*. `just status` reads them, and
 `just rules` refuses any other.
 
-A decision is one entry in the file for its area: [project](decisions/project.md), [workflow](decisions/workflow.md), [core](decisions/core.md), [sim](decisions/sim.md), [estimation](decisions/estimation.md), [planning-control](decisions/planning-control.md), [dynamics](decisions/dynamics.md), [perception](decisions/perception.md), [link](decisions/link.md), [lab](decisions/lab.md), [app](decisions/app.md) or [python](decisions/python.md). Each has its date, the choice, the reason, and whether the
+A decision is one entry in the file for its area: [project](decisions/project.md), [workflow](decisions/workflow.md), [core](decisions/core.md), [sim](decisions/sim.md), [scenarios](decisions/scenarios.md), [estimation](decisions/estimation.md), [planning-control](decisions/planning-control.md), [dynamics](decisions/dynamics.md), [perception](decisions/perception.md), [link](decisions/link.md), [lab](decisions/lab.md), [app](decisions/app.md) or [python](decisions/python.md). Each has its date, the choice, the reason, and whether the
 developer made it or accepted a proposal. Entries are newest first. To
 change one, add a new entry that says what it replaces and why. Do not
 edit or argue an old one.
