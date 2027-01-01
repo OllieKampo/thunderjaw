@@ -25,8 +25,8 @@ const STORED: &[(&str, u64, u64)] = &[
     ("plane clearance", 0x670386780f092a8d, 0x5541782c1c3b6d32),
     ("plane first hit", 0xafac49df61b9bb1a, 0x60f733958397fbe9),
     ("plane width", 0xcc65f6e0c629f89e, 0x1c453d1a06bd7e91),
-    ("run", 0x29d2922a489f0746, 0x2d5f46f6793c9902),
-    ("collisions", 0xf1c946c231d9d8b1, 0x133fe948e65c97ea),
+    ("run", 0x6b5827510e287899, 0x0403e7fa8567e176),
+    ("collisions", 0xd090d19a81af6e26, 0x9022706d20bd2e69),
 ];
 
 const HELP: &str = "\

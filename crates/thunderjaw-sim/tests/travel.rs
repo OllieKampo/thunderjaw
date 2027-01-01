@@ -80,6 +80,30 @@ fn some_way(rng: &mut Rng) -> (Transform3<f64>, Twist3<f64>) {
     (from, aim.minus(&from))
 }
 
+/// How wide the gap between two shapes is, and how far off the normal is from
+/// the way in which it is that wide. It is less than zero if they overlap.
+fn widest_gap(solid: &Solid<f64>, body: &Solid<f64>, normal: &Vector3<f64>) -> (f64, f64) {
+    let apart = body.at.translation - solid.at.translation;
+    let gap = |way: &Vector3<f64>| way.dot(&apart) - solid.extent(way) - body.extent(way);
+    let (mut best, mut most, mut size) = (*normal, gap(normal), 1e-3);
+    let mut rng = Rng::new(0);
+    // A few times in a million the normal is so far off that no plane fits.
+    while most < 0.0 && size > 1e-9 {
+        let tries = (0..60).map(|_| {
+            let aside = Vector3::from_fn(|_, _| between(&mut rng, -size, size));
+            (best + aside).normalize()
+        });
+        let found = tries.max_by(|one, other| gap(one).total_cmp(&gap(other)));
+        let found = found.expect("there are 60");
+        if gap(&found) > most {
+            (best, most) = (found, gap(&found));
+        } else {
+            size *= 0.5;
+        }
+    }
+    (most, (best - normal).norm())
+}
+
 /// Each of the four shapes runs into each, turned in every way.
 fn bodies_stop_at_solids<T: Float>(tries: usize, near: f64) {
     let mut rng = Rng::new(5).named("pairs");
@@ -99,14 +123,15 @@ fn bodies_stop_at_solids<T: Float>(tries: usize, near: f64) {
         };
         stopped += 1;
 
-        // No plane fits between two shapes that overlap. Along this one they
-        // do so by next to nothing, because the normal is a little off.
+        // No plane fits between two shapes that overlap. One that faces as the
+        // normal says does, or one that is turned a hair from it. A body that
+        // slides along a side may be a nanometre in it.
         let placed = body.to_parent(&end.cast());
         let normal = touch.normal.map(T::to_f64);
         assert!((normal.norm() - 1.0).abs() < 1e-6, "{}", case());
-        let between = placed.at.translation - solid.at.translation;
-        let gap = normal.dot(&between) - solid.extent(&normal) - placed.extent(&normal);
-        assert!(gap > -1e-5 && gap < near, "{gap} in {}", case());
+        let (gap, off) = widest_gap(&solid, &placed, &normal);
+        assert!(gap > -2e-9 && gap < near, "{gap} in {}", case());
+        assert!(off < 3e-3, "{off} in {}", case());
         // And the place where they touch is on both.
         let point = touch.point.map(T::to_f64);
         for (solid, near) in [(&solid, near), (&placed, 3.0 * near)] {

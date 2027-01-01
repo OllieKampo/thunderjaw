@@ -3,14 +3,15 @@
 mod common;
 
 use common::{Turn, between, outside, some_shape, some_turn};
-use std::f64::consts::PI;
+use std::f64::consts::{PI, SQRT_2};
 use thunderjaw_core::nalgebra::ComplexField;
 use thunderjaw_core::{
-    Action, Duration, Float, Rng, RobotId, Shape, Solid, Time, Transform2, Transform3, Vector3,
-    VelocityCommand, angle_between,
+    Action, Duration, Float, Rng, RobotId, Shape, Solid, Time, Transform2, Transform3, Twist3,
+    Vector3, VelocityCommand, angle_between,
 };
 use thunderjaw_sim::{
-    Ackermann, Collision, DiffDrive, Drive, Kinematic, Limits, Omni, Simulation, SolidId, World,
+    Ackermann, Collision, DiffDrive, Drive, Kinematic, Limits, Omni, Result, Simulation, SolidId,
+    World,
 };
 
 fn order<T: Float>(forward: f64, sideways: f64, turn: f64) -> Action<T> {
@@ -278,10 +279,8 @@ fn in_a_corner_each_wall_is_reported_once() {
                     .expect("it can do so");
                 met.extend(run(&mut simulation, 200 / millis));
             }
-            let solids = met.iter().map(|met| met.touch.solid.as_u32());
-            let (first, all): (Vec<_>, Vec<_>) =
-                (solids.clone().take(2).collect(), solids.collect());
-            assert_eq!(first, [1, 0], "{millis} ms, {all:?}");
+            let solids: Vec<_> = met.iter().map(|met| met.touch.solid.as_u32()).collect();
+            assert_eq!(solids, [1, 0], "{millis} ms");
         }
     }
 }
@@ -431,4 +430,52 @@ fn what_hangs_above_or_lies_below_the_body_is_not_hit() {
     let collisions = run(&mut simulation, 600);
     assert_eq!(collisions.len(), 1);
     assert_ne!(collisions[0].touch.solid, SolidId::GROUND);
+}
+
+/// Goes ahead and sinks, and so slides along the floor once it is there.
+struct Sinks;
+
+impl<T: Float> Drive<T> for Sinks {
+    const NAME: &'static str = "a stone";
+    type State = ();
+
+    fn twist(
+        &self,
+        _: &mut (),
+        order: &VelocityCommand<T>,
+        _: &Twist3<T>,
+        _: T,
+    ) -> Result<Twist3<T>> {
+        let mut twist = Twist3::planar(order.forward, T::zero(), T::zero());
+        twist.linear.z = -order.forward;
+        Ok(twist)
+    }
+}
+
+fn sinks_once<T: Float>() {
+    for mut body in bodies() {
+        body.at.translation.z = 0.5;
+        let (step, start) = (Duration::from_millis(10), Transform2::identity());
+        let (mut simulation, stone) = with_one::<_, T>(World::new(), step, Sinks, &body, start);
+        simulation
+            .send(stone, order(0.5, 0.0, 0.0))
+            .expect("it can do so");
+        let collisions = run(&mut simulation, 200);
+        let [collision] = collisions[..] else {
+            panic!("{collisions:?}");
+        };
+        let touch = collision.touch;
+        assert_eq!(touch.solid, SolidId::GROUND);
+        assert_eq!(touch.normal, Vector3::z());
+        // As fast ahead as down.
+        assert!((touch.speed.to_f64() - 0.5 * SQRT_2).abs() < 1e-6);
+        let low = place(&simulation, stone).translation.z + 0.35;
+        assert!(low.abs() < 3e-6, "{low}");
+    }
+}
+
+#[test]
+fn a_robot_that_presses_on_the_floor_says_so_once() {
+    sinks_once::<f64>();
+    sinks_once::<f32>();
 }

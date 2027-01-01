@@ -90,8 +90,9 @@ impl World {
     /// body's width, so it jumps over nothing. Between two looks a corner may
     /// brush past another, by half of the part's length at the most. A robot
     /// that goes 2 mm in a step has one part of that length. A way of more
-    /// than 10,000 parts is refused. A body that is in a solid already does
-    /// not move.
+    /// than 10,000 parts is refused. Where it starts is not looked at, so a
+    /// body that is in a solid already moves only if the first part of its way
+    /// leads out.
     pub fn travel<T: Float>(
         &self,
         body: &Solid<T>,
@@ -125,42 +126,43 @@ impl World {
         }
 
         // Every place that it may end up at is made in its own number type and
-        // looked at as it is, so that rounding cannot put it into a solid.
-        let after = |share: f64| from.plus(&(motion * T::lit(share)));
-        let is_clear = |place: &Transform3<T>| {
-            let mut is_clear = true;
-            self.each_stop(&body, place, twist, |_| {
-                is_clear = false;
-                false
-            });
-            is_clear
+        // looked at as it is, so that rounding cannot put it into a solid. Each
+        // look gives the place if nothing stops the body there. What stops it
+        // takes the place of what an earlier look found further on.
+        let met = touches.len();
+        let mut look = |share: f64| {
+            let place = from.plus(&(motion * T::lit(share)));
+            let before = touches.len();
+            self.each_stop(&body, &place, twist, |touch| touches.push(touch));
+            if touches.len() == before {
+                return Some(place);
+            }
+            touches.drain(met..before);
+            None
         };
         let (mut free, mut end) = (0.0, *from);
         for part in 1..=parts as u32 {
             let share = f64::from(part) / parts;
-            let place = after(share);
-            if is_clear(&place) {
+            if let Some(place) = look(share) {
                 (free, end) = (share, place);
                 continue;
             }
-            // Halved until what is left is too little to matter.
-            let (mut blocked, mut place) = (share, place);
+            // Halved until what is left is too little to matter. A robot that
+            // pushes on is held where it stands, so the nearest place that
+            // matters is looked at first. It is a little nearer than `EXACT`,
+            // or rounding could ask for one look more.
+            let mut blocked = share;
+            let mut next = free + 0.999 * EXACT / far;
             while (blocked - free) * far > EXACT {
-                let middle = (free + blocked) * 0.5;
-                let there = after(middle);
-                match is_clear(&there) {
-                    true => (free, end) = (middle, there),
-                    false => (blocked, place) = (middle, there),
+                match look(next) {
+                    Some(place) => (free, end) = (next, place),
+                    None => blocked = next,
                 }
+                next = (free + blocked) * 0.5;
             }
-            let met = touches.len();
-            self.each_stop(&body, &place, twist, |touch| {
-                touches.push(touch);
-                true
-            });
-            touches[met..].sort_unstable_by_key(|touch| touch.solid);
             break;
         }
+        touches[met..].sort_unstable_by_key(|touch| touch.solid);
         Ok(end)
     }
 
@@ -173,12 +175,11 @@ impl World {
         body.validate()?;
         finite("pose", at.rotation.coords.as_slice())?;
         finite("pose", at.translation.as_slice())?;
-        let mut first = None;
+        let mut found = None;
         self.each_stop(&Body::of(body), at, &Twist3::zero(), |touch| {
-            first = Some(touch.solid);
-            false
+            found = Some(touch.solid);
         });
-        Ok(first)
+        Ok(found)
     }
 
     /// Whether a body at this pose is nearer to a solid than this.
@@ -204,30 +205,30 @@ impl World {
     }
 
     /// Tells of everything that stops a body which moves like this at this
-    /// place, until it is told to stop. That is what it overlaps, and what it
-    /// moves toward with less than the gap in between.
+    /// place. That is what it overlaps, and what it moves toward with less than
+    /// the gap in between.
     fn each_stop<T: Float>(
         &self,
         body: &Body,
         at: &Transform3<T>,
         twist: &Twist3<T>,
-        mut tell: impl FnMut(Touch<T>) -> bool,
+        mut tell: impl FnMut(Touch<T>),
     ) {
         let (frame, twist): (Transform3<f64>, Twist3<f64>) = (at.cast(), twist.cast());
         let (form, at) = (body.form.shape(), body.place(&frame));
         let bounds = form.compute_aabb(&at);
-        let mut go_on = |solid, pose: &Pose, shape: &dyn ParryShape, near| {
-            // Parry knows each pair of these shapes.
-            let Ok(Some(contact)) = query::contact(pose, shape, &at, form, near) else {
-                return true;
+        let mut look_at = |solid, pose: &Pose, shape: &dyn ParryShape, near| {
+            let Some(contact) = geom::contact(pose, shape, &at, form, near) else {
+                return;
             };
-            // It gives the normal of two that overlap to 1e-4 and better, and
-            // that of two that all but touch far worse, to 3e-3 at times. So
-            // they are put into each other for it.
+            // It gives the normal of two that overlap to 1e-4, but for a few
+            // in a million, where it is off by up to 2e-3. That of two that all
+            // but touch is that far off much more often, so they are put into
+            // each other for it.
             let (mut surface, mut deeper) = (contact, at);
             deeper.translation -= contact.normal1 * (contact.dist + GAP);
             if contact.dist > -GAP
-                && let Ok(Some(contact)) = query::contact(pose, shape, &deeper, form, 0.0)
+                && let Some(contact) = geom::contact(pose, shape, &deeper, form, 0.0)
             {
                 surface = contact;
             }
@@ -237,23 +238,21 @@ impl World {
             let velocity = frame.rotation * (twist.linear + twist.angular.cross(&arm));
             let speed = velocity.norm();
             if contact.dist >= -BESIDE && normal.dot(&velocity) >= -TOWARD * speed {
-                return true;
+                return;
             }
             tell(Touch {
                 solid,
                 point: point.map(T::lit),
                 normal: normal.map(T::lit),
                 speed: T::lit(speed),
-            })
+            });
         };
         for i in self.tree.intersect_aabb(&bounds.loosened(GAP)) {
             let placed = &self.placed[i as usize];
-            if !go_on(SolidId(i), &placed.at, &*placed.shape, GAP) {
-                return;
-            }
+            look_at(SolidId(i), &placed.at, &*placed.shape, GAP);
         }
         if bounds.mins.z < -BESIDE {
-            go_on(SolidId::GROUND, &geom::FLOOR.0, &geom::FLOOR.1, 0.0);
+            look_at(SolidId::GROUND, &geom::FLOOR.0, &geom::FLOOR.1, 0.0);
         }
     }
 }

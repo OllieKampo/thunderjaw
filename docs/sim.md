@@ -97,7 +97,7 @@ One call to `step` moves the whole simulation forward by one fixed interval, in 
 - **Sensor rates.** A sensor fires every whole number of steps. A 10 Hz lidar on a 1 ms step fires every 100th step.
 - **Why it repeats exactly.** Time is an integer, the order is fixed, and each sensor draws from its own generator stream, which goes by the sensor's [name](core.md#seeded-noise-rng-gaussian). The same seed, scenario and commands therefore give the same log, headless or in the app.
 - **Comparing runs.** `fingerprint` gives one number of 64 bits for the time and for where every robot is and how it moves. Two runs with the same one after a step were the same up to there. It is the hash FNV-1a (RFC 9923).
-- **How long it takes.** On an Intel Xeon at 2.3 GHz, a step of one robot among 100 solids takes 0.25 µs in the open, 0.5 µs close beside a solid and 6 µs while it pushes against one. With steps of 2 ms, that is under 0.5% of real time. `just bench sim` measures it.
+- **How long it takes.** On an Intel Xeon at 2.3 GHz, a step of one robot among 100 solids takes 0.25 µs in the open and 0.5 µs close beside a solid. While it pushes against one, a box against a box takes 3 µs and a round robot against a round post 35 µs, which is 2% of real time with steps of 2 ms. `f32` and `f64` are about the same. `just bench sim` measures it.
 - **For somebody who watches.** A `Pacer` says how many steps are due after so much real time. It pauses, goes ahead by some time and changes speed. After a gap, such as a window that was hidden, it makes up for 0.25 s at the most.
 - **If a step fails.** Only a robot of your own can fail in one. Some robots have then moved and others not, so the simulation refuses every later step.
 - **Parameters.** The step length is set by the scenario. Dynamic robots need 2 ms or finer, because the quadruped's loop runs at 500 Hz.
@@ -109,7 +109,7 @@ One call to `step` moves the whole simulation forward by one fixed interval, in 
 
 Release 0.2.0. A kinematic robot has no forces to push it back. It stops where it runs into something, and the step reports that once.
 
-- **How it works.** A robot goes along an arc in each step. The arc is looked at in parts shorter than a quarter of the robot's width, so it jumps over nothing. The first part that is blocked is halved until the place is known to a micrometre. `parry3d` says at each place whether the two overlap.
+- **How it works.** A robot goes along an arc in each step. The arc is looked at in parts shorter than a quarter of the robot's width, so it jumps over nothing. The first part that is blocked is searched, first right ahead and then by halves, until the place is known to a micrometre. `parry3d` says at each place whether the two overlap.
 - **Where it stops.** One or two micrometres before the solid. Without that gap, rounding would decide whether the robot overlaps what it stands at, and hold it there. So a robot can always back off or slide along a wall, and a round one can turn.
 - **What is reported.** The time, the robot, the solid, the point, which way the surface faces there, and how fast that point of the robot went. In a corner there is one for each wall.
 - **When it is new.** After the robot was 1 cm away from that solid. Until then, pushing on and sliding along it belong to the same collision.
