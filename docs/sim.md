@@ -11,14 +11,16 @@ world/
 ├── cylinder.rs     where a ray meets a cylinder
 ├── space.rs        Occupancy in 3D
 ├── plane.rs        Occupancy in 2D
+├── travel.rs       how far a body gets on its way, and what stops it
 └── shadow.rs       what a solid covers of the floor, and how far a way keeps from it
 terrain.rs       Terrain: a grid of heights that leads down to the flat floor at its edges (0.6.0)
 contact.rs       what a part of a robot of links touches: World's answer to that trait (0.6.0)
 geom.rs          converts between nalgebra and parry3d's glam types, the one place sim meets glam (decided)
 generate.rs      WorldGen: seeded aisles, rooms, halls and yards with uneven ground; the showcase worlds are fixed seeds
 clock.rs         Clock: fixed step, simulation time; Pacer: pause and playback speed, outside the simulation
+robot.rs         the Robot trait, and BodyState: where a robot truly is and how it moves
 robot/
-├── kinematic.rs    Kinematic over the Drive trait: DiffDrive, Ackermann, Omni; each stops and reports a collision on contact
+├── kinematic.rs    Kinematic over the Drive trait: DiffDrive, Ackermann, Omni; each stops where it runs into something
 ├── quadrotor.rs    Quadrotor: one rigid body, thrust and body torques, velocity mode (0.5.0)
 └── dynamic.rs      DynamicRobot, stepped by thunderjaw-dynamics (feature: dynamics); meets walls and boxes through contact (0.6.0)
 plant.rs         Plant, Pendulum, CartPole; Standing puts one in a world as a robot with joints
@@ -36,7 +38,8 @@ sensor/
 └── joints.rs       JointEncoders for any robot with joints (0.4.0), and foot contact for dynamic robots
 scenario.rs      Scenario: world, robots, sensors and seed, read from TOML, with a script of timed commands, disturbances and pass conditions
 check.rs         Check: a measure, a limit and when it counts; Verdict
-simulation.rs    Simulation and its step; takes core's Command for a robot (velocity, thrusts, joints, stop) from the shell's controls, scripts and link; the Pacer takes those for the clock, and waypoints, goals and exploring go to nav
+fingerprint.rs   one number for the state of a whole simulation
+simulation.rs    Simulation and its step, with its Report and every Collision in it; takes core's Command for a robot (velocity, thrusts, joints, stop) from the shell's controls, scripts and link; the Pacer takes those for the clock, and waypoints, goals and exploring go to nav
 run.rs           Run: a scenario being played, with its script, checks and log; the app, the runner and Python all step it; put adds a solid while it runs, and the log keeps it
 lockstep.rs      Lockstep: a robot's own control loop against the simulator, one control period at a time; replays a log (0.7.0)
 gait.rs          speed, joint error, falls, foot slip and the other measures of a walk (0.7.0)
@@ -89,13 +92,28 @@ Release 0.4.0. **Decided (19 December 2026):** a seeded world generator in `sim`
 
 One call to `step` moves the whole simulation forward by one fixed interval, in a fixed order.
 
-- **How it works.** Each step applies the commands that have arrived, advances every robot, samples each sensor that is due, and records the result. Robots and sensors are visited in the order the scenario lists them.
+- **How it works.** Each step applies the commands that have arrived, advances every robot, moves the clock on, samples each sensor that is due, and records the result. Robots and sensors are visited in the order the scenario lists them, which is the order they were added in.
+- **Orders.** `send` refuses an order that the robot has no way to carry out, so a mistake shows where it is made. A car and a robot on two wheels cannot go sideways. The rest wait for the next step. Each holds until the robot's next one.
 - **Sensor rates.** A sensor fires every whole number of steps. A 10 Hz lidar on a 1 ms step fires every 100th step.
 - **Why it repeats exactly.** Time is an integer, the order is fixed, and each sensor draws from its own generator stream, which goes by the sensor's [name](core.md#seeded-noise-rng-gaussian). The same seed, scenario and commands therefore give the same log, headless or in the app.
+- **Comparing runs.** `fingerprint` gives one number of 64 bits for the time and for where every robot is and how it moves. Two runs with the same one after a step were the same up to there. It is the hash FNV-1a (RFC 9923).
+- **How long it takes.** On an Intel Xeon at 2.3 GHz, a step of one robot among 100 solids takes 0.25 µs in the open, 0.5 µs close beside a solid and 6 µs while it pushes against one. With steps of 2 ms, that is under 0.5% of real time. `just bench sim` measures it.
+- **For somebody who watches.** A `Pacer` says how many steps are due after so much real time. It pauses, goes ahead by some time and changes speed. After a gap, such as a window that was hidden, it makes up for 0.25 s at the most.
+- **If a step fails.** Only a robot of your own can fail in one. Some robots have then moved and others not, so the simulation refuses every later step.
 - **Parameters.** The step length is set by the scenario. Dynamic robots need 2 ms or finer, because the quadruped's loop runs at 500 Hz.
 - **Limits.** All robots in a simulation share one step length. A sensor rate that does not divide the step rate moves to the nearest one that does, and is refused if that is more than 5% away (decided 22 December 2026).
 
 **Decided (22 December 2026):** the world always works in `f64` inside, whichever type a robot uses. A 2D question counts only what stands between 5 cm and 1 m above the floor, and a scenario can change that band. A collision is reported once, on the step it begins, with the shape, the point, the surface normal and the speed, and counts as new only after the robot has been 1 cm away. A new kinematic robot is one function from an order to a motion (`Drive`). Rotor thrusts are an action in core's `Command`. The simulator refuses goals and waypoints and points to the `Navigator`, which plans. Pausing and playback speed live in a `Pacer` outside the simulation. Runs are compared by a fingerprint of the whole state after each step.
+
+### Collisions (`Collision`)
+
+Release 0.2.0. A kinematic robot has no forces to push it back. It stops where it runs into something, and the step reports that once.
+
+- **How it works.** A robot goes along an arc in each step. The arc is looked at in parts shorter than a quarter of the robot's width, so it jumps over nothing. The first part that is blocked is halved until the place is known to a micrometre. `parry3d` says at each place whether the two overlap.
+- **Where it stops.** One or two micrometres before the solid. Without that gap, rounding would decide whether the robot overlaps what it stands at, and hold it there. So a robot can always back off or slide along a wall, and a round one can turn.
+- **What is reported.** The time, the robot, the solid, the point, which way the surface faces there, and how fast that point of the robot went. In a corner there is one for each wall.
+- **When it is new.** After the robot was 1 cm away from that solid. Until then, pushing on and sliding along it belong to the same collision.
+- **Limits.** Between two looks a corner of the robot can brush a corner of a solid, by half of what the robot goes in a step at the most: 1 mm at 1 m/s and steps of 2 ms. Robots pass through one another until 0.11.0.
 
 ## Robots and plants
 
@@ -118,17 +136,18 @@ Two driven wheels on one axle, the model of most indoor robots.
 $$\dot{x} = v\cos\theta,\qquad \dot{y} = v\sin\theta,\qquad \dot{\theta} = \omega$$
 
 - **How it works.** Over one step the speed and turn rate are constant, so the robot moves along a circular arc. The arc has a closed form, which is used in place of a numerical integrator.
-- **Parameters.** Wheel base, wheel radius, and limits on speed and acceleration. Every kinematic model keeps to its limits, so a controller cannot ask for an instant change. Decided (26 December 2026): a command that is too fast is slowed as a whole and [keeps its curve](core.md#the-velocity-command-velocitycommand).
+- **Parameters.** Wheel base, and limits on speed and acceleration, forward and in turning. Every kinematic model keeps to its limits, so a controller cannot ask for an instant change. Decided (26 December 2026): a command that is too fast is slowed as a whole and [keeps its curve](core.md#the-velocity-command-velocitycommand). A change that is too quick is shared out in the same way, so both speeds arrive together and no wheel goes too fast on the way.
 - **Limits.** Wheels never slip. Wheel slip appears only as noise in the odometry sensor.
-- **Follows.** Siegwart, Nourbakhsh and Scaramuzza, *Introduction to Autonomous Mobile Robots* (2011).
+- **Follows.** LaValle, *Planning Algorithms* (2006), section 13.1.2.2.
 
 ### Ackermann (`Ackermann`)
 
 A car: the front wheels steer and the robot cannot turn on the spot.
 
 - **How it works.** The kinematic bicycle model. The turn rate is the speed times the tangent of the steering angle, divided by the wheelbase. The steering angle moves toward its command at a limited rate.
-- **Parameters.** Wheelbase, maximum steering angle, steering rate, speed and acceleration limits.
+- **Parameters.** Wheelbase, maximum steering angle, steering rate, speed and acceleration limits. It has no limit on its turn, because its steering is that limit. Asked for a tighter turn than it can make, it makes its tightest.
 - **Limits.** Valid at low speed, where tyres do not slip sideways. It gives the planners and the Stanley tracker a robot with a minimum turning radius.
+- **Follows.** LaValle, *Planning Algorithms* (2006), section 13.1.2.1.
 
 ### Omni (`Omni`)
 

@@ -44,7 +44,7 @@ Robots drive through the world on a fixed clock: on two wheels, like a car, and 
 - [x] `feat(sim): add robots that drive in three ways`: step 3
 - [x] `feat(sim): step a simulation and report collisions`: steps 4 and 5
 - [x] `perf(sim): time a step`: step 6
-- [ ] `docs: record the clock and the robots`: step 7
+- [x] `docs: record the clock and the robots`: step 7
 
 ## Checks
 
@@ -55,7 +55,7 @@ Robots drive through the world on a fixed clock: on two wheels, like a car, and 
 
 ## Next step
 
-The sixth commit point: the sim page, the decisions and the other records.
+The full checks and the planted faults, then `finish-branch`.
 
 ## In progress
 
