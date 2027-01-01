@@ -39,8 +39,7 @@ A run can be written to a log, read back from any moment, run again and compared
 ## Commit points
 
 - [x] `feat(sim): let through the error of somebody's own robot`: step 1
-- [ ] `feat(sim): write a run to a log`: step 2
-- [ ] `feat(sim): read a log back from any moment`: step 3
+- [x] `feat(sim): write a run to a log and read it from any moment`: steps 2 and 3
 - [ ] `feat(sim): run a log again and compare two`: step 4
 - [ ] `feat(sim): add the runner`: step 5
 - [ ] `docs: record logs and the runner`: step 6
@@ -55,7 +54,7 @@ A run can be written to a log, read back from any moment, run again and compared
 
 ## Next step
 
-The second commit point: `record.rs` and `record/format.rs`.
+The next commit point: `rerun` and `compare` in `replay.rs`.
 
 ## In progress
 
@@ -75,6 +74,12 @@ Nothing.
   - `Simulation::run` waits for Python (0.6.0), which needs one call for many steps. In Rust a loop does it, and can look at each step.
   - `Error::Outside` and `Report::faults_on` join.
   - `field_of_view` and `gyroscope` stay: they say what they are.
+- 2027-01-01, as it was built:
+  - Steps 2 and 3 are one commit, since each test of the writing reads back what was written.
+  - The header's checksum stands before the header and not in the block with the world. There it could only be read once the number type was known, and a log of the other type passed for a damaged one.
+  - `Replay` has `was_cut_off()` and `verdict()` in place of `end`. A run that was stopped is neither cut off nor has it a verdict.
+  - The last step of each block has the true pose too, so reading on into a block and seeking there give the same frames.
+  - A number noted before the log begins is in it all the same.
 - 2027-01-01, measured with a trial on an Intel Xeon at 2.3 GHz: encoding the route's reports costs 0.44 µs a step, and gives 3.9 MB a minute.
 
 ## Tried and dropped

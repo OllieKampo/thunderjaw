@@ -159,7 +159,7 @@ pub enum Error {
         /// How long it was to be.
         duration: Duration,
     },
-    /// A run was to start with a simulation that has made steps.
+    /// A run or a log was to start with a simulation that has made steps.
     HasBegun {
         /// The time in it.
         time: Time,
@@ -189,6 +189,60 @@ pub enum Error {
         part: &'static str,
         /// What it is.
         value: f64,
+    },
+    /// A log was to begin for a run that has one.
+    IsRecorded,
+    /// A log was given another step than the next one.
+    NotTheNextStep {
+        /// When that one ends.
+        next: Time,
+        /// The time that it was given.
+        time: Time,
+    },
+    /// A robot or a sensor was added after a log began.
+    JoinedLate {
+        /// Its name.
+        name: String,
+    },
+    /// A log could not be written.
+    LogNotWritten {
+        /// What kind of trouble it was.
+        kind: std::io::ErrorKind,
+        /// What the system says of it.
+        reason: String,
+    },
+    /// A log could not be read.
+    LogNotRead {
+        /// What kind of trouble it was.
+        kind: std::io::ErrorKind,
+        /// What the system says of it.
+        reason: String,
+    },
+    /// Something was to be read as a log and is none.
+    NotALog,
+    /// A log was cut off before the first thing that can be read.
+    EndsTooSoon,
+    /// A log is in the format of another version.
+    OtherLogFormat {
+        /// The number of its format.
+        format: u32,
+        /// The one that this version reads.
+        reads: u32,
+        /// The version that wrote it, if it says so.
+        written_by: Option<String>,
+    },
+    /// The numbers in a log are of another type than what was asked for.
+    OtherNumbers {
+        /// Theirs, such as `f32`.
+        found: String,
+        /// The other one.
+        asked: &'static str,
+    },
+    /// A log was changed after it was written, by a fault of the disk or by
+    /// somebody.
+    Damaged {
+        /// Where, such as `the part that begins at 3 s`.
+        part: String,
     },
     /// A robot or a sensor of your own gave an error of its own. Make one with
     /// [`Error::outside`].
@@ -244,6 +298,7 @@ impl Error {
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let seconds = |time: &Time| (*time - Time::ZERO).as_secs::<f64>();
         match self {
             Self::Core(error) => error.fmt(f),
             Self::NoDirection => write!(
@@ -311,15 +366,12 @@ impl fmt::Display for Error {
                  at a place on it"
             ),
             Self::TooManySensors => write!(f, "a simulation holds up to 65,536 sensors"),
-            Self::EndsBeforeItBegins { from, to } => {
-                let seconds = |time: &Time| (*time - Time::ZERO).as_secs::<f64>();
-                write!(
-                    f,
-                    "what begins at {} s ends at that time or later, and not at {} s",
-                    seconds(from),
-                    seconds(to)
-                )
-            }
+            Self::EndsBeforeItBegins { from, to } => write!(
+                f,
+                "what begins at {} s ends at that time or later, and not at {} s",
+                seconds(from),
+                seconds(to)
+            ),
             Self::StoppedHalfway => write!(
                 f,
                 "an earlier step failed half way, so this simulation cannot go on: make a new one"
@@ -353,8 +405,8 @@ impl fmt::Display for Error {
             ),
             Self::HasBegun { time } => write!(
                 f,
-                "a run starts with a simulation that has made no step, and this one is at {} s",
-                (*time - Time::ZERO).as_secs::<f64>()
+                "a run and its log start before the first step, and this simulation is at {} s",
+                seconds(time)
             ),
             Self::NeverActs { time, last } => write!(
                 f,
@@ -377,6 +429,40 @@ impl fmt::Display for Error {
                 "a robot on wheels starts on the floor and upright, so the {part} of its start \
                  is zero, and not {value}"
             ),
+            Self::IsRecorded => write!(f, "a run writes one log, and this one has one"),
+            Self::NotTheNextStep { next, time } => write!(
+                f,
+                "a log takes in every step, and the next one ends at {} s, not at {} s",
+                seconds(next),
+                seconds(time)
+            ),
+            Self::JoinedLate { name } => write!(
+                f,
+                "a log names all robots and sensors as it begins, and `{name}` was added later"
+            ),
+            Self::LogNotWritten { reason, .. } => write!(f, "the log cannot be written: {reason}"),
+            Self::LogNotRead { reason, .. } => write!(f, "the log cannot be read: {reason}"),
+            Self::NotALog => write!(f, "this is no log, for it does not begin as one"),
+            Self::EndsTooSoon => write!(
+                f,
+                "the log was cut off before its first step, so there is nothing to read"
+            ),
+            Self::OtherLogFormat {
+                format,
+                reads,
+                written_by,
+            } => {
+                write!(f, "the log has the format {format}, ")?;
+                if let Some(version) = written_by {
+                    write!(f, "of Thunderjaw {version}, ")?;
+                }
+                write!(f, "and this version reads {reads}")
+            }
+            Self::OtherNumbers { found, asked } => write!(
+                f,
+                "the numbers in the log are {found}, and it was to be read as {asked}"
+            ),
+            Self::Damaged { part } => write!(f, "the log was damaged in {part}"),
             Self::Outside(OutsideError(error)) => write!(f, "{error}"),
         }
     }

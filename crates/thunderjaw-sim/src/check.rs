@@ -78,14 +78,16 @@ pub enum When {
 }
 
 /// How a run went: one result for each [`Check`], in their order.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", deny_unknown_fields)]
 pub struct Verdict<T: Float = f64> {
     /// The results. There are none if the scenario asks for nothing.
     pub results: Vec<CheckResult<T>>,
 }
 
 /// How one [`Check`] went.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", deny_unknown_fields)]
 pub struct CheckResult<T: Float = f64> {
     /// The name of the check.
     pub name: String,
@@ -99,7 +101,8 @@ pub struct CheckResult<T: Float = f64> {
 /// A value that decided a [`Check`].
 ///
 /// If several are equally good or bad, it is the first of them.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", deny_unknown_fields)]
 pub struct Measured<T: Float = f64> {
     /// The value. One that is not a number is outside every limit.
     pub value: T,

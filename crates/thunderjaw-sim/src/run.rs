@@ -1,8 +1,9 @@
 //! One run of a scenario, from its first step to its verdict.
 
 use crate::check::{Judge, Verdict};
-use crate::{Error, Report, Result, Scenario, Simulation};
+use crate::{Error, Keep, Recorder, Report, Result, Scenario, Simulation};
 use std::collections::VecDeque;
+use std::io::Write;
 use thunderjaw_core::{Action, Duration, Float, RobotId, Time};
 
 /// A [`Scenario`] that is played: the simulation, the script that tells its
@@ -57,6 +58,9 @@ pub struct Run<T: Float = f64> {
     script: VecDeque<(Time, RobotId, Action<T>)>,
     judge: Judge<T>,
     end: Time,
+    log: Option<Recorder<Box<dyn Write + Send>, T>>,
+    /// What was noted before the first step, for a log that starts after it.
+    first_notes: Vec<(String, T)>,
 }
 
 impl<T: Float> Run<T> {
@@ -123,18 +127,54 @@ impl<T: Float> Run<T> {
             end: Time::ZERO + duration,
             simulation,
             scenario,
+            log: None,
+            first_notes: Vec::new(),
         })
     }
 
+    /// Writes a log of the run from here on, to a file or to anything else
+    /// that takes bytes. A file needs no buffer round it, as
+    /// [`Recorder`] says.
+    ///
+    /// The log has the scenario in it, so it is enough to run all of it again.
+    /// That is why it has to begin before the first step.
+    /// [`close_log`](Self::close_log) closes it.
+    pub fn record(&mut self, to: impl Write + Send + 'static, keep: Keep) -> Result<()> {
+        if self.log.is_some() {
+            return Err(Error::IsRecorded);
+        }
+        let to: Box<dyn Write + Send> = Box::new(to);
+        let mut log = Recorder::new(to, keep, &self.simulation, Some(&self.scenario))?;
+        for (name, value) in &self.first_notes {
+            log.note(name, *value);
+        }
+        self.log = Some(log);
+        Ok(())
+    }
+
+    /// Writes what is left of the log and closes it, with the verdict if the
+    /// run [`is_over`](Self::is_over). If it is not, the log says that the run
+    /// was stopped. Without a log there is nothing to do.
+    ///
+    /// A run that is dropped does this too, and then nobody hears of an error.
+    pub fn close_log(&mut self) -> Result<()> {
+        let Some(log) = self.log.take() else {
+            return Ok(());
+        };
+        let verdict = self.is_over().then(|| self.verdict());
+        log.finish(verdict.as_ref()).map(drop)
+    }
+
     /// Gives out the orders of the script that are due, moves everything by
-    /// one step and measures for the checks.
+    /// one step, measures for the checks and writes the log.
     ///
     /// An order is due in the first step that begins at its time or later. It
     /// comes after what was sent since the last step, so of two for one robot
     /// the script's counts.
     ///
     /// A step after the end is refused. So is what [`Simulation::step`]
-    /// refuses.
+    /// refuses. If the log cannot be written, the step was made all the same,
+    /// and the run can go on without its log.
     pub fn step(&mut self) -> Result<&Report<T>> {
         if self.is_over() {
             return Err(Error::IsOver);
@@ -149,6 +189,10 @@ impl<T: Float> Run<T> {
         }
         self.simulation.step()?;
         self.judge.look(&self.simulation);
+        if let Some(log) = &mut self.log {
+            log.step(&self.simulation)
+                .inspect_err(|_| self.log = None)?;
+        }
         Ok(self.simulation.report())
     }
 
@@ -185,11 +229,17 @@ impl<T: Float> Run<T> {
     }
 
     /// Gives a number for the checks that ask for it by this name, as what it
-    /// is now. One that no check asks for changes nothing. It can also come
-    /// after the end, if it says something of the whole run.
+    /// is now. One that no check asks for is only for the log. It can also
+    /// come after the end, if it says something of the whole run.
     pub fn note(&mut self, name: &str, value: T) {
         let now = self.simulation.clock().now();
         self.judge.note(name, value, now);
+        if let Some(log) = &mut self.log {
+            log.note(name, value);
+        }
+        if now == Time::ZERO {
+            self.first_notes.push((name.to_owned(), value));
+        }
     }
 
     /// What is being played.
@@ -200,5 +250,12 @@ impl<T: Float> Run<T> {
     /// Everything as it is now.
     pub fn simulation(&self) -> &Simulation<T> {
         &self.simulation
+    }
+}
+
+impl<T: Float> Drop for Run<T> {
+    fn drop(&mut self) {
+        // There is nobody left to tell.
+        _ = self.close_log();
     }
 }

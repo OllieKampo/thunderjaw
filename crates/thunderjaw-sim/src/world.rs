@@ -117,7 +117,12 @@ impl World {
     /// no sense is refused.
     pub fn add<T: Float>(&mut self, solid: Solid<T>) -> Result<SolidId> {
         solid.validate()?;
-        let solid = solid.cast();
+        Ok(self.keep(solid.cast()))
+    }
+
+    /// Adds a solid that another world had, to the last bit. `cast` brings
+    /// its rotation to a length of 1 once more, which can change that bit.
+    pub(crate) fn keep(&mut self, solid: Solid<f64>) -> SolidId {
         let form = Form::of(&solid.shape);
         let (at, shape) = (form.place(&solid.at), form.shared());
         // Memory is full long before this is.
@@ -133,7 +138,7 @@ impl World {
             shadow,
             heights: (middle - up, middle + up),
         });
-        Ok(SolidId(id))
+        SolidId(id)
     }
 
     /// The solid with this number. None for the floor, and for a number that

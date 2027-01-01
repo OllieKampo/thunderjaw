@@ -1,4 +1,4 @@
-//! One number for the state of a whole simulation.
+//! One number for the state of a whole simulation, or for a part of a log.
 
 use crate::BodyState;
 use thunderjaw_core::{Float, Time};
@@ -14,15 +14,14 @@ impl Fingerprint {
         Self(0xcbf2_9ce4_8422_2325)
     }
 
-    /// The lowest byte first, on every platform.
-    fn bytes(&mut self, bytes: [u8; 8]) {
+    pub(crate) fn bytes(&mut self, bytes: &[u8]) {
         for byte in bytes {
-            self.0 = (self.0 ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3);
+            self.0 = (self.0 ^ u64::from(*byte)).wrapping_mul(0x100_0000_01b3);
         }
     }
 
     pub(crate) fn time(&mut self, time: Time) {
-        self.bytes(time.as_nanos().to_le_bytes());
+        self.bytes(&time.as_nanos().to_le_bytes());
     }
 
     /// Takes in the 16 numbers of a state: the rotation as x, y, z and w, the
@@ -37,7 +36,8 @@ impl Fingerprint {
         self.numbers(numbers);
     }
 
-    /// Takes in numbers one after the other, each as an `f64`.
+    /// Takes in numbers one after the other, each as an `f64` with its lowest
+    /// byte first.
     pub(crate) fn numbers<'a, T: Float>(&mut self, numbers: impl IntoIterator<Item = &'a T>) {
         for number in numbers {
             // The bits of a NaN may differ between platforms.
@@ -45,7 +45,7 @@ impl Fingerprint {
                 number if number.is_nan() => f64::NAN,
                 number => number,
             };
-            self.bytes(number.to_bits().to_le_bytes());
+            self.bytes(&number.to_bits().to_le_bytes());
         }
     }
 
@@ -67,7 +67,7 @@ mod tests {
         // By a second program, in Python, which also gives the value that is
         // published for `foobar`, 0x85944171f73967e8.
         let mut letters = Fingerprint::new();
-        letters.bytes(*b"thunderj");
+        letters.bytes(b"thunderj");
         assert_eq!(letters.number(), 0x2029_e088_26d7_6521);
         let mut time = Fingerprint::new();
         time.time(Time::from_nanos(1));

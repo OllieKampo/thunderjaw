@@ -14,6 +14,8 @@ authors.workspace = true
 # A scenario is a file, so reading and writing one is no choice.
 thunderjaw-core = { workspace = true, features = ["std", "serde"] }
 parry3d-f64.workspace = true
+# What a log holds. It has a written specification.
+postcard.workspace = true
 serde.workspace = true
 toml.workspace = true
 

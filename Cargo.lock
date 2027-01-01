@@ -3650,6 +3650,7 @@ version = "0.2.0"
 dependencies = [
  "criterion",
  "parry3d-f64",
+ "postcard",
  "serde",
  "serde_json",
  "thunderjaw-core",
