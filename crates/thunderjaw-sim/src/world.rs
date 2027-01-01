@@ -6,7 +6,6 @@ mod shadow;
 mod space;
 mod travel;
 
-use crate::error::finite;
 use crate::geom::{self, Form};
 use crate::{Error, Result};
 use cylinder::meet_cylinder;
@@ -16,6 +15,7 @@ use parry3d_f64::query::RayIntersection;
 use parry3d_f64::shape::{FeatureId, SharedShape};
 use shadow::Shadow;
 use std::fmt;
+use thunderjaw_core::checks::finite;
 use thunderjaw_core::{Float, Point, Point3, Shape, Solid, Vector3};
 
 pub use travel::Touch;

@@ -5,9 +5,9 @@
 //! wheel slips, which holds at the speeds of a robot indoors.
 
 use super::{BodyState, Robot};
-use crate::error::{above_zero, finite};
 use crate::{Error, Result, Touch, World};
 use std::f64::consts::FRAC_PI_2;
+use thunderjaw_core::checks::{above_zero, finite};
 use thunderjaw_core::{
     Action, Duration, Float, Solid, Transform2, Twist3, VelocityCommand, nalgebra,
 };
@@ -222,10 +222,10 @@ pub struct Limits<T: Float = f64> {
 
 impl<T: Float> Limits<T> {
     fn validate(&self) -> Result<()> {
-        above_zero("speed", self.speed)?;
-        above_zero("acceleration", self.acceleration)?;
-        above_zero("turn", self.turn)?;
-        above_zero("turn_acceleration", self.turn_acceleration)
+        above_zero("speed", &[self.speed])?;
+        above_zero("acceleration", &[self.acceleration])?;
+        above_zero("turn", &[self.turn])?;
+        Ok(above_zero("turn_acceleration", &[self.turn_acceleration])?)
     }
 
     /// The velocity after this many seconds on the way from one to another.
@@ -357,7 +357,7 @@ impl<T: Float> Drive<T> for DiffDrive<T> {
     }
 
     fn validate(&self) -> Result<()> {
-        above_zero("wheel_base", self.wheel_base)?;
+        above_zero("wheel_base", &[self.wheel_base])?;
         self.limits.validate()
     }
 
@@ -437,8 +437,8 @@ impl<T: Float> Drive<T> for Ackermann<T> {
     }
 
     fn validate(&self) -> Result<()> {
-        above_zero("wheel_base", self.wheel_base)?;
-        above_zero("max_steer", self.max_steer)?;
+        above_zero("wheel_base", &[self.wheel_base])?;
+        above_zero("max_steer", &[self.max_steer])?;
         // By the type's own number, for the nearest f32 is beyond the quarter.
         if self.max_steer.to_f64() >= FRAC_PI_2 {
             return Err(Error::Core(thunderjaw_core::Error::OutOfRange {
@@ -448,9 +448,9 @@ impl<T: Float> Drive<T> for Ackermann<T> {
                 valid: "less than a quarter turn",
             }));
         }
-        above_zero("steer_rate", self.steer_rate)?;
-        above_zero("speed", self.speed)?;
-        above_zero("acceleration", self.acceleration)
+        above_zero("steer_rate", &[self.steer_rate])?;
+        above_zero("speed", &[self.speed])?;
+        Ok(above_zero("acceleration", &[self.acceleration])?)
     }
 
     fn check(&self, order: &VelocityCommand<T>) -> Result<()> {

@@ -8,7 +8,7 @@
 
 use super::{Scene, Sensor, SensorFrame};
 use crate::Result;
-use crate::error::{finite, possible, zero_or_more};
+use thunderjaw_core::checks::{finite, possible, zero_or_more};
 use thunderjaw_core::{Float, Matrix, Odometry, Rng, Transform3, Twist3, Vector3};
 
 /// Counts the turns of the wheels and adds them up, so its error grows with
@@ -166,10 +166,10 @@ impl<T: Float> Sensor<T> for WheelOdometry<T> {
 
     fn validate(&self) -> Result<()> {
         let noise = &self.noise;
-        zero_or_more("distance_per_metre", noise.distance_per_metre)?;
-        zero_or_more("distance_per_radian", noise.distance_per_radian)?;
-        zero_or_more("turn_per_metre", noise.turn_per_metre)?;
-        zero_or_more("turn_per_radian", noise.turn_per_radian)?;
+        zero_or_more("distance_per_metre", &[noise.distance_per_metre])?;
+        zero_or_more("distance_per_radian", &[noise.distance_per_radian])?;
+        zero_or_more("turn_per_metre", &[noise.turn_per_metre])?;
+        zero_or_more("turn_per_radian", &[noise.turn_per_radian])?;
         for (part, error) in [
             ("radius_error", self.radius_error),
             ("base_error", self.base_error),

@@ -61,6 +61,14 @@ pub use data::{DepthImage, JointCommand, JointState, LaserScan, Path, PointCloud
 pub use data::{Measurement, Reading};
 pub use data::{Odometry, TrackId, TrackedObject, VelocityCommand};
 pub use error::{Error, Result};
+
+/// What Thunderjaw's other crates check their numbers with, so that all of
+/// them refuse the same mistake in the same words. It is no part of what this
+/// crate promises, and may change with any release.
+#[doc(hidden)]
+pub mod checks {
+    pub use crate::error::{above_zero, finite, possible, zero_or_more};
+}
 #[cfg(feature = "alloc")]
 pub use frame::FrameTree;
 pub use frame::{FrameId, Framed, Stamped};

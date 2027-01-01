@@ -1,8 +1,8 @@
 //! A GPS receiver: where it is, give or take a few metres.
 
 use super::{Scene, Sensor, SensorFrame};
-use crate::error::{finite, possible, zero_or_more};
 use crate::{Error, Result};
+use thunderjaw_core::checks::{finite, possible, zero_or_more};
 use thunderjaw_core::{Float, Matrix, Point3, PositionFix, Rng, Time, Vector3};
 
 /// A GPS receiver, which gives the place of its antenna in the world.
@@ -127,7 +127,12 @@ impl<T: Float> Outage<T> {
                 finite("high", high.coords.as_slice())?;
                 let size = high - low;
                 let some = |size| size >= T::zero();
-                possible("high - low", size.as_slice(), some, "zero or more")
+                Ok(possible(
+                    "high - low",
+                    size.as_slice(),
+                    some,
+                    "zero or more",
+                )?)
             }
         }
     }
@@ -142,8 +147,8 @@ impl<T: Float> Sensor<T> for Gps<T> {
     }
 
     fn validate(&self) -> Result<()> {
-        zero_or_more("level_noise", self.level_noise)?;
-        zero_or_more("height_noise", self.height_noise)?;
+        zero_or_more("level_noise", &[self.level_noise])?;
+        zero_or_more("height_noise", &[self.height_noise])?;
         self.outages.iter().try_for_each(Outage::validate)
     }
 

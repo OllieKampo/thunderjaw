@@ -1,7 +1,7 @@
 //! Time in a simulation, and how fast it passes for who is watching.
 
-use crate::error::above_zero;
 use crate::{Error, Result};
+use thunderjaw_core::checks::above_zero;
 use thunderjaw_core::{ClockCommand, Duration, Time};
 
 /// The time in a simulation, counted in whole steps, so that it never
@@ -73,7 +73,7 @@ impl Clock {
     /// # Ok::<(), thunderjaw_sim::Error>(())
     /// ```
     pub fn steps_between(&self, hz: f64) -> Result<i64> {
-        above_zero("hz", hz)?;
+        above_zero("hz", &[hz])?;
         let fastest = 1e9 / self.step.as_nanos() as f64;
         let steps = fastest / hz;
         let (fewer, more) = (steps.floor(), steps.floor() + 1.0);

@@ -1,13 +1,13 @@
 //! How far a body gets on its way, and what stops it.
 
 use super::{SolidId, World};
-use crate::error::finite;
 use crate::geom::{self, Form};
 use crate::{Error, Result};
 use parry3d_f64::bounding_volume::BoundingVolume;
 use parry3d_f64::math::Pose;
 use parry3d_f64::query::{self, ClosestPoints};
 use parry3d_f64::shape::Shape as ParryShape;
+use thunderjaw_core::checks::finite;
 use thunderjaw_core::{Duration, Float, Point3, Shape, Solid, Transform3, Twist3, Vector3};
 
 /// How exactly the place is found where something stops a body, in metres.

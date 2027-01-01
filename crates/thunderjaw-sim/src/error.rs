@@ -2,7 +2,7 @@
 
 use crate::SolidId;
 use std::fmt;
-use thunderjaw_core::{Duration, Float, RobotId, Time};
+use thunderjaw_core::{Duration, RobotId, Time};
 
 /// What a function of this crate gives when it can fail.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
@@ -187,52 +187,4 @@ impl From<thunderjaw_core::Error> for Error {
     fn from(error: thunderjaw_core::Error) -> Self {
         Self::Core(error)
     }
-}
-
-/// Refuses NaN and infinity, and says where it was.
-pub(crate) fn finite<T: Float>(part: &'static str, numbers: &[T]) -> Result<()> {
-    match numbers.iter().position(|value| !value.is_finite()) {
-        None => Ok(()),
-        Some(place) => Err(Error::Core(thunderjaw_core::Error::NotFinite {
-            part,
-            place: place + 1,
-            value: numbers[place].to_f64(),
-        })),
-    }
-}
-
-/// Refuses a finite number that cannot be where it is, and says where it was.
-pub(crate) fn possible<T: Float>(
-    part: &'static str,
-    numbers: &[T],
-    can_be: impl Fn(T) -> bool,
-    valid: &'static str,
-) -> Result<()> {
-    let wrong = |&value: &T| value.is_finite() && !can_be(value);
-    match numbers.iter().position(wrong) {
-        None => Ok(()),
-        Some(place) => Err(Error::Core(thunderjaw_core::Error::OutOfRange {
-            part,
-            place: place + 1,
-            value: numbers[place].to_f64(),
-            valid,
-        })),
-    }
-}
-
-/// Refuses a setting that is not finite, or not above zero.
-pub(crate) fn above_zero<T: Float>(part: &'static str, number: T) -> Result<()> {
-    finite(part, &[number])?;
-    possible(part, &[number], |number| number > T::zero(), "above zero")
-}
-
-/// Refuses a setting that is not finite, or below zero.
-pub(crate) fn zero_or_more<T: Float>(part: &'static str, number: T) -> Result<()> {
-    finite(part, &[number])?;
-    possible(
-        part,
-        &[number],
-        |number| number >= T::zero(),
-        "zero or more",
-    )
 }

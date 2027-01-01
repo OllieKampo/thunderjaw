@@ -1,10 +1,10 @@
 //! The world, the robots in it, their sensors and the clock, and the step that
 //! moves them.
 
-use crate::error::finite;
 use crate::fingerprint::Fingerprint;
 use crate::sensor::{Mounted, Running, Scene, SensorFrame};
 use crate::{BodyState, Clock, Error, Result, Robot, Sensor, SensorId, SolidId, Touch, World};
+use thunderjaw_core::checks::finite;
 use thunderjaw_core::{
     Action, Duration, Float, FrameId, FrameTree, Measurement, Reading, Rng, RobotId, Stamped, Time,
     Transform3,

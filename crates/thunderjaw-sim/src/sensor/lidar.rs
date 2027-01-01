@@ -2,7 +2,7 @@
 
 use super::{Scene, Sensor};
 use crate::Result;
-use crate::error::{above_zero, finite, possible, zero_or_more};
+use thunderjaw_core::checks::{above_zero, finite, possible, zero_or_more};
 use thunderjaw_core::{Duration, Float, LaserScan, Rng, Vector3, nalgebra};
 
 /// A flat lidar, whose beams lie in the plane of its x and y axes.
@@ -127,8 +127,8 @@ impl<T: Float> Sensor<T> for Lidar2<T> {
     type State = ();
 
     fn validate(&self) -> Result<()> {
-        above_zero("beams", f64::from(self.beams))?;
-        above_zero("field_of_view", self.field_of_view)?;
+        above_zero("beams", &[f64::from(self.beams)])?;
+        above_zero("field_of_view", &[self.field_of_view])?;
         let widest = T::two_pi() + T::lit(ALL_ROUND);
         let some = |angle| angle <= widest;
         possible(
@@ -137,7 +137,7 @@ impl<T: Float> Sensor<T> for Lidar2<T> {
             some,
             "at most a whole turn",
         )?;
-        zero_or_more("min_range", self.min_range)?;
+        zero_or_more("min_range", &[self.min_range])?;
         finite("max_range", &[self.max_range])?;
         let further = |range| range > self.min_range;
         possible(
@@ -146,7 +146,7 @@ impl<T: Float> Sensor<T> for Lidar2<T> {
             further,
             "more than `min_range`",
         )?;
-        zero_or_more("range_noise", self.range_noise)
+        Ok(zero_or_more("range_noise", &[self.range_noise])?)
     }
 
     fn sense(
