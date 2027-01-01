@@ -51,7 +51,7 @@ A robot carries wheel odometry, an IMU, a GPS and a 2D lidar. Each reads the tru
 - [x] `feat(core): hold a reading of any sensor in one type`: step 1
 - [x] `feat(sim): mount sensors on a robot, and the GPS`: step 2
 - [x] `feat(sim): add wheel odometry`: step 3
-- [ ] `feat(sim): add the IMU`: step 4
+- [x] `feat(sim): add the IMU`: step 4
 - [ ] `feat(sim): add the 2D lidar`: step 5
 - [ ] `perf(sim): time each sensor`: step 6
 - [ ] `docs: record the sensors`: step 7
@@ -60,11 +60,11 @@ A robot carries wheel odometry, an IMU, a GPS and a 2D lidar. Each reads the tru
 
 - Readings are in the sensor's own frame, the wheels' where the robot started, the GPS's in `world`. SI units, +9.81 along z at rest.
 - The closed forms in the tests share no code with the crate.
-- Every test in both types, the long ones by hand. Deliberate faults.
+- Tests in both types, long ones by hand. Deliberate faults.
 
 ## Next step
 
-Step 4: `Imu` in `sensor/imu.rs`.
+Step 5: `Lidar2` in `sensor/lidar.rs`.
 
 ## In progress
 
@@ -78,6 +78,7 @@ Nothing.
 - 2027-01-01, a proposal: the wheels report no variance where there is no error, as `Odometry` says. The trial code added 1e-6 everywhere, for filters that cannot do without. Such a floor belongs in the filter.
 - 2027-01-01, a proposal: the first reading comes one interval after mounting, so an average has something to be over.
 - 2027-01-01, a proposal: an IMU that nobody has set up is like a small real chip. The noise and the offsets are those of Bosch's BMI088 (data sheet 1.3, tables 4 and 5). That sheet does not say how the bias wanders, so this comes from the sensor file of the EuRoC data set (ADIS16448).
+- 2027-01-01: the IMU works out its turns in `f64` for both types. In `f32` their roundings added up to a tilt, and the speed was off by 0.65 cm/s after a minute in place of 0.001.
 - 2027-01-01, a proposal: the fingerprint leaves readings out. The report has them, and the log will keep each one.
 
 ## Tried and dropped

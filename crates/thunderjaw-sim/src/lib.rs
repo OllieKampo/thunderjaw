@@ -8,8 +8,8 @@
 //!   a [`Drive`]: a [`DiffDrive`], an [`Ackermann`] or an [`Omni`], or one of
 //!   your own. Its [`BodyState`] is where it truly is.
 //! - A [`Sensor`] is mounted on a robot and reads the truth with errors like
-//!   those of a real one. So far there are [`WheelOdometry`] and a [`Gps`]. One
-//!   of your own gets a [`Scene`] to look at.
+//!   those of a real one. So far there are [`WheelOdometry`], an [`Imu`] and
+//!   a [`Gps`]. One of your own gets a [`Scene`] to look at.
 //! - A [`Simulation`] moves the robots through the world, step by step. Each
 //!   step gives a [`Report`], with every [`Collision`] that began in it and
 //!   what the sensors read.
@@ -33,7 +33,7 @@ mod world;
 pub use clock::{Clock, Pacer};
 pub use error::{Error, Result};
 pub use robot::{Ackermann, BodyState, DiffDrive, Drive, Kinematic, Limits, Omni, Robot};
-pub use sensor::{Gps, OdometryNoise, Outage, WheelOdometry};
+pub use sensor::{Gps, Imu, OdometryNoise, Outage, WheelOdometry};
 pub use sensor::{Scene, Sensor, SensorFrame, SensorId};
 pub use simulation::{Collision, Report, Simulation};
 pub use world::{RayHit, SolidId, Touch, World};

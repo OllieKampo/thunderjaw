@@ -2,10 +2,12 @@
 //! is mounted on a robot.
 
 mod gps;
+mod imu;
 mod odometry;
 
 use crate::{BodyState, Result, Robot, World};
 pub use gps::{Gps, Outage};
+pub use imu::Imu;
 pub use odometry::{OdometryNoise, WheelOdometry};
 use std::fmt;
 use std::marker::PhantomData;
