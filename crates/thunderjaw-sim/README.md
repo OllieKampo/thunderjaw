@@ -20,7 +20,7 @@ fn main() -> thunderjaw_sim::Result<()> {
     let body = Solid::block([0.4, 0.3, 0.2], 0.0, 0.0, 0.0);
     let rover = Kinematic::new(DiffDrive::default(), body, Transform2::identity())?;
 
-    let mut simulation = Simulation::new(world, Duration::from_millis(2))?;
+    let mut simulation = Simulation::new(world, Duration::from_millis(2), 1)?;
     let rover = simulation.add_robot("rover", rover)?;
 
     // It is to go ahead at 1 m/s, and runs into the crate.

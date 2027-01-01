@@ -33,7 +33,7 @@ fn wheels<T: Float>(x: f64, y: f64) -> Kinematic<DiffDrive<T>, T> {
 
 /// An empty world with one robot at its origin.
 fn with_one() -> (Simulation, RobotId) {
-    let mut simulation = Simulation::new(World::new(), STEP).expect("it is a step");
+    let mut simulation = Simulation::new(World::new(), STEP, 1).expect("it is a step");
     let id = simulation.add_robot("rover", wheels(0.0, 0.0));
     (simulation, id.expect("it fits"))
 }
@@ -121,7 +121,8 @@ fn every_robot_has_a_frame_at_its_pose() {
 /// Robots of all three kinds on the floor of a full world, as far as they
 /// find room.
 fn crowd<T: Float>(count: usize) -> Simulation<T> {
-    let mut simulation = Simulation::new(some_world::<T>(3, 80, 12.0), STEP).expect("it is a step");
+    let mut simulation =
+        Simulation::new(some_world::<T>(3, 80, 12.0), STEP, 1).expect("it is a step");
     let mut rng = Rng::new(3).named("starts");
     for _ in 0..1000 {
         if simulation.robots().len() == count {
@@ -216,14 +217,14 @@ fn an_order_that_differs_in_its_last_bit_shows_in_the_fingerprint() {
 #[test]
 fn what_is_refused_changes_nothing() {
     for step in [Duration::ZERO, Duration::from_millis(-1)] {
-        let refused = Simulation::<f64>::new(World::new(), step).err();
+        let refused = Simulation::<f64>::new(World::new(), step, 1).err();
         assert_eq!(refused, Some(Error::NotAStep { step }));
     }
 
     let mut world = World::new();
     let wall = world.add(Solid::block([0.2, 4.0, 1.0], 3.0, 0.0, 0.0));
     let wall = wall.expect("it makes sense");
-    let mut simulation = Simulation::new(world, STEP).expect("it is a step");
+    let mut simulation = Simulation::new(world, STEP, 1).expect("it is a step");
     let rover = simulation.add_robot("rover", wheels(0.0, 0.0));
     let rover = rover.expect("it fits");
     let car: Kinematic<Ackermann> =

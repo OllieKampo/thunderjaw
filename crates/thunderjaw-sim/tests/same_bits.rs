@@ -165,7 +165,7 @@ fn place_one<D: Drive<T> + Copy + 'static, T: Float>(
 /// one of them every 40 ms.
 fn a_run<T: Float>() -> Vec<(&'static str, u64)> {
     let world = some_world::<T>(1, 80, 12.0);
-    let mut simulation = Simulation::new(world, Duration::from_millis(2)).expect("it is a step");
+    let mut simulation = Simulation::new(world, Duration::from_millis(2), 1).expect("it is a step");
     let mut rng = Rng::new(1).named("robots");
     for i in 0..4 {
         let names = ["wheels", "car", "omni"].map(|name| format!("{name} {i}"));
