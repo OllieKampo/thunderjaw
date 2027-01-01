@@ -55,7 +55,7 @@ where
     D::State: 'static,
 {
     let robot = Kinematic::new(drive, body.cast(), start.cast()).expect("it makes sense");
-    let mut simulation = Simulation::new(world, step).expect("it is a step");
+    let mut simulation = Simulation::new(world, step, 1).expect("it is a step");
     let id = simulation.add_robot("rover", robot);
     (simulation, id.expect("it fits"))
 }

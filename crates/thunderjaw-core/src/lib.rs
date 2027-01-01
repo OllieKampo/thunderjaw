@@ -23,6 +23,7 @@
 //!   and `PointCloud` are what its sensors give, and a [`TrackedObject`] is
 //!   what a tracker makes of them. `JointState` and `JointCommand` are about
 //!   its joints. Each has a `validate` that says what is wrong with a value.
+//!   A `Reading` is one of any sensor.
 //! - [`Occupancy`] is what planners ask a world or a map: whether a place or
 //!   a way is free, and how far it is to the nearest obstacle. An
 //!   `OccupancyCheck` tests whether the answers of a map fit together.
@@ -56,8 +57,18 @@ pub use data::{Action, ClockCommand, Command, RobotId};
 pub use data::{CameraIntrinsics, Detection, ImuNoise, ImuSample, PositionFix};
 #[cfg(feature = "alloc")]
 pub use data::{DepthImage, JointCommand, JointState, LaserScan, Path, PointCloud};
+#[cfg(feature = "alloc")]
+pub use data::{Measurement, Reading};
 pub use data::{Odometry, TrackId, TrackedObject, VelocityCommand};
 pub use error::{Error, Result};
+
+/// What Thunderjaw's other crates check their numbers with, so that all of
+/// them refuse the same mistake in the same words. It is no part of what this
+/// crate promises, and may change with any release.
+#[doc(hidden)]
+pub mod checks {
+    pub use crate::error::{above_zero, finite, possible, zero_or_more};
+}
 #[cfg(feature = "alloc")]
 pub use frame::FrameTree;
 pub use frame::{FrameId, Framed, Stamped};

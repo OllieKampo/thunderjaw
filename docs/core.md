@@ -15,6 +15,7 @@ time.rs          Time, Duration (nanosecond counts)
 noise.rs         Rng (seeded ChaCha8), Gaussian<N>: mean and covariance, also the filters' state; sampling helpers
 data/
 ├── motion.rs    Odometry, VelocityCommand (forward, sideways, up, turn rate; shared by trackers, local planner and gym), Path
+├── reading.rs   Reading: one reading of any sensor, and Measurement, the way back to its own type (0.2.0)
 ├── sensing.rs   ImuSample, ImuNoise, PositionFix, Detection, TrackedObject and TrackId, LaserScan, CameraIntrinsics, DepthImage, PointCloud, RangeBearing (0.3.0)
 ├── joints.rs    JointState, JointCommand, FootContacts (0.6.0)
 ├── command.rs   Command, Action, ClockCommand and RobotId (0.2.0); here so link needs only core (decided)
@@ -40,6 +41,7 @@ The simulator and the algorithm crates never import each other, so everything th
 | `Detection` | A measured target position with its covariance | `sim`, `cloud` | `tracking` |
 | `TrackedObject` | A followed target's id, position and velocity, with their covariance | `tracking` | `planning`, `nav` |
 | `LaserScan` | Ranges at even angular steps | `sim` | `mapping`, `slam` |
+| `Reading` | One reading of any sensor, or a list of numbers from one that `core` does not know (0.2.0) | `sim` | Logs, `link`, the app |
 | `DepthImage` | The depth at each pixel, with the camera's `CameraIntrinsics` | `sim` | `cloud` |
 | `RangeBearing` | Range and bearing to a known landmark, with their noise (0.3.0) | `sim` | `filters` |
 | `PointCloud` | Points with optional normals, intensities and ages, and where the sensor was | `sim`, `cloud` | `cloud`, `mapping`, `slam` |
@@ -108,14 +110,16 @@ pub trait Tracker<T: Float = f64>: Send + Sync {
 }
 
 // thunderjaw-sim: the type holds a sensor's settings and nothing else. What it remembers is its State
-// (decided 22 December 2026). Noise and faults come from the generators it is handed.
+// (decided 22 December 2026). Noise comes from the generator it is handed, and faults of its own will come from
+// another one (0.3.0). `follow` is called after every step, and `sense` when a reading is due.
 pub trait Sensor<T: Float = f64>: Send {
     type Output: Measurement<T>;
     type State: Default + Send;
     fn frame(&self) -> SensorFrame;
+    fn validate(&self) -> Result<()>;
     fn start(&self, scene: &Scene<T>, noise: &mut Rng) -> Result<Self::State>;
-    fn sense(&self, state: &mut Self::State, scene: &Scene<T>, noise: &mut Rng, faults: Option<&mut Rng>)
-        -> Result<Option<Self::Output>>;
+    fn follow(&self, state: &mut Self::State, scene: &Scene<T>, noise: &mut Rng) -> Result<()>;
+    fn sense(&self, state: &mut Self::State, scene: &Scene<T>, noise: &mut Rng) -> Result<Option<Self::Output>>;
 }
 
 // thunderjaw-gym
@@ -185,6 +189,7 @@ Plain values with public fields, in the units, frames and orders of the [convent
 - **Checks (decided 27 December 2026).** The fields are public, so a value that a program made may hold anything. `validate` says what is wrong with one: the part, the place in it, what is there and what is valid. A function that needs a sound value calls it first, and a stored value goes through it as it is read. It refuses a number that is not finite, a matrix that is no covariance, lists that do not have one entry for each point, pixel, pose or joint, and a noise, a sweep or a focal length that makes no sense.
 - **Ranges (decided 27 December 2026).** A range is a distance from the shortest to the longest that the sensor can measure, or one of three values: infinity where nothing was hit, minus infinity where it was too near, and NaN where the reading was lost. Any other number is refused. Many drivers give 0 for a lost beam, and that would be a wall at the sensor. A depth image has no limits, so its depths only have to be above zero.
 - **Scans.** A beam has an `angle`, positive anticlockwise from the sensor's x axis, and an `age`, how long before the scan's own time it was taken. The last beam is taken at that time.
+- **Readings.** A log, a message or a robot with several sensors holds readings of different types in one list, and `Reading` is the type of such a list. `Measurement` gives each back as the type that it was. It is closed to other crates, and a sensor of your own gives one of the shared types or a list of numbers. New kinds join at the end, since a log and a message hold the place of a kind and not its name.
 - **Cameras.** `ray` gives where something is that a pixel shows at a depth of one metre, in the camera's frame. A depth is measured along the camera's x axis and not along the ray, so a flat wall straight ahead has one depth.
 - **To another frame.** `to_parent` moves a `Detection` with its covariance, and a `PointCloud` with its normals and the place it was seen from. It counts the pose as certain. A cloud goes by a matrix, which took a sixth less time than the quaternion for 100,000 points in `f64`, and a quarter less in `f32`.
 - **Joints.** A `JointState` leaves its velocities or its efforts empty where they were not measured. A `JointCommand` can be matched without a last arm for the rest, so a driver that does not know a new kind does not compile.

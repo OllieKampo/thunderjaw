@@ -2,7 +2,7 @@
 
 use crate::SolidId;
 use std::fmt;
-use thunderjaw_core::{Duration, Float, RobotId};
+use thunderjaw_core::{Duration, RobotId, Time};
 
 /// What a function of this crate gives when it can fail.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
@@ -72,6 +72,27 @@ pub enum Error {
     },
     /// A robot was added to as many as a [`RobotId`] can tell apart.
     TooManyRobots,
+    /// A sensor is to read at a rate that is more than 5% off every rate that
+    /// fits the step.
+    NotARate {
+        /// How many times a second.
+        hz: f64,
+        /// The nearest rate below it that fits.
+        below: f64,
+        /// The nearest one above. None if it is above one reading a step.
+        above: Option<f64>,
+    },
+    /// A sensor of the whole robot was given a place on it.
+    HasNoPlace,
+    /// A sensor was mounted beside as many as a report can tell apart.
+    TooManySensors,
+    /// Something is to end at an earlier time than that at which it begins.
+    EndsBeforeItBegins {
+        /// When it is to begin.
+        from: Time,
+        /// When it is to end.
+        to: Time,
+    },
     /// A step failed before this one, so some robots moved and others did
     /// not.
     StoppedHalfway,
@@ -122,6 +143,31 @@ impl fmt::Display for Error {
                 solid.as_u32()
             ),
             Self::TooManyRobots => write!(f, "a simulation holds up to 65,536 robots"),
+            Self::NotARate { hz, below, above } => {
+                write!(
+                    f,
+                    "a sensor reads every so many whole steps, so at {below} Hz "
+                )?;
+                match above {
+                    Some(above) => write!(f, "or {above} Hz, and {hz} Hz is not near to either"),
+                    None => write!(f, "at the most, and {hz} Hz is more"),
+                }
+            }
+            Self::HasNoPlace => write!(
+                f,
+                "this sensor is of the whole robot, so it is mounted with the identity and not \
+                 at a place on it"
+            ),
+            Self::TooManySensors => write!(f, "a simulation holds up to 65,536 sensors"),
+            Self::EndsBeforeItBegins { from, to } => {
+                let seconds = |time: &Time| (*time - Time::ZERO).as_secs::<f64>();
+                write!(
+                    f,
+                    "what begins at {} s ends at that time or later, and not at {} s",
+                    seconds(from),
+                    seconds(to)
+                )
+            }
             Self::StoppedHalfway => write!(
                 f,
                 "an earlier step failed half way, so this simulation cannot go on: make a new one"
@@ -141,30 +187,4 @@ impl From<thunderjaw_core::Error> for Error {
     fn from(error: thunderjaw_core::Error) -> Self {
         Self::Core(error)
     }
-}
-
-/// Refuses NaN and infinity, and says where it was.
-pub(crate) fn finite<T: Float>(part: &'static str, numbers: &[T]) -> Result<()> {
-    match numbers.iter().position(|value| !value.is_finite()) {
-        None => Ok(()),
-        Some(place) => Err(Error::Core(thunderjaw_core::Error::NotFinite {
-            part,
-            place: place + 1,
-            value: numbers[place].to_f64(),
-        })),
-    }
-}
-
-/// Refuses a setting that is not finite, or not above zero.
-pub(crate) fn above_zero<T: Float>(part: &'static str, number: T) -> Result<()> {
-    finite(part, &[number])?;
-    if number > T::zero() {
-        return Ok(());
-    }
-    Err(Error::Core(thunderjaw_core::Error::OutOfRange {
-        part,
-        place: 1,
-        value: number.to_f64(),
-        valid: "above zero",
-    }))
 }

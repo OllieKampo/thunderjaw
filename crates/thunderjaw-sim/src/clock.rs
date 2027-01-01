@@ -1,6 +1,7 @@
 //! Time in a simulation, and how fast it passes for who is watching.
 
 use crate::{Error, Result};
+use thunderjaw_core::checks::above_zero;
 use thunderjaw_core::{ClockCommand, Duration, Time};
 
 /// The time in a simulation, counted in whole steps, so that it never
@@ -21,6 +22,9 @@ pub struct Clock {
     step: Duration,
     steps: i64,
 }
+
+/// The share by which the rate of a sensor may move so that it fits.
+const MOVES_BY: f64 = 0.05;
 
 impl Clock {
     /// A clock that stands at zero. A step that does not go forward is
@@ -45,6 +49,48 @@ impl Clock {
     /// The time after those steps.
     pub fn now(&self) -> Time {
         Time::ZERO + self.step * self.steps
+    }
+
+    /// How many steps it is from one reading of a sensor to the next, for one
+    /// that reads this many times a second.
+    ///
+    /// It is a whole number, so the rate moves to the nearest that fits. One
+    /// that would move by more than 5% is refused.
+    ///
+    /// ```
+    /// use thunderjaw_core::Duration;
+    /// use thunderjaw_sim::Clock;
+    ///
+    /// let clock = Clock::new(Duration::from_millis(5))?;
+    /// assert_eq!(clock.steps_between(10.0)?, 20);
+    /// // 30 Hz becomes 28.6 Hz.
+    /// assert_eq!(clock.steps_between(30.0)?, 7);
+    /// assert_eq!(
+    ///     clock.steps_between(150.0).unwrap_err().to_string(),
+    ///     "a sensor reads every so many whole steps, so at 100 Hz or 200 Hz, \
+    ///      and 150 Hz is not near to either"
+    /// );
+    /// # Ok::<(), thunderjaw_sim::Error>(())
+    /// ```
+    pub fn steps_between(&self, hz: f64) -> Result<i64> {
+        above_zero("hz", &[hz])?;
+        let fastest = 1e9 / self.step.as_nanos() as f64;
+        let steps = fastest / hz;
+        let (fewer, more) = (steps.floor(), steps.floor() + 1.0);
+        // How much too fast it is with fewer steps, and too slow with more.
+        let (fast, slow) = (steps / fewer - 1.0, 1.0 - steps / more);
+        let (nearest, off) = match fast <= slow {
+            true => (fewer, fast),
+            false => (more, slow),
+        };
+        if off > MOVES_BY {
+            return Err(Error::NotARate {
+                hz,
+                below: fastest / more,
+                above: (fewer > 0.0).then_some(fastest / fewer),
+            });
+        }
+        Ok(nearest as i64)
     }
 
     /// Counts one more step. A simulation does so by itself.
@@ -154,7 +200,8 @@ impl Default for Pacer {
 #[cfg(test)]
 mod tests {
     use super::{Clock, Pacer};
-    use thunderjaw_core::{ClockCommand, Duration, Time};
+    use crate::Error;
+    use thunderjaw_core::{ClockCommand, Duration, Rng, Time};
 
     fn clock(millis: i64) -> Clock {
         Clock::new(Duration::from_millis(millis)).expect("it is a step")
@@ -181,6 +228,75 @@ mod tests {
             assert_eq!(text, expected);
         }
         assert!(Clock::new(Duration::from_nanos(1)).is_ok());
+    }
+
+    #[test]
+    fn a_sensor_reads_at_the_nearest_rate_that_fits() {
+        let mut rng = Rng::new(1);
+        let (mut fitted, mut refused) = (0, 0);
+        for _ in 0..10_000 {
+            let nanos = 1 + rng.below(50_000_000) as i64;
+            let clock = Clock::new(Duration::from_nanos(nanos)).expect("it is a step");
+            let rate = |steps: i64| 1e9 / (nanos * steps) as f64;
+            // From a little above one reading a step down to one in 50.
+            let some: f64 = rng.uniform();
+            let hz = rate(50) + 1.2 * rate(1) * some * some * some;
+            let off = |steps: i64| (rate(steps) / hz - 1.0).abs();
+            let nearest = (1..100).min_by(|a, b| off(*a).total_cmp(&off(*b)));
+            let nearest = nearest.expect("there are some");
+            match clock.steps_between(hz) {
+                Ok(steps) => {
+                    assert_eq!(steps, nearest, "{hz} Hz in steps of {nanos} ns");
+                    assert!(off(steps) <= 0.05 + 1e-12);
+                    fitted += 1;
+                }
+                Err(Error::NotARate {
+                    hz: found,
+                    below,
+                    above,
+                }) => {
+                    assert!(
+                        off(nearest) > 0.05 - 1e-12,
+                        "{hz} Hz in steps of {nanos} ns"
+                    );
+                    // The two that it names lie on both sides, with none that
+                    // fits between them.
+                    let steps = (1..100).find(|steps| rate(*steps) <= hz);
+                    let steps = steps.expect("there is one below");
+                    assert_eq!(found, hz);
+                    assert!((below / rate(steps) - 1.0).abs() < 1e-12);
+                    match above {
+                        Some(above) => assert!((above / rate(steps - 1) - 1.0).abs() < 1e-12),
+                        None => assert_eq!(steps, 1),
+                    }
+                    refused += 1;
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+        assert!(fitted > 3000 && refused > 1000, "{fitted} and {refused}");
+    }
+
+    #[test]
+    fn a_rate_is_above_zero_and_no_faster_than_the_steps() {
+        let clock = clock(2);
+        for hz in [0.0, -0.0, -10.0, f64::NAN, f64::INFINITY] {
+            let refused = clock.steps_between(hz);
+            assert!(matches!(refused, Err(Error::Core(_))), "{hz}: {refused:?}");
+        }
+        assert_eq!(clock.steps_between(500.0), Ok(1));
+        assert_eq!(clock.steps_between(510.0), Ok(1));
+        let refused = clock.steps_between(1000.0).expect_err("it is too fast");
+        assert_eq!(
+            refused.to_string(),
+            "a sensor reads every so many whole steps, so at 500 Hz at the most, and 1000 Hz is \
+             more"
+        );
+        // So slow that it never reads.
+        for hz in [1e-12, 1e-300, 5e-324] {
+            let steps = clock.steps_between(hz).expect("it is a rate");
+            assert!(steps > 1_000_000_000, "{steps}");
+        }
     }
 
     #[test]

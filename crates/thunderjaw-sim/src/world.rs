@@ -6,7 +6,6 @@ mod shadow;
 mod space;
 mod travel;
 
-use crate::error::finite;
 use crate::geom::{self, Form};
 use crate::{Error, Result};
 use cylinder::meet_cylinder;
@@ -16,6 +15,7 @@ use parry3d_f64::query::RayIntersection;
 use parry3d_f64::shape::{FeatureId, SharedShape};
 use shadow::Shadow;
 use std::fmt;
+use thunderjaw_core::checks::finite;
 use thunderjaw_core::{Float, Point, Point3, Shape, Solid, Vector3};
 
 pub use travel::Touch;
@@ -226,9 +226,10 @@ impl World {
     fn cast(&self, from: &Point3<f64>, along: &Vector3<f64>, range: f64) -> Option<RayHit> {
         let floor = floor(from, along).filter(|far| *far < range);
         let ray = geom::ray(from, along);
+        let boxes = geom::ManyBoxes::new(&ray);
         let hit = self.tree.find_best(
             floor.unwrap_or(range),
-            |node, nearest| node.cast_ray(&ray, nearest),
+            |node, nearest| boxes.until(&node.aabb(), nearest),
             |i, nearest| {
                 let placed = &self.placed[i as usize];
                 match placed.solid.shape {

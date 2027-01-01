@@ -3,7 +3,7 @@
 
 #[cfg(feature = "serde")]
 use super::stored;
-use crate::error::{finite, possible, zero_or_more};
+use crate::error::{above_zero, zero_or_more};
 use crate::{Duration, Float, Result, VelocityCommand};
 
 /// Which robot: its place in the scenario, from 0 on.
@@ -141,10 +141,7 @@ impl ClockCommand {
         match self {
             Self::Pause | Self::Resume => Ok(()),
             Self::Advance(by) => zero_or_more("advance", &[by.as_secs::<f64>()]),
-            Self::Speed(speed) => {
-                finite("speed", &[*speed])?;
-                possible("speed", &[*speed], |speed| speed > 0.0, "above zero")
-            }
+            Self::Speed(speed) => above_zero("speed", &[*speed]),
         }
     }
 }

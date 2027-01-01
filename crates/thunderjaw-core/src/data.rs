@@ -9,6 +9,8 @@ mod command;
 #[cfg(feature = "alloc")]
 mod joints;
 mod motion;
+#[cfg(feature = "alloc")]
+mod reading;
 mod sensing;
 #[cfg(feature = "serde")]
 mod stored;
@@ -19,6 +21,8 @@ pub use joints::{JointCommand, JointState};
 #[cfg(feature = "alloc")]
 pub use motion::Path;
 pub use motion::{Odometry, VelocityCommand};
+#[cfg(feature = "alloc")]
+pub use reading::{Measurement, Reading};
 pub use sensing::CameraIntrinsics;
 #[cfg(feature = "alloc")]
 pub use sensing::{DepthImage, LaserScan, PointCloud};

@@ -1,9 +1,14 @@
-//! Solids and worlds for the tests, at random.
+//! Solids and worlds for the tests, at random, and robots to carry a sensor.
 #![allow(dead_code, reason = "each test file uses a part of it")]
 
 use std::f64::consts::FRAC_PI_2;
-use thunderjaw_core::{Float, Point3, Rng, Rotation, Shape, Solid, Transform3, Vector3};
-use thunderjaw_sim::World;
+use thunderjaw_core::{
+    Action, Duration, Float, Point3, Rng, RobotId, Rotation, Shape, Solid, Transform2, Transform3,
+    Twist3, Vector3, VelocityCommand,
+};
+use thunderjaw_sim::{
+    BodyState, Kinematic, Limits, Omni, Result, Robot, SensorId, Simulation, Touch, World,
+};
 
 /// A number between two others.
 pub fn between(rng: &mut Rng, low: f64, high: f64) -> f64 {
@@ -104,4 +109,115 @@ pub fn outside(solid: &Solid<f64>, place: &Point3<f64>) -> f64 {
             (Vector3::new(place.x, place.y, over).norm() - radius).larger(0.0)
         }
     }
+}
+
+/// A robot that is where a function of the time says, with a velocity along
+/// its own axes, so a test knows its motion in closed form. It goes through
+/// everything.
+pub struct Puppet<F, T: Float> {
+    motion: F,
+    time: Duration,
+    state: BodyState<T>,
+}
+
+impl<F: Fn(f64) -> (Transform3<f64>, Twist3<f64>), T: Float> Puppet<F, T> {
+    /// The motion is in seconds from 0 on.
+    pub fn new(motion: F) -> Self {
+        let mut puppet = Self {
+            motion,
+            time: Duration::ZERO,
+            state: BodyState::at_rest(Transform3::identity()),
+        };
+        puppet.goes_on(Duration::ZERO);
+        puppet
+    }
+
+    fn goes_on(&mut self, step: Duration) {
+        self.time += step;
+        let (pose, twist) = (self.motion)(self.time.as_secs());
+        (self.state.pose, self.state.twist) = (pose.cast(), twist.cast());
+    }
+}
+
+impl<F: Fn(f64) -> (Transform3<f64>, Twist3<f64>) + Send, T: Float> Robot<T> for Puppet<F, T> {
+    fn state(&self) -> &BodyState<T> {
+        &self.state
+    }
+
+    fn body(&self) -> &[Solid<T>] {
+        &[]
+    }
+
+    fn check(&self, _: &Action<T>) -> Result<()> {
+        Ok(())
+    }
+
+    fn command(&mut self, _: &Action<T>) -> Result<()> {
+        Ok(())
+    }
+
+    fn advance(&mut self, _: &World, step: Duration, _: &mut Vec<Touch<T>>) -> Result<()> {
+        self.goes_on(step);
+        Ok(())
+    }
+}
+
+/// A robot 40 cm long that goes any way, and has any speed within a step.
+pub fn nimble<T: Float>(start: Transform2<f64>) -> Kinematic<Omni<T>, T> {
+    let at_once = T::lit(1e6);
+    let limits = Limits {
+        speed: at_once,
+        acceleration: at_once,
+        turn: at_once,
+        turn_acceleration: at_once,
+    };
+    let body = Solid::block([0.4, 0.3, 0.3], 0.0, 0.0, 0.0);
+    Kinematic::new(Omni { limits }, body.cast(), start.cast()).expect("it makes sense")
+}
+
+pub fn velocity<T: Float>(forward: f64, sideways: f64, turn: f64) -> Action<T> {
+    Action::Velocity(VelocityCommand {
+        forward: T::lit(forward),
+        sideways: T::lit(sideways),
+        up: T::zero(),
+        turn: T::lit(turn),
+    })
+}
+
+/// A simulation with this one robot, whose name is `rover`.
+pub fn alone<T: Float>(
+    world: World,
+    step: Duration,
+    seed: u64,
+    robot: impl Robot<T> + 'static,
+) -> (Simulation<T>, RobotId) {
+    let mut simulation = Simulation::new(world, step, seed).expect("it is a step");
+    let rover = simulation.add_robot("rover", robot).expect("it fits");
+    (simulation, rover)
+}
+
+/// Makes so many steps, and gives all that one sensor read in them.
+pub fn listen<T: Float, M: thunderjaw_core::Measurement<T> + Clone>(
+    simulation: &mut Simulation<T>,
+    sensor: SensorId<M>,
+    steps: usize,
+) -> Vec<M> {
+    let mut heard = Vec::new();
+    for _ in 0..steps {
+        let report = simulation.step().expect("nothing is wrong");
+        heard.extend(
+            report
+                .readings_of(sensor)
+                .map(|reading| reading.value.clone()),
+        );
+    }
+    heard
+}
+
+/// The mean of some numbers, and how far they spread around it.
+pub fn spread(numbers: impl Iterator<Item = f64> + Clone) -> (f64, f64) {
+    let count = numbers.clone().count() as f64;
+    let mean = numbers.clone().sum::<f64>() / count;
+    let squares = numbers.map(|number| (number - mean) * (number - mean));
+    (mean, (squares.sum::<f64>() / count).sqrt())
 }

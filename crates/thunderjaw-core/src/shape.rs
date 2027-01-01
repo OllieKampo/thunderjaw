@@ -2,7 +2,7 @@
 //! robot.
 
 use crate::data::cast;
-use crate::error::{finite, possible};
+use crate::error::{above_zero, finite, possible};
 use crate::{Float, Result, Rotation, Transform3, Vector3};
 
 /// A simple shape. Its own origin is its middle, and it stands upright along
@@ -102,10 +102,6 @@ impl<T: Float> Shape<T> {
     /// Refuses a size that is not finite or not above zero, and a capsule
     /// that is lower than its two round ends.
     pub fn validate(&self) -> Result<()> {
-        let above_zero = |part, sizes: &[T]| {
-            finite(part, sizes)?;
-            possible(part, sizes, |size| size > T::zero(), "above zero")
-        };
         match *self {
             Self::Box { size } => above_zero("size", size.as_slice()),
             Self::Sphere { radius } => above_zero("radius", &[radius]),

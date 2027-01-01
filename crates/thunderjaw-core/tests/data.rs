@@ -11,6 +11,7 @@ use thunderjaw_core::{CellState, Shape, Solid};
 use thunderjaw_core::{Detection, ImuNoise, ImuSample, PositionFix, TrackId, TrackedObject};
 use thunderjaw_core::{Float, Matrix, Odometry, Path, Rotation, Transform3, Twist3, Vector3};
 use thunderjaw_core::{JointCommand, JointState, Point3, PointCloud, VelocityCommand};
+use thunderjaw_core::{Measurement, Reading};
 
 fn read<V: DeserializeOwned>(text: &str) -> Result<V, String> {
     toml::from_str(text).map_err(|error| error.message().to_owned())
@@ -464,6 +465,138 @@ fn ranges_are_checked_as_they_are_read() {
         );
         let found = refused::<DepthImage<T>>(&file("0", "1, 1"));
         assert_eq!(found, "number 1 of `focal` is 0, and must be above zero");
+    }
+    check::<f32>();
+    check::<f64>();
+}
+
+/// One reading of every kind.
+fn readings<T: Float>() -> [Reading<T>; 5] {
+    [
+        odometry().into(),
+        imu().into(),
+        fix().into(),
+        scan().into(),
+        vec![untidy(0.1), T::lit(-0.0), untidy(-3.0)].into(),
+    ]
+}
+
+#[test]
+fn readings_of_any_sensor_come_back() {
+    fn check<T: Float>() {
+        for reading in readings::<T>() {
+            comes_back(&reading);
+        }
+        comes_back(&Reading::<T>::Numbers(Vec::new()));
+        // A list of them, as a log holds it.
+        let bytes = postcard::to_allocvec(&readings::<T>()[..]).expect("it can be written");
+        let back: Vec<Reading<T>> = postcard::from_bytes(&bytes).expect("it can be read");
+        assert_eq!(format!("{back:?}"), format!("{:?}", readings::<T>()));
+    }
+    check::<f32>();
+    check::<f64>();
+    for mut reading in readings() {
+        // Level, for a cast can change the last digit of a turn.
+        if let Reading::Odometry(odometry) = &mut reading {
+            odometry.pose = Transform3::from_translation(untidy(1.0), untidy(-2.0), -0.0);
+        }
+        assert_casts!(reading.clone(), Reading);
+    }
+}
+
+#[test]
+fn a_reading_comes_back_as_the_type_it_was_and_as_no_other() {
+    fn check<T: Float>() {
+        /// Which of the readings are of this type, and what they then are.
+        fn of<M: Measurement<T> + Debug, T: Float>() -> Vec<(usize, String)> {
+            let readings = readings::<T>();
+            let found = readings.iter().enumerate();
+            let found = found.filter_map(|(i, reading)| Some((i, M::from_reading(reading)?)));
+            found
+                .map(|(i, reading)| (i, format!("{reading:?}")))
+                .collect()
+        }
+        assert_eq!(
+            of::<Odometry<T>, T>(),
+            [(0, format!("{:?}", odometry::<T>()))]
+        );
+        assert_eq!(of::<ImuSample<T>, T>(), [(1, format!("{:?}", imu::<T>()))]);
+        assert_eq!(
+            of::<PositionFix<T>, T>(),
+            [(2, format!("{:?}", fix::<T>()))]
+        );
+        assert_eq!(of::<LaserScan<T>, T>(), [(3, format!("{:?}", scan::<T>()))]);
+        let numbers = [untidy::<T>(0.1), T::lit(-0.0), untidy(-3.0)];
+        assert_eq!(of::<Vec<T>, T>(), [(4, format!("{numbers:?}"))]);
+        let all = readings::<T>().map(|reading| format!("{reading:?}"));
+        assert!(
+            of::<Reading<T>, T>()
+                .into_iter()
+                .eq(all.into_iter().enumerate())
+        );
+    }
+    check::<f32>();
+    check::<f64>();
+}
+
+#[test]
+fn a_log_of_readings_keeps_the_place_of_each_kind() {
+    // As with the commands: a kind that is put before another would change
+    // what every stored log says.
+    for (place, reading) in (0..).zip(readings::<f32>()) {
+        let inside = match &reading {
+            Reading::Odometry(reading) => postcard::to_allocvec(reading),
+            Reading::Imu(reading) => postcard::to_allocvec(reading),
+            Reading::Position(reading) => postcard::to_allocvec(reading),
+            Reading::Scan(reading) => postcard::to_allocvec(reading),
+            Reading::Numbers(numbers) => postcard::to_allocvec(numbers),
+            other => panic!("{other:?} has no place here yet"),
+        };
+        let wanted = [vec![place], inside.expect("it can be written")].concat();
+        assert_eq!(postcard::to_allocvec(&reading), Ok(wanted));
+    }
+}
+
+#[test]
+fn readings_are_checked_as_they_are_read_and_when_asked() {
+    fn check<T: Float>() {
+        for reading in readings::<T>() {
+            assert_eq!(reading.validate(), Ok(()));
+        }
+        let found: Reading<T> = read("numbers = [1, -0.5]").unwrap();
+        assert_eq!(found, Reading::Numbers(vec![T::one(), T::lit(-0.5)]));
+        for (text, wanted) in [
+            (
+                "numbers = [1.0, nan]",
+                "number 2 of `numbers` is NaN, and must be finite",
+            ),
+            (
+                "imu = { angular_velocity = [0.0, 0.0, inf], acceleration = [0.0, 0.0, 0.0] }",
+                "number 3 of `angular_velocity` is inf, and must be finite",
+            ),
+            (
+                "sonar = [1.0]",
+                "unknown variant `sonar`, expected one of `odometry`, `imu`, `position`, `scan`, \
+                 `numbers`",
+            ),
+        ] {
+            let found = refused::<Reading<T>>(text);
+            assert!(found.starts_with(wanted), "{found}");
+        }
+
+        // Each kind, with a number that is not valid in it.
+        let (nan, [odometry, imu, fix, scan, _]) = (T::lit(f64::NAN), readings::<T>());
+        let mut wrong = [odometry, imu, fix, scan, vec![T::zero(), nan].into()];
+        for reading in &mut wrong {
+            match reading {
+                Reading::Odometry(reading) => reading.twist.linear.x = nan,
+                Reading::Imu(reading) => reading.acceleration.y = nan,
+                Reading::Position(reading) => reading.position.z = nan,
+                Reading::Scan(reading) => reading.max_range = nan,
+                _ => {}
+            }
+            assert!(reading.validate().is_err(), "{reading:?}");
+        }
     }
     check::<f32>();
     check::<f64>();

@@ -1,18 +1,25 @@
-//! The world, the robots in it and the clock, and the step that moves them.
+//! The world, the robots in it, their sensors and the clock, and the step that
+//! moves them.
 
 use crate::fingerprint::Fingerprint;
-use crate::{BodyState, Clock, Error, Result, Robot, SolidId, Touch, World};
-use thunderjaw_core::{Action, Duration, Float, FrameId, FrameTree, RobotId, Time, Transform3};
+use crate::sensor::{Mounted, Running, Scene, SensorFrame};
+use crate::{BodyState, Clock, Error, Result, Robot, Sensor, SensorId, SolidId, Touch, World};
+use thunderjaw_core::checks::finite;
+use thunderjaw_core::{
+    Action, Duration, Float, FrameId, FrameTree, Measurement, Reading, Rng, RobotId, Stamped, Time,
+    Transform3,
+};
 
 /// How far a robot has to be from a solid before it can run into it anew, in
 /// metres.
 const AWAY: f64 = 0.01;
 
-/// A world, the robots that drive in it, and the clock.
+/// A world, the robots that drive in it, their sensors, and the clock.
 ///
 /// Each step does the same things in the same order: the robots take the
 /// orders that came since the last one, in the order they came. Then the
-/// robots move, in the order they were added, and then the clock does. So the
+/// robots move, in the order they were added, and then the clock does. Last,
+/// the sensors look, in the order they were mounted. So the same seed and the
 /// same orders at the same steps give the same run, to the last bit, on every
 /// platform.
 ///
@@ -23,7 +30,7 @@ const AWAY: f64 = 0.01;
 /// // A wall across x at 2 m.
 /// let mut world = World::new();
 /// let wall = world.add(Solid::block([0.2, 4.0, 1.0], 2.0, 0.0, 0.0))?;
-/// let mut simulation = Simulation::new(world, Duration::from_millis(2))?;
+/// let mut simulation = Simulation::new(world, Duration::from_millis(2), 42)?;
 ///
 /// let body = Solid::block([0.4, 0.3, 0.2], 0.0, 0.0, 0.0);
 /// let rover = Kinematic::new(DiffDrive::default(), body, Transform2::identity())?;
@@ -48,7 +55,11 @@ pub struct Simulation<T: Float = f64> {
     world: World,
     clock: Clock,
     robots: Vec<Member<T>>,
+    sensors: Vec<Mounted<T>>,
     frames: FrameTree<T>,
+    /// What the run's seed stands for. Nothing is drawn from it, for every
+    /// sensor has a child of its own.
+    seed: Rng,
     /// The orders for the next step.
     waiting: Vec<(RobotId, Action<T>)>,
     report: Report<T>,
@@ -77,6 +88,29 @@ pub struct Report<T: Float = f64> {
     pub orders: Vec<(RobotId, Action<T>)>,
     /// What they ran into, in the order of the robots and then of the solids.
     pub collisions: Vec<Collision<T>>,
+    /// What the sensors read at the end of the step, in the order they were
+    /// mounted, each with its [`SensorId::index`]. If you have the sensor's
+    /// id, [`readings_of`](Self::readings_of) is simpler.
+    pub readings: Vec<(u16, Stamped<Reading<T>>)>,
+}
+
+impl<T: Float> Report<T> {
+    /// What one sensor read, as the type that it gives. Most often that is
+    /// nothing, or one reading.
+    pub fn readings_of<M: Measurement<T>>(
+        &self,
+        sensor: SensorId<M>,
+    ) -> impl Iterator<Item = Stamped<&M>> {
+        let readings = self.readings.iter();
+        let readings = readings.filter(move |(index, _)| *index == sensor.index());
+        readings.filter_map(|(_, reading)| {
+            Some(Stamped {
+                time: reading.time,
+                frame: reading.frame,
+                value: M::from_reading(&reading.value)?,
+            })
+        })
+    }
 }
 
 /// A robot ran into something.
@@ -103,12 +137,18 @@ pub struct Collision<T: Float = f64> {
 impl<T: Float> Simulation<T> {
     /// A simulation of this world, without robots, whose clock stands at
     /// zero. A step that does not go forward is refused.
-    pub fn new(world: World, step: Duration) -> Result<Self> {
+    ///
+    /// All that is random comes from the seed. With another one, the same
+    /// orders move the robots in the same way, and their sensors err in
+    /// another.
+    pub fn new(world: World, step: Duration, seed: u64) -> Result<Self> {
         Ok(Self {
             world,
             clock: Clock::new(step)?,
             robots: Vec::new(),
+            sensors: Vec::new(),
             frames: FrameTree::new(),
+            seed: Rng::new(seed),
             waiting: Vec::new(),
             report: Report::default(),
             touches: Vec::new(),
@@ -141,6 +181,86 @@ impl<T: Float> Simulation<T> {
         Ok(RobotId(id))
     }
 
+    /// Puts a sensor on a robot, at this pose in the robot's frame, to read so
+    /// many times a second.
+    ///
+    /// The robot's name and the sensor's make one, such as `rover/lidar`. It is
+    /// the name of the sensor's frame, and the noise goes by it: one more
+    /// sensor, or one less, changes the readings of no other.
+    ///
+    /// A reading comes every so many whole steps, and the first one that long
+    /// from now. So the rate moves to the nearest that fits, as
+    /// [`Clock::steps_between`] says, and [`interval`](Self::interval) tells
+    /// what it is.
+    ///
+    /// Refused are a robot that is not there, a name that is taken, a rate
+    /// that would move by more than 5%, a pose that is not finite, settings
+    /// that make no sense, and a place on the robot for a sensor that has
+    /// none.
+    pub fn mount<S: Sensor<T> + 'static>(
+        &mut self,
+        robot: RobotId,
+        name: &str,
+        robot_to_sensor: Transform3<T>,
+        hz: f64,
+        sensor: S,
+    ) -> Result<SensorId<S::Output>> {
+        let Some(member) = self.robots.get(usize::from(robot.0)) else {
+            return Err(self.no_such(robot));
+        };
+        let Ok(index) = u16::try_from(self.sensors.len()) else {
+            return Err(Error::TooManySensors);
+        };
+        let every = self.clock.steps_between(hz)?;
+        finite("robot_to_sensor", robot_to_sensor.translation.as_slice())?;
+        finite(
+            "robot_to_sensor",
+            robot_to_sensor.rotation.coords.as_slice(),
+        )?;
+        sensor.validate()?;
+        let has_no_place = sensor.frame() == SensorFrame::Start;
+        if has_no_place && robot_to_sensor != Transform3::identity() {
+            return Err(Error::HasNoPlace);
+        }
+
+        let name = format!("{}/{name}", member.name);
+        let mut noise = self.seed.named(&name);
+        let scene = Scene {
+            world: &self.world,
+            robot: &*member.robot,
+            robot_to_sensor,
+            time: self.clock.now(),
+            step: self.clock.step(),
+            interval: self.clock.step() * every,
+        };
+        let state = sensor.start(&scene, &mut noise)?;
+        // Last, for it is the first thing that changes anything.
+        let frame = match sensor.frame() {
+            SensorFrame::Own => self.frames.add(member.frame, &name, robot_to_sensor)?,
+            SensorFrame::Start => (self.frames).add(FrameId::WORLD, &name, scene.body().pose)?,
+            SensorFrame::World => {
+                self.frames.add(member.frame, &name, robot_to_sensor)?;
+                FrameId::WORLD
+            }
+        };
+        self.sensors.push(Mounted {
+            name,
+            robot,
+            robot_to_sensor,
+            frame,
+            every,
+            since: self.clock.steps(),
+            noise,
+            sensor: Box::new(Running { sensor, state }),
+        });
+        Ok(SensorId::new(index))
+    }
+
+    fn no_such(&self, robot: RobotId) -> Error {
+        let count = self.robots.len();
+        Error::NoSuchRobot { robot, count }
+    }
+
     /// Gives a robot an order, which it takes as the next step begins and
     /// keeps until it gets another. Of two for the same step, the later one
     /// counts.
@@ -149,10 +269,7 @@ impl<T: Float> Simulation<T> {
     /// the robot has no way to carry out.
     pub fn send(&mut self, robot: RobotId, action: Action<T>) -> Result<()> {
         let Some(member) = self.robots.get(usize::from(robot.0)) else {
-            return Err(Error::NoSuchRobot {
-                robot,
-                count: self.robots.len(),
-            });
+            return Err(self.no_such(robot));
         };
         member.robot.check(&action)?;
         self.waiting.push((robot, action));
@@ -163,9 +280,10 @@ impl<T: Float> Simulation<T> {
     ///
     /// It fails if a robot is to go further in this one step than
     /// [`World::travel`] looks, which is 2,500 times the width of its body. It
-    /// also fails if a robot of your own gives an error, or moves to where no
-    /// number is. Some robots have then moved and others not, so every later
-    /// step fails as well.
+    /// also fails if a robot or a sensor of your own gives an error, if the
+    /// robot moves to where no number is, or if the reading is not valid. Some
+    /// robots have then moved and others not, so every later step fails as
+    /// well.
     pub fn step(&mut self) -> Result<&Report<T>> {
         if self.is_halfway {
             return Err(Error::StoppedHalfway);
@@ -206,6 +324,15 @@ impl<T: Float> Simulation<T> {
         // 3. The clock.
         self.clock.tick();
         self.report.time = self.clock.now();
+
+        // 4. The sensors.
+        self.report.readings.clear();
+        for (index, mounted) in (0..).zip(&mut self.sensors) {
+            let robot = &*self.robots[usize::from(mounted.robot.0)].robot;
+            if let Some(reading) = mounted.after_step(&self.world, robot, &self.clock)? {
+                self.report.readings.push((index, reading));
+            }
+        }
         self.is_halfway = false;
         Ok(&self.report)
     }
@@ -225,7 +352,7 @@ impl<T: Float> Simulation<T> {
         &self.clock
     }
 
-    /// Where the frame of each robot is now, by the robot's name.
+    /// Where the frame of each robot and of each sensor is now, by its name.
     pub fn frames(&self) -> &FrameTree<T> {
         &self.frames
     }
@@ -242,14 +369,28 @@ impl<T: Float> Simulation<T> {
         names.map(|(i, member)| (RobotId(i as u16), &*member.name))
     }
 
+    /// The name of every sensor with that of its robot, such as `rover/lidar`,
+    /// in the order in which they were mounted.
+    pub fn sensors(&self) -> impl ExactSizeIterator<Item = (u16, &str)> {
+        let names = self.sensors.iter().enumerate();
+        names.map(|(i, mounted)| (i as u16, &*mounted.name))
+    }
+
+    /// How long it is from one reading of a sensor to the next. None if there
+    /// is no such sensor.
+    pub fn interval<M>(&self, sensor: SensorId<M>) -> Option<Duration> {
+        let mounted = self.sensors.get(usize::from(sensor.index()))?;
+        Some(self.clock.step() * mounted.every)
+    }
+
     /// One number for the time and for every robot: where it is, how it moves
     /// and what it remembers.
     ///
     /// Two runs are compared by it after every step. The first step where the
     /// two differ is the first in which a robot did something else. One that
     /// is the same once says only that the robots are in the same state then.
-    /// Left out are the orders, which the [`Report`] has, and which
-    /// collisions go on.
+    /// Left out are the orders and the readings, which the [`Report`] has, and
+    /// which collisions go on.
     ///
     /// It is the hash FNV-1a with 64 bits, over the time in nanoseconds, and
     /// for each robot over the 16 numbers of its [`BodyState`], in the order

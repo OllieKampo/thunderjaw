@@ -3,6 +3,8 @@
 
 #[cfg(feature = "alloc")]
 use super::CameraIntrinsics as Camera;
+#[cfg(feature = "alloc")]
+use crate::error::finite;
 use crate::{Duration, Error, Float, Matrix, Point3, Result, TrackId, Transform3, Twist3, Vector3};
 #[cfg(feature = "alloc")]
 use alloc::vec::Vec;
@@ -194,6 +196,16 @@ impl<T: Float> TryFrom<JointCommand<T>> for super::JointCommand<T> {
         read.validate()?;
         Ok(read)
     }
+}
+
+/// Reads the numbers of a sensor that is not known, which are finite.
+#[cfg(feature = "alloc")]
+pub fn read_numbers<'de, T: Float, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<T>, D::Error> {
+    let numbers = Vec::deserialize(deserializer)?;
+    finite("numbers", &numbers).map_err(de::Error::custom)?;
+    Ok(numbers)
 }
 
 #[cfg(feature = "alloc")]

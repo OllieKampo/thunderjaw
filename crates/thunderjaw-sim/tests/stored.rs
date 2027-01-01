@@ -7,7 +7,8 @@ use serde::de::DeserializeOwned;
 use std::fmt::Debug;
 use thunderjaw_core::{Duration, Point3, RobotId, Solid, Time, Transform3, Twist3, Vector3};
 use thunderjaw_sim::{
-    Ackermann, BodyState, Collision, DiffDrive, Limits, Omni, RayHit, SolidId, Touch, World,
+    Ackermann, BodyState, Collision, DiffDrive, Gps, Imu, Lidar2, Limits, Omni, Outage, RayHit,
+    SolidId, Touch, WheelOdometry, World,
 };
 
 /// Writes a value and reads it again, which gives the same one.
@@ -84,4 +85,38 @@ fn a_drives_settings_and_a_state_come_back_as_they_were() {
         serde_json::from_str::<DiffDrive>(&misspelt).is_err(),
         "{misspelt}"
     );
+}
+
+#[test]
+fn a_sensors_settings_come_back_as_they_were() {
+    let gps = Gps {
+        level_noise: 0.1,
+        height_noise: 0.3,
+        outages: vec![
+            Outage::During {
+                from: Time::from_nanos(1_500_000_000),
+                to: Time::from_nanos(2_000_000_001),
+            },
+            Outage::Inside {
+                low: Point3::new(0.1, 0.2, 0.0),
+                high: Point3::new(5.7, 9.3, 3.0),
+            },
+        ],
+    };
+    comes_back(&gps);
+    comes_back(&Gps::<f32>::default());
+    let wheels = WheelOdometry {
+        radius_error: 0.01,
+        base_error: -0.03,
+        ..WheelOdometry::default()
+    };
+    comes_back(&wheels);
+    comes_back(&WheelOdometry::<f32>::default());
+    comes_back(&Imu::<f64>::default());
+    comes_back(&Imu::<f32>::default());
+    comes_back(&Lidar2::<f64>::default());
+    comes_back(&Lidar2::<f32>::default());
+    let text = serde_json::to_string(&gps).expect("it can be written");
+    let misspelt = text.replace("level_noise", "levle_noise");
+    assert!(serde_json::from_str::<Gps>(&misspelt).is_err());
 }

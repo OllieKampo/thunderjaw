@@ -179,7 +179,7 @@ impl fmt::Display for Error {
 impl core::error::Error for Error {}
 
 /// Refuses NaN and infinity, and says where it was.
-pub(crate) fn finite<T: Float>(part: &'static str, numbers: &[T]) -> Result<()> {
+pub fn finite<T: Float>(part: &'static str, numbers: &[T]) -> Result<()> {
     match numbers.iter().position(|value| !value.is_finite()) {
         None => Ok(()),
         Some(place) => Err(Error::NotFinite {
@@ -192,7 +192,7 @@ pub(crate) fn finite<T: Float>(part: &'static str, numbers: &[T]) -> Result<()> 
 
 /// Refuses a number that cannot be where it is, and says where it was. NaN
 /// and infinity pass, and where they may not, [`finite`] comes first.
-pub(crate) fn possible<T: Float>(
+pub fn possible<T: Float>(
     part: &'static str,
     numbers: &[T],
     can_be: impl Fn(T) -> bool,
@@ -211,9 +211,15 @@ pub(crate) fn possible<T: Float>(
 }
 
 /// Refuses what is not finite or is below zero, and says where it was.
-pub(crate) fn zero_or_more<T: Float>(part: &'static str, numbers: &[T]) -> Result<()> {
+pub fn zero_or_more<T: Float>(part: &'static str, numbers: &[T]) -> Result<()> {
     finite(part, numbers)?;
     possible(part, numbers, |value| value >= T::zero(), "zero or more")
+}
+
+/// Refuses what is not finite or is not above zero, and says where it was.
+pub fn above_zero<T: Float>(part: &'static str, numbers: &[T]) -> Result<()> {
+    finite(part, numbers)?;
+    possible(part, numbers, |value| value > T::zero(), "above zero")
 }
 
 /// Refuses NaN and infinity in a list of points, vectors or poses, and says

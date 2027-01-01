@@ -88,7 +88,7 @@ fn posts(is_round: bool) -> World {
 /// The simulation as it is once the robot has reached its speed, or its post.
 fn underway<T: Float>(case: &Case) -> Simulation<T> {
     let (posts, step) = (posts(case.is_round), Duration::from_millis(2));
-    let mut simulation = Simulation::new(posts, step).expect("it is a step");
+    let mut simulation = Simulation::new(posts, step, 1).expect("it is a step");
     let body = solid(case.is_round, [0.4, 0.4, 0.3], 0.0, 0.0, 0.0).cast();
     let [angle, x, y] = case.start;
     let start = Transform2::new(angle, x, y).cast();

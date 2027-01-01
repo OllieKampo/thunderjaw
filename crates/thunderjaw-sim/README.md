@@ -5,9 +5,9 @@ robotics stack written from scratch in Rust. A run gives the same result on
 every platform, to the last bit.
 
 > **Status: being built.** So far it has the world, which is solids on a flat
-> floor, three kinds of robot on wheels, and the clock that moves them.
-> Sensors and scenario files follow in release 0.2.0, and the crate joins
-> crates.io with 0.4.0.
+> floor, three kinds of robot on wheels, the clock that moves them, and four
+> sensors: wheel odometry, an IMU, a GPS and a flat lidar. Scenario files
+> follow in release 0.2.0, and the crate joins crates.io with 0.4.0.
 
 ```rust
 use thunderjaw_core::{Action, Duration, Occupancy, Point2, Solid, Transform2, VelocityCommand};
@@ -20,7 +20,7 @@ fn main() -> thunderjaw_sim::Result<()> {
     let body = Solid::block([0.4, 0.3, 0.2], 0.0, 0.0, 0.0);
     let rover = Kinematic::new(DiffDrive::default(), body, Transform2::identity())?;
 
-    let mut simulation = Simulation::new(world, Duration::from_millis(2))?;
+    let mut simulation = Simulation::new(world, Duration::from_millis(2), 1)?;
     let rover = simulation.add_robot("rover", rover)?;
 
     // It is to go ahead at 1 m/s, and runs into the crate.
@@ -47,5 +47,5 @@ fn main() -> thunderjaw_sim::Result<()> {
 Lengths are in metres, z is up and the floor is at z = 0, as
 [the conventions](https://github.com/OllieKampo/thunderjaw/blob/main/docs/conventions.md)
 have it. The `serde` feature reads and writes what rays and robots met, where
-robots are and the settings of their drives. You may use the crate under the
+robots are and the settings of their drives and sensors. You may use the crate under the
 MIT licence or Apache 2.0, whichever you prefer.
