@@ -16,7 +16,7 @@ noise.rs         Rng (seeded ChaCha8), Gaussian<N>: mean and covariance, also th
 data/
 ├── motion.rs    Odometry, VelocityCommand (forward, sideways, up, turn rate; shared by trackers, local planner and gym), Path
 ├── reading.rs   Reading: one reading of any sensor, and Measurement, the way back to its own type (0.2.0)
-├── sensing.rs   ImuSample, ImuNoise, PositionFix, Detection, TrackedObject and TrackId, LaserScan, CameraIntrinsics, DepthImage, PointCloud, RangeBearing (0.3.0)
+├── sensing.rs   ImuSample, ImuNoise, PositionFix, Detection, TrackedObject and TrackId, LaserScan, CameraIntrinsics, DepthImage, PointCloud, RangeBearing (0.3.0), Sighting (0.5.0)
 ├── joints.rs    JointState, JointCommand, FootContacts (0.6.0)
 ├── command.rs   Command, Action, ClockCommand and RobotId (0.2.0); here so link needs only core (decided)
 ├── telemetry.rs Telemetry, Activity, GroundTruth (0.11.0); here for the same reason
@@ -44,6 +44,7 @@ The simulator and the algorithm crates never import each other, so everything th
 | `Reading` | One reading of any sensor, or a list of numbers from one that `core` does not know (0.2.0) | `sim` | Logs, `link`, the app |
 | `DepthImage` | The depth at each pixel, with the camera's `CameraIntrinsics` | `sim` | `cloud` |
 | `RangeBearing` | Range and bearing to a known landmark, with their noise; the landmark's number, the range and the bearing may each be missing (0.3.0, decided 1 January 2027) | `sim` | `filters` |
+| `Sighting` | A direction in space, with its noise; the distance and the speed toward or away may be missing (0.5.0, a proposal of 1 January 2027) | `sim` | `filters`, `tracking` |
 | `PointCloud` | Points with optional normals, intensities and ages, and where the sensor was | `sim`, `cloud` | `cloud`, `mapping`, `slam` |
 | `JointState` | Joint positions, velocities and efforts | `sim` | `control`, `gym` |
 | `JointCommand` | Joint targets or torques | `control`, `gym` | `sim` |
