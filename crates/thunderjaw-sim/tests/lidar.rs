@@ -142,12 +142,8 @@ fn each_shape_is_seen_where_its_side_is() {
             for (angle, range) in beams(&scan) {
                 let wanted = to_circle(angle, x, y, radius);
                 hits += usize::from(wanted < NOTHING);
-                // At a grazing beam a hair to the side is much along it.
                 let off = if wanted == range { 0.0 } else { range - wanted };
-                assert!(
-                    off.abs() < 20.0 * close::<T>(),
-                    "{shape:?}: {off} m at {angle}"
-                );
+                assert!(off.abs() < close::<T>(), "{shape:?}: {off} m at {angle}");
             }
             assert!(hits > 10, "{hits}");
         }
@@ -214,7 +210,7 @@ fn one_that_tilts_sees_the_floor() {
             }
             hits += 1;
             let off = range - wanted;
-            assert!(off.abs() < 20.0 * close::<T>(), "{off} m at {angle}");
+            assert!(off.abs() < close::<T>(), "{off} m at {angle}");
         }
         assert!(hits > 100, "{hits}");
     }
