@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{between, some_shape, some_turn, some_world};
+use common::{Turn, between, some_shape, some_turn, some_world};
 use thunderjaw_core::{Error as CoreError, Float, Occupancy, Point3, Rng, Rotation};
 use thunderjaw_core::{Shape, Solid, Transform3, Vector3};
 use thunderjaw_sim::{Error, RayHit, SolidId, World};
@@ -128,7 +128,7 @@ fn rays_at<T: Float>(kind: usize, count: usize) {
     let mut rng = Rng::new(1).named("rays").child(kind as u64);
     let mut hits = 0;
     for i in 0..count {
-        let rotation = some_turn(&mut rng, i % 2 == 0);
+        let rotation = some_turn(&mut rng, Turn::ALL[i % 3]);
         // High up, so that the floor is behind it.
         let at = Vector3::from_fn(|axis, _| between(&mut rng, 0.0, 10.0) + [0.0, 0.0, 40.0][axis]);
         let solid = Solid {

@@ -1,5 +1,6 @@
 //! Solids and worlds for the tests, at random.
 
+use std::f64::consts::FRAC_PI_2;
 use thunderjaw_core::{Float, Rng, Rotation, Shape, Solid, Transform3, Vector3};
 use thunderjaw_sim::World;
 
@@ -32,24 +33,45 @@ pub fn some_shape(rng: &mut Rng, kind: usize) -> Shape<f64> {
     }
 }
 
-/// How a solid is turned: about z alone, or any way.
-pub fn some_turn(rng: &mut Rng, leans: bool) -> Rotation<f64> {
-    let (roll, pitch) = match leans {
-        true => (between(rng, -3.0, 3.0), between(rng, -1.5, 1.5)),
-        false => (0.0, 0.0),
+/// How a solid is turned.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Turn {
+    /// About z alone.
+    Upright,
+    /// On one of its sides or upside down, by quarter turns, and some by a
+    /// hair more. Seen from above, two corners of a box are then at one place,
+    /// but for the rounding.
+    Lying,
+    /// Any way at all.
+    Leaning,
+}
+
+impl Turn {
+    pub const ALL: [Self; 3] = [Self::Upright, Self::Lying, Self::Leaning];
+}
+
+pub fn some_turn(rng: &mut Rng, turn: Turn) -> Rotation<f64> {
+    let (roll, pitch) = match turn {
+        Turn::Upright => (0.0, 0.0),
+        Turn::Lying => {
+            let hair = [0.0, 0.0, 1e-15, 1e-12, 1e-9, 1e-6][rng.below(6) as usize];
+            let mut quarters = || FRAC_PI_2 * rng.below(4) as f64;
+            (quarters() + hair, quarters())
+        }
+        Turn::Leaning => (between(rng, -3.0, 3.0), between(rng, -1.5, 1.5)),
     };
     Rotation::from_euler_angles(roll, pitch, between(rng, -3.1, 3.1))
 }
 
 /// A world of so many solids on a square floor with a corner at the origin.
-/// All four shapes are in it. Half of them lean, and every fifth hangs at
+/// All four shapes are in it, turned in all three ways. Every fifth hangs at
 /// some height over the floor, where the others stand on it.
 pub fn some_world<T: Float>(seed: u64, count: usize, size: f64) -> World {
     let mut rng = Rng::new(seed).named("world");
     let mut world = World::new();
     for i in 0..count {
         let shape = some_shape(&mut rng, i % 4);
-        let rotation = some_turn(&mut rng, i / 4 % 2 == 1);
+        let rotation = some_turn(&mut rng, Turn::ALL[i / 4 % 3]);
         let (x, y) = (between(&mut rng, 0.0, size), between(&mut rng, 0.0, size));
         let mut solid = Solid {
             shape,

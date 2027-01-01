@@ -13,80 +13,130 @@ const CORNERS: usize = 32;
 
 /// A convex polygon and discs of one size, which may be there or not. They
 /// lie over each other: a capsule's is a rectangle with a disc at each end.
+///
+/// Every shape is as long one way as the other, and so is every shadow.
 #[derive(Clone)]
 pub(super) struct Shadow {
-    /// The corners of the polygon, anticlockwise.
+    middle: Point2<f64>,
+    /// What the polygon is in, for the questions of whether a way gets in.
+    strips: Vec<Strip>,
+    /// The corners of the polygon, anticlockwise, for the distances.
     corners: Vec<Point2<f64>>,
-    /// The box round the polygon.
-    low: Point2<f64>,
-    high: Point2<f64>,
     /// The middles of the discs.
-    middles: Vec<Point2<f64>>,
+    discs: Vec<Point2<f64>>,
     radius: f64,
+}
+
+/// All that is between two parallel lines, as far from the middle of the
+/// shadow on either side.
+#[derive(Clone)]
+struct Strip {
+    /// Straight across it, with a length of 1.
+    across: Vector2<f64>,
+    half: f64,
 }
 
 impl Shadow {
     pub(super) fn of(solid: &Solid<f64>) -> Self {
-        let at = |x, y, z| {
-            let own = Vector3::new(x, y, z);
-            Point2::from((solid.at.rotation * own + solid.at.translation).xy())
+        let turn = |x, y, z| (solid.at.rotation * Vector3::new(x, y, z)).xy();
+        let middle = Point2::from(solid.at.translation.xy());
+        let round = |discs, radius| Self {
+            middle,
+            strips: vec![],
+            corners: vec![],
+            discs,
+            radius,
         };
         match solid.shape {
             Shape::Box { size } => {
                 let half = size * 0.5;
                 let ends = [-half, half];
-                let corner = |i: usize| at(ends[i & 1].x, ends[i >> 1 & 1].y, ends[i >> 2].z);
-                Self::new((0..8).map(corner).collect(), vec![], 0.0)
+                let corner = |i: usize| turn(ends[i & 1].x, ends[i >> 1 & 1].y, ends[i >> 2].z);
+                let sides = [
+                    turn(1.0, 0.0, 0.0),
+                    turn(0.0, 1.0, 0.0),
+                    turn(0.0, 0.0, 1.0),
+                ];
+                round(vec![], 0.0).with_polygon((0..8).map(corner), sides)
             }
-            Shape::Sphere { radius } => Self::new(vec![], vec![at(0.0, 0.0, 0.0)], radius),
+            Shape::Sphere { radius } => round(vec![middle], radius),
             Shape::Capsule { radius, height } => {
-                let straight = height * 0.5 - radius;
-                let ends = [at(0.0, 0.0, -straight), at(0.0, 0.0, straight)];
-                let mut corners = Vec::new();
+                let (axis, straight) = (turn(0.0, 0.0, 1.0), height * 0.5 - radius);
+                let ends = [middle - axis * straight, middle + axis * straight];
+                let shadow = round(ends.to_vec(), radius);
                 // An upright one is round.
-                if let Some(along) = (ends[1] - ends[0]).try_normalize(0.0) {
-                    let aside = Vector2::new(-along.y, along.x) * radius;
-                    corners.extend(ends.iter().flat_map(|end| [end - aside, end + aside]));
-                }
-                Self::new(corners, ends.to_vec(), radius)
+                let Some(along) = axis.try_normalize(0.0) else {
+                    return shadow;
+                };
+                let aside = Vector2::new(-along.y, along.x);
+                let corner = |i: usize| {
+                    let far = [-straight, straight][i & 1];
+                    axis * far + aside * [-radius, radius][i >> 1]
+                };
+                shadow.with_polygon((0..4).map(corner), [along, aside])
             }
             Shape::Cylinder { radius, height } => {
-                let half = height * 0.5;
-                let (middle, top) = (at(0.0, 0.0, 0.0), at(0.0, 0.0, half));
-                if (top - middle).norm() < 1e-9 {
-                    return Self::new(vec![], vec![middle], radius);
+                let (axis, half) = (turn(0.0, 0.0, 1.0), height * 0.5);
+                if axis.norm() * half < 1e-9 {
+                    return round(vec![middle], radius);
                 }
                 // A little larger, so that the sides touch the circle.
                 let outer = radius / ComplexField::cos(PI / CORNERS as f64);
+                let part = |i: f64| ComplexField::sin_cos(TAU * i / CORNERS as f64);
                 let corner = |i: usize| {
-                    let (sin, cos) = ComplexField::sin_cos(TAU * i as f64 / CORNERS as f64);
-                    [-half, half].map(|z| at(outer * cos, outer * sin, z))
+                    let (sin, cos) = part((i / 2) as f64);
+                    turn(outer * cos, outer * sin, [-half, half][i & 1])
                 };
-                Self::new((0..CORNERS).flat_map(corner).collect(), vec![], 0.0)
+                // The side after each corner runs as the circle does halfway
+                // to the next one. The second half of them runs back.
+                let side = |i: usize| {
+                    let (sin, cos) = part(i as f64 + 0.5);
+                    turn(-sin, cos, 0.0)
+                };
+                let sides = (0..CORNERS / 2).map(side).chain([axis]);
+                round(vec![], 0.0).with_polygon((0..2 * CORNERS).map(corner), sides)
             }
         }
     }
 
-    /// The polygon round some places, and some discs.
-    fn new(places: Vec<Point2<f64>>, middles: Vec<Point2<f64>>, radius: f64) -> Self {
-        let corners = hull(places);
-        let none = Point2::new(f64::INFINITY, f64::INFINITY);
-        Self {
-            low: corners.iter().fold(none, |low, corner| low.inf(corner)),
-            high: corners.iter().fold(-none, |high, corner| high.sup(corner)),
-            corners,
-            middles,
-            radius,
-        }
+    /// Adds the convex polygon round some places, given from the middle, with
+    /// the directions in which its sides run.
+    ///
+    /// The directions cannot be had from the corners. Of a solid that lies
+    /// on its side, two corners are at one place but for the rounding, and the
+    /// line through those two runs anywhere. A strip that is as wide as the
+    /// polygon holds all of it, whichever way it runs.
+    fn with_polygon(
+        mut self,
+        places: impl Iterator<Item = Vector2<f64>>,
+        sides: impl IntoIterator<Item = Vector2<f64>>,
+    ) -> Self {
+        let corners = hull(places.map(Point2::from).collect());
+        // None for a side that is upright, and a point from above.
+        let sides = sides.into_iter().filter_map(|side| side.try_normalize(0.0));
+        let strips = sides.map(|side| {
+            let across = Vector2::new(-side.y, side.x);
+            let reach = corners.iter().map(|corner| corner.coords.dot(&across));
+            Strip {
+                across,
+                half: reach.fold(0.0, f64::larger),
+            }
+        });
+        self.strips = strips.collect();
+        let middle = self.middle.coords;
+        self.corners = corners.iter().map(|corner| corner + middle).collect();
+        self
     }
 
     /// The box that it has in the tree of shadows.
     pub(super) fn bounds(&self) -> Aabb {
         let round = Vector2::repeat(self.radius);
-        let (mut low, mut high) = (self.low, self.high);
-        for middle in &self.middles {
-            low = low.inf(&(middle - round));
-            high = high.sup(&(middle + round));
+        let (mut low, mut high) = (self.middle, self.middle);
+        for corner in &self.corners {
+            (low, high) = (low.inf(corner), high.sup(corner));
+        }
+        for disc in &self.discs {
+            (low, high) = (low.inf(&(disc - round)), high.sup(&(disc + round)));
         }
         geom::box_on_floor(&low, &high)
     }
@@ -94,41 +144,36 @@ impl Shadow {
     /// Which part of a way lies before this, from 0 to 1, or none if it does
     /// not get here. It is 0 for a way that starts in it.
     pub(super) fn enter(&self, from: &Point2<f64>, to: &Point2<f64>) -> Option<f64> {
-        let discs = self.middles.iter();
-        let discs = discs.filter_map(|middle| enter_disc(from - middle, to - middle, self.radius));
+        let discs = self.discs.iter();
+        let discs = discs.filter_map(|disc| enter_disc(from - disc, to - disc, self.radius));
         discs
             .chain(self.enter_polygon(from, to))
             .reduce(f64::smaller)
     }
 
-    /// The way is cut off at the line along every side, and what is left is
+    /// The way is cut off at both lines of every strip, and what is left is
     /// in the polygon (M. Cyrus and J. Beck, "Generalized two- and
     /// three-dimensional clipping", 1978).
     fn enter_polygon(&self, from: &Point2<f64>, to: &Point2<f64>) -> Option<f64> {
-        let (mut enters, mut leaves) = (0.0, 1.0);
-        // By how far outside of a line both ends are, in any unit.
-        let mut cut = |start: f64, end: f64| {
-            let share = start / (start - end);
-            if start > end {
-                enters = share.larger(enters);
-            } else if start < end {
-                leaves = share.smaller(leaves);
-            } else if start > 0.0 {
-                // Beside it all the way.
-                leaves = -1.0;
-            }
-        };
-        // First the box. A wall so thin that its two sides are one line in
-        // an `f64` ends there, and with no polygon nothing is in the box.
-        for axis in 0..2 {
-            let (from, to) = (from[axis], to[axis]);
-            let (low, high) = (self.low[axis], self.high[axis]);
-            cut(low - from, low - to);
-            cut(from - high, to - high);
+        if self.strips.is_empty() {
+            return None;
         }
-        for [start, end] in self.sides() {
-            let outside = |place: &Point2<f64>| (place - start).perp(&(end - start));
-            cut(outside(from), outside(to));
+        let (from, to) = (from - self.middle, to - self.middle);
+        let (mut enters, mut leaves) = (0.0, 1.0);
+        for Strip { across, half } in &self.strips {
+            let (start, end) = (from.dot(across), to.dot(across));
+            // By how far beyond a line both ends are, for either line.
+            for (start, end) in [(start - half, end - half), (-start - half, -end - half)] {
+                let share = start / (start - end);
+                if start > end {
+                    enters = share.larger(enters);
+                } else if start < end {
+                    leaves = share.smaller(leaves);
+                } else if start > 0.0 {
+                    // Beside it all the way.
+                    return None;
+                }
+            }
         }
         (enters <= leaves).then_some(enters)
     }
@@ -140,8 +185,8 @@ impl Shadow {
             return 0.0;
         }
         let way = [*from, *to];
-        let discs = self.middles.iter();
-        let discs = discs.map(|middle| to_line(middle, way) - self.radius);
+        let discs = self.discs.iter();
+        let discs = discs.map(|disc| to_line(disc, way) - self.radius);
         // Two lines that do not cross are nearest at an end of one of them.
         // Every corner starts a side, so its end needs no look.
         let sides = self.sides().map(|side| {
@@ -257,8 +302,8 @@ mod tests {
     /// How far a shadow reaches along a direction, from the origin.
     fn reach(shadow: &Shadow, along: &Vector2<f64>) -> f64 {
         let corners = shadow.corners.iter().map(|corner| corner.coords.dot(along));
-        let discs = shadow.middles.iter();
-        let discs = discs.map(|middle| middle.coords.dot(along) + shadow.radius);
+        let discs = shadow.discs.iter();
+        let discs = discs.map(|disc| disc.coords.dot(along) + shadow.radius);
         corners.chain(discs).fold(f64::NEG_INFINITY, f64::larger)
     }
 
@@ -294,9 +339,16 @@ mod tests {
                 ),
             };
             let shadow = Shadow::of(&solid);
-            let leans = matches!(shape, Shape::Cylinder { .. }) && shadow.middles.is_empty();
+            let leans = matches!(shape, Shape::Cylinder { .. }) && shadow.discs.is_empty();
             assert_eq!(leans, i % 4 == 2 && i / 4 % 4 > 1, "{solid:?}");
             let too_far = if leans { radius * 0.005 } else { 0.0 };
+            // Whether a place is in it goes by its strips, which have to hold
+            // every corner and so all that is between them.
+            let inside = |place| shadow.enter(&place, &place).is_some();
+            for corner in shadow.corners.iter().chain([&shadow.middle]) {
+                let place = corner.lerp(&shadow.middle, 1e-9);
+                assert!(inside(place), "{solid:?} {corner}");
+            }
             let bounds = shadow.bounds();
             for turn in 0..64 {
                 let (y, x) = ComplexField::sin_cos(TAU * f64::from(turn) / 64.0);

@@ -12,14 +12,14 @@ use thunderjaw_core::{Float, Occupancy, Point, Rng, Vector3};
 /// What each question gave when it was stored, in `f32` and in `f64`.
 #[rustfmt::skip]
 const STORED: &[(&str, u64, u64)] = &[
-    ("ray range", 0xeaa2a27beefa280b, 0xc1a91932f89544b7),
-    ("ray normal", 0x904b7c7b53be9db4, 0x3e44bfece0d0c22e),
-    ("space clearance", 0x10335a695e057775, 0x11798aeb607876b0),
-    ("space first hit", 0x23e00cc00cca533b, 0xd6e3520a9ea5aba4),
-    ("space width", 0xed2e7ce01858939e, 0x6dcd8263a2e75e7f),
-    ("plane clearance", 0xeb3c8ddb3d36a554, 0xd897184fcaa95a20),
-    ("plane first hit", 0x65ded9dcc89f8edf, 0x4bb6852ff69e16c0),
-    ("plane width", 0x4330529b480e2474, 0xfebe1a11fba6b185),
+    ("ray range", 0x6383709853604205, 0x8857c048c477930b),
+    ("ray normal", 0x68902edfabd778fa, 0xed7aa189f8e89910),
+    ("space clearance", 0xff12a1fffe84f928, 0x2cbe9386b48b30b2),
+    ("space first hit", 0x17206a42a0cdb060, 0x4a0bf568e37e3355),
+    ("space width", 0x96579cb68c0b1eba, 0xe16ba696b2608e5a),
+    ("plane clearance", 0x670386780f092a8d, 0x5541782c1c3b6d32),
+    ("plane first hit", 0xafac49df61b9bb1a, 0x60f733958397fbe9),
+    ("plane width", 0xcc65f6e0c629f89e, 0x1c453d1a06bd7e91),
 ];
 
 const HELP: &str = "\

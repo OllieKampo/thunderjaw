@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{between, some_shape, some_turn, some_world};
+use common::{Turn, between, some_shape, some_turn, some_world};
 use parry3d_f64::math::{Pose, Rotation as Quaternion, Vector as Vec3};
 use parry3d_f64::query::details::distance_support_map_support_map;
 use parry3d_f64::shape::{Ball, Capsule, Cuboid, Cylinder, SupportMap};
@@ -66,9 +66,9 @@ fn some_place(rng: &mut Rng) -> Point2<f64> {
 
 /// One solid of this kind near the middle of the places above, and a world
 /// in which it counts at any height.
-fn one_solid<T: Float>(rng: &mut Rng, kind: usize, leans: bool) -> (World, Solid<f64>) {
+fn one_solid<T: Float>(rng: &mut Rng, kind: usize, turn: Turn) -> (World, Solid<f64>) {
     let at = Vector3::from_fn(|_, _| 3.0 + between(rng, -1.0, 1.0));
-    let rotation = some_turn(rng, leans);
+    let rotation = some_turn(rng, turn);
     let solid = Solid {
         shape: some_shape(rng, kind),
         at: Transform3::new(rotation, at),
@@ -86,11 +86,11 @@ fn a_robot_fits_by_as_much_as_there_is_room_beside_the_shadow() {
         let rounding = T::default_epsilon().to_f64() * 20.0;
         let mut rng = Rng::new(1).named("widths");
         let (mut through, mut past) = (0, 0);
-        for i in 0..1600 {
-            let (world, solid) = one_solid::<T>(&mut rng, i % 4, i % 8 < 4);
+        for i in 0..2400 {
+            let (world, solid) = one_solid::<T>(&mut rng, i % 4, Turn::ALL[i / 4 % 3]);
             let from = some_place(&mut rng).map(T::lit);
             // Every fourth goes nowhere.
-            let to = match i / 8 % 4 {
+            let to = match i / 12 % 4 {
                 0 => from,
                 _ => some_place(&mut rng).map(T::lit),
             };
@@ -132,8 +132,8 @@ fn a_way_is_first_hit_where_it_enters_a_shadow() {
         let rounding = T::default_epsilon().to_f64() * 20.0;
         let mut rng = Rng::new(1).named("hits");
         let mut hits = 0;
-        for i in 0..1600 {
-            let (world, solid) = one_solid::<T>(&mut rng, i % 4, i % 8 < 4);
+        for i in 0..2400 {
+            let (world, solid) = one_solid::<T>(&mut rng, i % 4, Turn::ALL[i / 4 % 3]);
             let (from, to) = (some_place(&mut rng), some_place(&mut rng));
             let (from, to) = (from.map(T::lit), to.map(T::lit));
             let hit = world.first_hit(&from, &to);
@@ -164,8 +164,8 @@ fn a_shadow_is_as_far_from_a_way_as_parry_has_the_solid_from_a_tall_panel() {
     let upright = Quaternion::from_rotation_x(FRAC_PI_2);
     let mut rng = Rng::new(1).named("panel");
     let mut past = 0;
-    for i in 0..1600 {
-        let (world, solid) = one_solid::<f64>(&mut rng, i % 4, i % 8 < 4);
+    for i in 0..2400 {
+        let (world, solid) = one_solid::<f64>(&mut rng, i % 4, Turn::ALL[i / 4 % 3]);
         let (from, to) = (some_place(&mut rng), some_place(&mut rng));
         let (way, middle) = (to - from, from.lerp(&to, 0.5));
         let panel = Cuboid::new(Vec3::new(way.norm() * 0.5, 0.0, 10.0));
@@ -272,6 +272,52 @@ fn a_solid_counts_with_its_whole_shadow() {
 }
 
 #[test]
+fn no_way_goes_through_a_solid_that_lies_on_its_side() {
+    // Seen from above, this box has its corners in pairs that are 1e-15 m
+    // apart. An outline that takes the line through such a pair for a side
+    // leaves out a part of the box, and its middle with it.
+    let turn = Rotation::from_euler_angles(FRAC_PI_2, 0.0, 62.0_f64.to_radians());
+    let size = Vector3::new(4.4, 0.3, 0.3);
+    let lying = Solid {
+        shape: Shape::Box { size },
+        at: Transform3::new(turn, Vector3::new(0.0, 0.0, 0.5)),
+    };
+    let mut world = World::new();
+    world.add(lying).expect("it makes sense");
+    let (from, to) = (Point2::new(0.0, -6.0), Point2::new(0.0, 6.0));
+    assert_eq!(world.clearance(&Point2::new(0.0, 0.0)), Some(0.0));
+    assert!(world.first_hit(&from, &to).is_some());
+    assert!(!world.is_sweep_free(&from, &to, 0.1));
+}
+
+#[test]
+#[ignore = "takes ten seconds with --release and far longer without"]
+fn no_way_goes_through_any_of_millions_of_solids() {
+    fn check<T: Float>(kind: usize) {
+        let mut rng = Rng::new(1).named("through").child(kind as u64);
+        for i in 0..1_000_000 {
+            let turn = [Turn::Lying, Turn::Lying, Turn::Leaning][i % 3];
+            let (world, solid) = one_solid::<T>(&mut rng, kind, turn);
+            let middle = Point2::from(solid.at.translation.xy());
+            let way = Vector2::from_fn(|_, _| between(&mut rng, -3.0, 3.0));
+            let (from, to) = ((middle - way).map(T::lit), (middle + way).map(T::lit));
+            assert!(!world.is_free(&middle.map(T::lit)), "{solid:?}");
+            assert!(!world.is_segment_free(&from, &to), "{solid:?} {from:?}");
+            assert!(
+                !world.is_sweep_free(&from, &to, T::lit(0.1)),
+                "{solid:?} {from:?}"
+            );
+        }
+    }
+    std::thread::scope(|scope| {
+        for kind in 0..4 {
+            scope.spawn(move || check::<f32>(kind));
+            scope.spawn(move || check::<f64>(kind));
+        }
+    });
+}
+
+#[test]
 fn ways_along_edges_and_through_corners_are_told_right() {
     let at = Point2::new;
     // Two squares with corners at 1 m, one along the axes and one turned by
@@ -329,7 +375,7 @@ fn a_way_to_a_place_at_the_very_edge_is_as_free_as_the_place() {
     let mut rng = Rng::new(1).named("edges");
     let mut blocked = 0;
     for i in 0..2000 {
-        let (world, solid) = one_solid::<f64>(&mut rng, i % 4, false);
+        let (world, solid) = one_solid::<f64>(&mut rng, i % 4, Turn::ALL[i / 4 % 3]);
         // As near to the edge as rounding allows, on either side of it.
         let from = some_place(&mut rng);
         let middle = Point2::from(solid.at.translation.xy());

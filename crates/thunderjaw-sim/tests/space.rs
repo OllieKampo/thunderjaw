@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{between, some_shape, some_turn, some_world};
+use common::{Turn, between, some_shape, some_turn, some_world};
 use thunderjaw_core::{CellState, Float, Occupancy, Point3, Rng};
 use thunderjaw_core::{Shape, Solid, Transform3, Vector3};
 use thunderjaw_sim::World;
@@ -54,9 +54,9 @@ const AROUND: [f64; 3] = [6.0, 6.0, 6.0];
 
 /// One solid of this kind near the middle of the places above, either way
 /// up.
-fn one_solid<T: Float>(rng: &mut Rng, kind: usize, leans: bool) -> (World, Solid<f64>) {
+fn one_solid<T: Float>(rng: &mut Rng, kind: usize, turn: Turn) -> (World, Solid<f64>) {
     let at = Vector3::from_fn(|axis, _| AROUND[axis] * 0.5 + between(rng, -1.0, 1.0));
-    let rotation = some_turn(rng, leans);
+    let rotation = some_turn(rng, turn);
     let solid = Solid {
         shape: some_shape(rng, kind),
         at: Transform3::new(rotation, at),
@@ -74,7 +74,7 @@ fn the_clearance_is_how_far_the_nearest_solid_or_the_floor_is() {
         let mut rng = Rng::new(1).named("clearance");
         let mut floors = 0;
         for i in 0..4000 {
-            let (world, solid) = one_solid::<T>(&mut rng, i % 4, i % 8 < 4);
+            let (world, solid) = one_solid::<T>(&mut rng, i % 4, Turn::ALL[i / 4 % 3]);
             let place = some_place(&mut rng, AROUND).map(T::lit);
             let exact = place.map(T::to_f64);
             let right = far(&solid, &exact).smaller(exact.z);
@@ -99,7 +99,7 @@ fn a_robot_fits_by_exactly_as_much_as_there_is_room() {
         let mut rng = Rng::new(1).named("widths");
         let (mut through, mut past) = (0, 0);
         for i in 0..4000 {
-            let (world, solid) = one_solid::<T>(&mut rng, i % 4, i % 8 < 4);
+            let (world, solid) = one_solid::<T>(&mut rng, i % 4, Turn::ALL[i / 4 % 3]);
             let from = some_place(&mut rng, AROUND).map(T::lit);
             // Every tenth goes nowhere.
             let to = match i % 10 {
