@@ -14,7 +14,7 @@ mod geom;
 mod world;
 
 pub use error::{Error, Result};
-pub use world::{RayHit, SolidId, World};
+pub use world::{RayHit, SolidId, Touch, World};
 
 /// Runs the README's example as a test.
 #[cfg(doctest)]

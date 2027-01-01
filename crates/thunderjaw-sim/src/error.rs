@@ -37,6 +37,14 @@ pub enum Error {
         /// What was given for the higher one.
         high: f64,
     },
+    /// A body was to go so far in one step that what it meets on the way is
+    /// not looked for.
+    TooFar {
+        /// How far it was to go, in metres.
+        far: f64,
+        /// How far a body of its width may go.
+        most: f64,
+    },
 }
 
 impl fmt::Display for Error {
@@ -55,6 +63,11 @@ impl fmt::Display for Error {
                 f,
                 "a band is two finite heights with the lower one first, and these are {low} \
                  and {high}"
+            ),
+            Self::TooFar { far, most } => write!(
+                f,
+                "a body of this width may go up to {most} m in one step, and this one was to \
+                 go {far} m"
             ),
         }
     }

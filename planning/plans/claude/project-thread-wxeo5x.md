@@ -39,7 +39,7 @@ Robots drive through the world on a fixed clock: on two wheels, like a car, and 
 
 ## Commit points
 
-- [ ] `feat(sim): find what stops a body on its way`: step 1
+- [x] `feat(sim): find what stops a body on its way`: step 1
 - [ ] `feat(sim): add the clock and the pacer`: step 2
 - [ ] `feat(sim): add robots that drive in three ways`: step 3
 - [ ] `feat(sim): step a simulation and report collisions`: steps 4 and 5
@@ -50,12 +50,12 @@ Robots drive through the world on a fixed clock: on two wheels, like a car, and 
 
 - Body frame: on the floor under the middle, a car's under its rear axle. SI units.
 - The closed forms in the tests share no code with the crate.
-- Every test in both types, the long ones by hand.
+- Tests in both types, the long ones by hand.
 - Deliberate faults.
 
 ## Next step
 
-The first commit point: `World::travel`, in `world/travel.rs`.
+The second commit point: `clock.rs`.
 
 ## In progress
 
@@ -72,6 +72,8 @@ Nothing.
 - 2027-01-01: a car has a speed and an acceleration of its own and no limit on its turn, for its steering is that limit. The trial code had one and never read it. Nor did anything read a wheel's radius, so it waits for the odometry.
 - 2027-01-01: `criterion` (0.8.2) for the benchmarks of every crate. It compares a run with the last one and says whether a change is more than noise. `divan` has had no release since April 2025, and `gungraun` needs Valgrind, which does not run on Windows.
 - 2027-01-01: parry's `query::contact` was right about whether two shapes overlap in all of 480,000 pairs, upright, lying and leaning. Apart, its distance was off by up to 15 µm.
+
+- 2027-01-01: between two looks a corner may brush past another by half of what the robot goes in a step, 1 mm at 1 m/s and 2 ms. A look at every distance on the way would close that, and was not built.
 
 ## Tried and dropped
 
