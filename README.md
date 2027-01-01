@@ -20,12 +20,14 @@ writing Rust.
 
 You need [Rust](https://rustup.rs), [uv](https://docs.astral.sh/uv/) and
 [just](https://just.systems). rustup reads the Rust version from
-`rust-toolchain.toml`.
+`rust-toolchain.toml`. The app also needs [Node](https://nodejs.org) 22.18
+or newer, and WebKitGTK on Linux; `just app` says how to get them.
 
 ```sh
 just check    # what CI checks on every system
 just oldest   # the tests on the oldest Rust version we support
 just package  # pack the crates for crates.io, and publish nothing
+just app      # open the window that the desktop app begins with
 just status   # the branch, its plan and the open milestones
 ```
 

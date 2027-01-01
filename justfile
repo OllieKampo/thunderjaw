@@ -6,14 +6,16 @@ set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 # rustdoc fails on a warning, such as a broken link between items.
 export RUSTDOCFLAGS := "-D warnings"
 
-python := "uv run --no-project python"
+# A script that leaves out the encoding of what it reads works here and fails on
+# Windows, so that is an error everywhere.
+python := "uv run --no-project python -X warn_default_encoding -W error::EncodingWarning"
 
 # List the recipes.
 default:
     @just --list
 
-# Everything CI checks but `oldest` and `package`, in the order that fails
-# fastest.
+# Everything CI checks but `check-app`, `oldest` and `package`, in the order
+# that fails fastest.
 check: rules test-tools fmt-check lint test docs targets
 
 # Format the Rust in place.
@@ -25,12 +27,13 @@ fmt-check:
     cargo fmt --all --check
 
 # Lint every crate, with every feature and its tests, examples and benchmarks.
+# The app's window needs a web view to be built, so `check-app` has it.
 lint:
-    cargo clippy --workspace --all-targets --all-features -- -D warnings
+    cargo clippy --workspace --exclude thunderjaw-app --all-targets --all-features -- -D warnings
 
 # Run the tests: `just test`, `just test core` or `just test umbrella`.
 test crate="":
-    cargo test {{ if crate == "" { "--workspace" } else if crate == "umbrella" { "-p thunderjaw" } else { "-p thunderjaw-" + crate } }} --all-features
+    cargo test {{ if crate == "" { "--workspace --exclude thunderjaw-app" } else if crate == "umbrella" { "-p thunderjaw" } else { "-p thunderjaw-" + crate } }} --all-features
 
 # Run the tests on the oldest Rust version the crates support. It builds
 # everything again, so `check` leaves it out and CI gives it a job.
@@ -44,6 +47,14 @@ oldest:
 package:
     {{ python }} tools/package.py
 
+# Build the app and open its window. It says what is missing, if anything is.
+app:
+    {{ python }} tools/app.py run
+
+# Check the app. It needs Node and a web view, so `check` leaves it out.
+check-app:
+    {{ python }} tools/app.py check
+
 # Say what a release would put on crates.io, and what would stop it. It
 # uploads nothing, and needs what `package` needs.
 publishable:
@@ -51,7 +62,7 @@ publishable:
 
 # Build the API docs, which fails on a warning.
 docs:
-    cargo doc --workspace --no-deps --all-features
+    cargo doc --workspace --exclude thunderjaw-app --no-deps --all-features
 
 # Build for a Cortex-M4F without the standard library, and for the browser.
 targets:

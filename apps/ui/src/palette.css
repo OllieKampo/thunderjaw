@@ -1,0 +1,31 @@
+/* The one home of the app's colours, in both themes. They were decided, with
+   the role of each: docs/app.md, Colours. The 3D view reads them from here. */
+
+:root {
+  --background: #eef1f4;
+  --panel: #e2e7ec;
+  --text: #14202b;
+  --muted: #536373;
+  --line: #c3ccd5;
+  /* What is selected or live. */
+  --cyan: #0598bc;
+  /* Headings and controls. */
+  --rose: #b3245c;
+  /* What an algorithm has explored. */
+  --indigo: #5560a8;
+  --on-cyan: #14202b;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --background: #0f161c;
+  --panel: #151e26;
+  --text: #e4eaf0;
+  --muted: #8d9cab;
+  --line: #2a3742;
+  --cyan: #22d3ee;
+  --rose: #e4608f;
+  --indigo: #8f9be6;
+  --on-cyan: #0f161c;
+  color-scheme: dark;
+}

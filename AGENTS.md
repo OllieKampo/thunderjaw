@@ -2,24 +2,25 @@
 
 Thunderjaw is a robotics stack written from scratch in Rust: estimation,
 point clouds, mapping, SLAM, planning, control and a simulator that feeds
-them, on one set of types. A desktop app and a Python package will offer
-them.
+them, on one set of types. A desktop app shows them, and a Python package
+will offer them.
 
-The design is in [`docs/`](docs/README.md), one page for each crate, and
-the reasons behind it are in `planning/decisions/`. Read a crate's page
+The design is in [`docs/`](docs/README.md), one page for each crate,
+with its reasons in `planning/decisions/`. Read a crate's page
 before changing the crate. A folder with rules of its own has its own
-`AGENTS.md`, such as [`crates/AGENTS.md`](crates/AGENTS.md).
+`AGENTS.md`: [`crates/`](crates/AGENTS.md) and [`apps/`](apps/AGENTS.md).
 
 ## Commands
 
 | Command | Does |
 | --- | --- |
-| `just check` | Everything CI checks but the next two. A change is done when this passes |
+| `just check` | Everything CI checks but the next three. A change is done when this passes |
+| `just check-app` | The app, with Node and a web view |
 | `just oldest` | Tests on the oldest supported Rust |
 | `just package` | Packs the crates for crates.io, and publishes nothing |
+| `just app` | Opens the app's window |
 | `just test core` | One crate's tests |
 | `just fmt` | Formats the Rust |
-| `just targets` | Builds for a Cortex-M4F without the standard library, and for the browser |
 | `just rules` | Checks the word limits, the records, the crates and the links |
 | `just status` | The branch, its plan and the open milestones |
 
@@ -30,6 +31,7 @@ Without `just`, as in cloud sessions: `uvx --from rust-just just check`.
 - `crates/`: the published crates, one folder each. `thunderjaw-core`
   holds every type that crosses a crate boundary, and `thunderjaw` passes
   on the others.
+- `apps/`: the desktop app. The `run-app` skill opens it.
 - `docs/`: the design.
 - `planning/`: a milestone for each release, roadmaps, branch plans and
   decisions. [`planning/README.md`](planning/README.md) explains each
@@ -39,10 +41,10 @@ Without `just`, as in cloud sessions: `uvx --from rust-just just check`.
   `docs/sketches/`. Never change it or depend on it. What a crate takes
   from it goes through the branch's plan, tests and review.
 - `tools/`: the scripts behind the `just` recipes.
-- `.claude/`: the skills, the agents and the hooks of this workflow.
+- `.claude/`: the workflow's skills, agents and hooks.
 
-The app, demos, scenarios and Python package get a folder, and a line
-here, when built.
+Demos, scenarios and the Python package get a folder, and a line here,
+when built.
 
 ## Rules no tool checks
 
@@ -95,9 +97,8 @@ here, when built.
 - When a choice is the developer's, give the options, your pick and the
   reason, and wait for the answer before writing it down. Record whether
   they made the decision or accepted your proposal.
-- Bugs and follow-ups are GitHub issues, not files in the repository. A
-  bug found while doing something else becomes an issue, and the branch
-  at hand carries on.
+- Bugs and follow-ups are GitHub issues, not files. A bug found on the
+  way becomes one, and the branch at hand carries on.
 
 Follow a skill even if your tool does not load skills: each is
 `.claude/skills/<name>/SKILL.md`.

@@ -24,7 +24,7 @@ SETTLED = {"Done", "Deferred", "Dropped"}
 
 
 def git(*arguments: str) -> str:
-    result = subprocess.run(["git", *arguments], capture_output=True, text=True)
+    result = subprocess.run(["git", *arguments], capture_output=True, encoding="utf-8")
     return result.stdout.strip() if result.returncode == 0 else ""
 
 

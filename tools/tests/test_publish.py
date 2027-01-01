@@ -123,7 +123,8 @@ class Milestone(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "planning/milestones/1.2.md"
             path.parent.mkdir(parents=True)
-            path.write_text("# 1.2.0 Two words\n\n**Status:** Released 2026-12-31\n")
+            text = "# 1.2.0 Two words\n\n**Status:** Released 2026-12-31\n"
+            path.write_text(text, encoding="utf-8")
             for version in ("1.2.0", "1.2.7"):
                 self.assertEqual(
                     publish.milestone(Path(folder), version),

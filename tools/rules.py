@@ -42,13 +42,18 @@ CHANGELOG_USER_WORDS = 1000
 CHANGELOG_INTERNAL_WORDS = 500
 
 # Which Thunderjaw crates each crate may use, outside its tests and
-# examples. A crate's row is added in the branch that adds the crate, from
-# the dependency table in the design.
+# examples, the parts of the app included. A crate's row is added in the
+# branch that adds the crate, from the dependency table in the design.
 ALLOWED_CRATES: dict[str, set[str]] = {
     "thunderjaw": {"thunderjaw-core"},
     "thunderjaw-core": set(),
     "thunderjaw-sim": {"thunderjaw-core"},
+    "thunderjaw-shell": {"thunderjaw-core"},
+    "thunderjaw-app": {"thunderjaw-core", "thunderjaw-shell"},
 }
+# The app is not published, and Tauri asks for a newer Rust than the crates
+# promise to work with. `just oldest` leaves out what is named here.
+NEWER_RUST = {"thunderjaw-app"}
 
 DATE = r"\d{4}-\d{2}-\d{2}"
 MILESTONE_STATUS = re.compile(rf"Planned|Open|Released {DATE}")
@@ -121,7 +126,7 @@ def repository_files(root: Path) -> list[Path]:
         ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
         cwd=root,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
     )
     if result.returncode == 0:
         paths = [root / line for line in result.stdout.splitlines() if line]
@@ -346,17 +351,22 @@ def check_crates(root: Path) -> list[str]:
         for licence in ("LICENSE-MIT", "LICENSE-APACHE")
         if (root / licence).is_file()
     }
-    for manifest_path in sorted(root.glob("crates/*/Cargo.toml")):
+    manifests = [*root.glob("crates/*/Cargo.toml"), *root.glob("apps/*/Cargo.toml")]
+    for manifest_path in sorted(manifests):
         crate = manifest_path.parent
         manifest = tomllib.loads(read(manifest_path))
         package = manifest.get("package", {})
+        # The app's folders are named for their part, and not for their crate.
+        in_app = crate.parent.name == "apps"
+        crate_name = package.get("name", crate.name) if in_app else crate.name
         where = name(manifest_path, root)
         if package.get("version") != {"workspace": True}:
             problems.append(
                 f"{where} must take its version from the workspace "
                 "(version.workspace = true): every crate carries the release's"
             )
-        if package.get("rust-version") != {"workspace": True}:
+        oldest = package.get("rust-version") == {"workspace": True}
+        if not oldest and crate_name not in NEWER_RUST:
             problems.append(
                 f"{where} must take its oldest Rust version from the workspace "
                 "(rust-version.workspace = true), which `just oldest` tests"
@@ -372,13 +382,13 @@ def check_crates(root: Path) -> list[str]:
                     )
         if manifest.get("lints") != {"workspace": True}:
             problems.append(f"{where} must take its lints from the workspace")
-        if not (crate / "README.md").is_file():
+        if not in_app and not (crate / "README.md").is_file():
             problems.append(f"{name(crate, root)} has no README.md")
 
-        allowed = ALLOWED_CRATES.get(crate.name)
+        allowed = ALLOWED_CRATES.get(crate_name)
         if allowed is None:
             problems.append(
-                f"{crate.name} has no row in ALLOWED_CRATES in tools/rules.py; "
+                f"{crate_name} has no row in ALLOWED_CRATES in tools/rules.py; "
                 "add the Thunderjaw crates the design lets it use"
             )
         else:
@@ -390,7 +400,7 @@ def check_crates(root: Path) -> list[str]:
             }
             for dependency in sorted(used - allowed):
                 problems.append(
-                    f"{where} depends on {dependency}, which {crate.name} may "
+                    f"{where} depends on {dependency}, which {crate_name} may "
                     "use only in tests and examples"
                 )
 
@@ -462,7 +472,7 @@ def check_passed_on(root: Path) -> list[str]:
 def cargo_metadata(root: Path) -> dict:
     """Return what cargo would build, with every feature of the workspace on."""
     command = ["cargo", "metadata", "--format-version=1", "--all-features", "--locked"]
-    result = subprocess.run(command, cwd=root, capture_output=True, text=True)
+    result = subprocess.run(command, cwd=root, capture_output=True, encoding="utf-8")
     if result.returncode != 0:
         sys.exit(f"cannot read the crates' features: {result.stderr.strip()}")
     return json.loads(result.stdout)
@@ -605,7 +615,7 @@ def changed_files(root: Path, base: str) -> set[str]:
         ["git", "diff", "--name-only", f"{base}...HEAD"],
         cwd=root,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
     )
     if result.returncode != 0:
         sys.exit(f"cannot compare with {base}: {result.stderr.strip()}")

@@ -1,0 +1,19 @@
+[package]
+name = "thunderjaw-shell"
+description = "What the app's window runs behind it: a scene stepped at a fixed pace, and the packed frames that it sends."
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+thunderjaw-core = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
