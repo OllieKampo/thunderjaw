@@ -334,7 +334,8 @@ fn what_cannot_be_mounted_leaves_the_simulation_as_it_was() {
     let robot = RobotId(1);
     assert_eq!(nobody, Err(Error::NoSuchRobot { robot, count: 1 }));
     let taken = simulation.mount(rover, "gps", here, 10.0, good());
-    assert!(is_core(taken.err()));
+    let name = "rover/gps".to_owned();
+    assert_eq!(taken.err(), Some(Error::NameIsTaken { name }));
     let off = simulation.mount(rover, "late", here, 70.0, good());
     let wanted = Error::NotARate {
         hz: 70.0,

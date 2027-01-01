@@ -244,7 +244,8 @@ fn what_is_refused_changes_nothing() {
     let solid = SolidId::GROUND;
     assert_eq!(too_low, Err(Error::StartsInside { solid }));
     let taken = simulation.add_robot("rover", wheels(0.0, -2.0));
-    assert!(matches!(taken, Err(Error::Core(_))), "{taken:?}");
+    let name = "rover".to_owned();
+    assert_eq!(taken, Err(Error::NameIsTaken { name }));
 
     let sideways = Action::Velocity(VelocityCommand {
         sideways: 0.1,

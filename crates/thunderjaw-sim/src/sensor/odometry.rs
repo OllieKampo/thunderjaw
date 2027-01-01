@@ -8,6 +8,7 @@
 
 use super::{Scene, Sensor, SensorFrame};
 use crate::Result;
+use serde::{Deserialize, Serialize};
 use thunderjaw_core::checks::{finite, possible, zero_or_more};
 use thunderjaw_core::{Float, Matrix, Odometry, Rng, Transform3, Twist3, Vector3};
 
@@ -42,12 +43,8 @@ use thunderjaw_core::{Float, Matrix, Odometry, Rng, Transform3, Twist3, Vector3}
 /// assert!(pose.translation.y.abs() < 0.9);
 /// # Ok::<(), thunderjaw_sim::Error>(())
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(bound = "", deny_unknown_fields)
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", default, deny_unknown_fields)]
 pub struct WheelOdometry<T: Float = f64> {
     /// The errors that differ from one moment to the next.
     pub noise: OdometryNoise<T>,
@@ -65,12 +62,8 @@ pub struct WheelOdometry<T: Float = f64> {
 /// It grows with the square root of the way: after 4 m it is twice this, and
 /// after 100 m ten times. The errors over the distance and over the turn add
 /// up as variances.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(bound = "", deny_unknown_fields)
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", default, deny_unknown_fields)]
 pub struct OdometryNoise<T: Float = f64> {
     /// That of the distance after a metre, in metres. Ahead and sideways are
     /// counted apart, each with its own error.
@@ -88,6 +81,17 @@ impl<T: Float> Default for WheelOdometry<T> {
     /// After 10 m straight ahead it is off by 6 cm along the way and by 18 cm
     /// across it, as a deviation.
     fn default() -> Self {
+        Self {
+            noise: OdometryNoise::default(),
+            ..Self::perfect()
+        }
+    }
+}
+
+impl<T: Float> Default for OdometryNoise<T> {
+    /// That of good wheels on a hard floor: 2 cm and 0.6° after a metre, and
+    /// 5 mm and 1.7° after a turn by one radian.
+    fn default() -> Self {
         let [
             distance_per_metre,
             distance_per_radian,
@@ -95,13 +99,10 @@ impl<T: Float> Default for WheelOdometry<T> {
             turn_per_radian,
         ] = [0.02, 0.005, 0.01, 0.03].map(T::lit);
         Self {
-            noise: OdometryNoise {
-                distance_per_metre,
-                distance_per_radian,
-                turn_per_metre,
-                turn_per_radian,
-            },
-            ..Self::perfect()
+            distance_per_metre,
+            distance_per_radian,
+            turn_per_metre,
+            turn_per_radian,
         }
     }
 }

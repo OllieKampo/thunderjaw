@@ -2,6 +2,7 @@
 
 use super::{Scene, Sensor};
 use crate::Result;
+use serde::{Deserialize, Serialize};
 use thunderjaw_core::checks::{above_zero, finite, possible, zero_or_more};
 use thunderjaw_core::{Duration, Float, LaserScan, Rng, Vector3, nalgebra};
 
@@ -42,12 +43,8 @@ use thunderjaw_core::{Duration, Float, LaserScan, Rng, Vector3, nalgebra};
 /// assert_eq!([back, right, left], [f64::INFINITY; 3]);
 /// # Ok::<(), thunderjaw_sim::Error>(())
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(bound = "", deny_unknown_fields)
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(bound = "", default, deny_unknown_fields)]
 pub struct Lidar2<T: Float = f64> {
     /// How many beams there are in a scan.
     pub beams: u32,

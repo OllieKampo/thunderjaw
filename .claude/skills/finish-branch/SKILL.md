@@ -23,7 +23,8 @@ description: Finish a branch before its pull request opens. Update it, run the c
 
 4. **Describe.** Write the description to `target/pr.md`, from
    `.github/pull_request_template.md`. Its first line is the title,
-   `# <type>(<crate>): <summary>`. The plan is the source:
+   `# <type>(<crate>): <summary>`, which CI holds to 72 characters. The
+   plan is the source:
    - its objective and **Part of** line go in **Objective**;
    - its criteria go in **Acceptance criteria**, numbered as there, each
      met or not met with its evidence, checked against the branch as it
