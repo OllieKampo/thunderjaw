@@ -2,8 +2,10 @@
 //! moves them.
 
 use crate::fingerprint::Fingerprint;
-use crate::sensor::{Mounted, Running, Scene, SensorFrame};
-use crate::{BodyState, Clock, Error, Result, Robot, Sensor, SensorId, SolidId, Touch, World};
+use crate::sensor::{Delivery, Mounted, Running, Scene, SensorFrame};
+use crate::{
+    BodyState, Clock, Error, Faults, Result, Robot, Sensor, SensorId, SolidId, Touch, World,
+};
 use thunderjaw_core::checks::finite;
 use thunderjaw_core::{
     Action, Duration, Float, FrameId, FrameTree, Measurement, Reading, Rng, RobotId, Stamped, Time,
@@ -56,6 +58,8 @@ pub struct Simulation<T: Float = f64> {
     clock: Clock,
     robots: Vec<Member<T>>,
     sensors: Vec<Mounted<T>>,
+    /// The one switch for the faults of all the sensors.
+    are_faults_on: bool,
     frames: FrameTree<T>,
     /// What the run's seed stands for. Nothing is drawn from it, for every
     /// sensor has a child of its own.
@@ -88,9 +92,11 @@ pub struct Report<T: Float = f64> {
     pub orders: Vec<(RobotId, Action<T>)>,
     /// What they ran into, in the order of the robots and then of the solids.
     pub collisions: Vec<Collision<T>>,
-    /// What the sensors read at the end of the step, in the order they were
-    /// mounted, each with its [`SensorId::index`]. If you have the sensor's
-    /// id, [`readings_of`](Self::readings_of) is simpler.
+    /// What arrived from the sensors in the step, each with its sensor's
+    /// [`SensorId::index`]. Without [`Faults`] that is what they read at the
+    /// end of it. They are in the order in which the sensors were mounted,
+    /// and those of one sensor from old to new. If you have the sensor's id,
+    /// [`readings_of`](Self::readings_of) is simpler.
     pub readings: Vec<(u16, Stamped<Reading<T>>)>,
 }
 
@@ -147,6 +153,7 @@ impl<T: Float> Simulation<T> {
             clock: Clock::new(step)?,
             robots: Vec::new(),
             sensors: Vec::new(),
+            are_faults_on: true,
             frames: FrameTree::new(),
             seed: Rng::new(seed),
             waiting: Vec::new(),
@@ -225,6 +232,7 @@ impl<T: Float> Simulation<T> {
 
         let name = format!("{}/{name}", member.name);
         let mut noise = self.seed.named(&name);
+        let delivery = Delivery::new(noise.named("faults"));
         let scene = Scene {
             world: &self.world,
             robot: &*member.robot,
@@ -251,6 +259,7 @@ impl<T: Float> Simulation<T> {
             every,
             since: self.clock.steps(),
             noise,
+            delivery,
             sensor: Box::new(Running { sensor, state }),
         });
         Ok(SensorId::new(index))
@@ -259,6 +268,36 @@ impl<T: Float> Simulation<T> {
     fn no_such(&self, robot: RobotId) -> Error {
         let count = self.robots.len();
         Error::NoSuchRobot { robot, count }
+    }
+
+    /// Makes the readings of a sensor come late or not at all, from the next
+    /// one on. What is on its way already arrives as it would have, and the
+    /// next ones wait for it.
+    ///
+    /// The draws for it come from a stream of their own. So faults change
+    /// when a reading comes and whether it does, and never what it says, and
+    /// those of one sensor change nothing of another.
+    ///
+    /// Refused are a sensor that is not there, a delay or a jitter below
+    /// zero, and a loss that is not from 0 to 1.
+    pub fn set_faults<M>(&mut self, sensor: SensorId<M>, faults: Faults<T>) -> Result<()> {
+        let (sensor, count) = (sensor.index(), self.sensors.len());
+        let Some(mounted) = self.sensors.get_mut(usize::from(sensor)) else {
+            return Err(Error::NoSuchSensor { sensor, count });
+        };
+        faults.validate()?;
+        mounted.delivery.faults = faults;
+        Ok(())
+    }
+
+    /// Switches the faults of all the sensors off, or on again. They are on
+    /// from the start, and no sensor has any until they are set.
+    ///
+    /// Switched off before the first step, a run is the same as one without
+    /// faults, to the last bit. Switched during one, it counts from the next
+    /// readings on, as with [`set_faults`](Self::set_faults).
+    pub fn switch_faults(&mut self, on: bool) {
+        self.are_faults_on = on;
     }
 
     /// Gives a robot an order, which it takes as the next step begins and
@@ -329,9 +368,11 @@ impl<T: Float> Simulation<T> {
         self.report.readings.clear();
         for (index, mounted) in (0..).zip(&mut self.sensors) {
             let robot = &*self.robots[usize::from(mounted.robot.0)].robot;
-            if let Some(reading) = mounted.after_step(&self.world, robot, &self.clock)? {
-                self.report.readings.push((index, reading));
-            }
+            let reading = mounted.after_step(&self.world, robot, &self.clock)?;
+            let readings = &mut self.report.readings;
+            (mounted.delivery).pass_on(reading, self.report.time, self.are_faults_on, |reading| {
+                readings.push((index, reading));
+            });
         }
         self.is_halfway = false;
         Ok(&self.report)

@@ -4,6 +4,12 @@ Choices that constrain later work, newest first. This file covers `thunderjaw-si
 
 Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
 
+2027-01-01 · Readings that arrive in the same step are listed by sensor, in the order they were mounted, and those of one sensor from old to new. This changes the sim page, which listed them by arrival time first. That tells apart only what happens within one step, where everything else counts as happening at its end, and it takes one sorted queue for all sensors. Proposal accepted.
+
+2027-01-01 · A jitter may be longer than the time between two readings. Some then wait for the one before, so they are later on average than half of it: 137 ms and not 100 at 50 Hz with a jitter of 200 ms. Refusing it would rule out a slow link for every fast sensor. Proposal accepted.
+
+2027-01-01 · The report does not say that a reading was lost, since a robot would not know. Whether the log does is settled with the log. Proposal accepted.
+
 2027-01-01 · A sensor can also follow every step (`Sensor::follow`), and wheel odometry adds its errors there. This changes the trait of 22 December 2026, in which a sensor looked only when a reading was due. The trial code knew only where the robot was at two readings. At 1 Hz, for a robot that drove 27 m to and fro, its error was 0.5 cm in place of 10 cm, and one that turned at 4 rad/s was said to turn at -2.3. It costs 0.1 µs a step for each wheel odometry and nothing for the others. Keeping the trait and telling users to read the wheels often was the alternative. Proposal accepted.
 
 2027-01-01 · A sensor gets no generator for faults until 0.3.0 brings the first one with a fault of its own. Nothing would read it before, and late and lost readings are made outside the sensor. Proposal accepted.

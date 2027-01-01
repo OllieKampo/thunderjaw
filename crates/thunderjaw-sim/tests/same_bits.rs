@@ -13,7 +13,7 @@ use thunderjaw_core::{
     Transform2, Transform3, Vector3, VelocityCommand,
 };
 use thunderjaw_sim::{
-    Ackermann, DiffDrive, Drive, Error, Gps, Imu, Kinematic, Lidar2, Omni, Simulation,
+    Ackermann, DiffDrive, Drive, Error, Faults, Gps, Imu, Kinematic, Lidar2, Omni, Simulation,
     WheelOdometry,
 };
 
@@ -34,6 +34,7 @@ const STORED: &[(&str, u64, u64)] = &[
     ("imu", 0x5ca639003a8a189e, 0xa2126c4a6693ccd2),
     ("gps", 0x8ffb03153e306a38, 0xbb912360944b7239),
     ("lidar", 0x1c68404569a4d779, 0x0c870397d768c055),
+    ("late", 0x828b401fdb523bb5, 0xf1b784b2fd1bed46),
 ];
 
 const HELP: &str = "\
@@ -169,12 +170,13 @@ fn place_one<D: Drive<T> + Copy + 'static, T: Float>(
     panic!("there is no room");
 }
 
-/// The sensors that the first three robots carry, one of each kind.
-const SENSORS: [&str; 4] = ["wheels", "imu", "gps", "lidar"];
+/// The sensors that the first three robots carry, one of each kind, and a
+/// second GPS whose fixes come late or never.
+const SENSORS: [&str; 5] = ["wheels", "imu", "gps", "lidar", "late"];
 
-/// Puts all four on a robot, in the order of their names.
+/// Puts all five on a robot, in the order of their names.
 fn mount_all<T: Float>(simulation: &mut Simulation<T>, robot: RobotId) {
-    let [wheels, imu, gps, lidar] = SENSORS;
+    let [wheels, imu, gps, lidar, late] = SENSORS;
     let odometry = WheelOdometry::<T> {
         radius_error: T::lit(0.01),
         base_error: T::lit(-0.02),
@@ -199,6 +201,15 @@ fn mount_all<T: Float>(simulation: &mut Simulation<T>, robot: RobotId) {
         simulation.mount(robot, lidar, askew, 10.0, some).err(),
     ];
     assert_eq!(mounted, [const { None }; 4]);
+    let late = simulation.mount(robot, late, askew, 50.0, Gps::<T>::default());
+    let faults = Faults {
+        delay: Duration::from_millis(30),
+        // So long that some wait for the one before.
+        jitter: Duration::from_millis(50),
+        loss: T::lit(0.1),
+    };
+    let set = simulation.set_faults(late.expect("it can be mounted"), faults);
+    set.expect("they make sense");
 }
 
 /// Every number in a reading.
@@ -248,7 +259,7 @@ fn a_run<T: Float>() -> Vec<(&'static str, u64)> {
         mount_all(&mut simulation, RobotId(robot));
     }
     let (mut runs, mut touches, mut met) = (vec![], vec![], 0);
-    let mut heard = [const { vec![] }; 4];
+    let mut heard = [const { vec![] }; SENSORS.len()];
     for i in 0..3000 {
         if i % 20 == 0 {
             let robot = rng.below(12) as u16;
@@ -269,14 +280,24 @@ fn a_run<T: Float>() -> Vec<(&'static str, u64)> {
             touches.extend([touch.speed, T::lit(f64::from(touch.solid.as_u32()))]);
         }
         for (sensor, reading) in &report.readings {
-            heard[usize::from(*sensor) % 4].extend(numbers(&reading.value));
+            let of_its_kind = &mut heard[usize::from(*sensor) % SENSORS.len()];
+            of_its_kind.extend(numbers(&reading.value));
+            if report.time != reading.time {
+                of_its_kind.push((report.time - reading.time).as_secs());
+            }
         }
         runs.push(simulation.fingerprint());
     }
     assert!(met > 10, "{met} collisions");
     // Three robots, for 6 s each.
     let counts = heard.each_ref().map(Vec::len);
-    assert_eq!(counts, [900 * 49, 1800 * 6, 180 * 12, 180 * 92]);
+    assert_eq!(counts[..4], [900 * 49, 1800 * 6, 180 * 12, 180 * 92]);
+    // Of 900 a tenth is lost, and each has one number more.
+    assert!(
+        (770 * 13..850 * 13).contains(&counts[4]),
+        "{} numbers",
+        counts[4]
+    );
     let hits = heard[3].iter().filter(|range| range.is_finite()).count();
     assert!(hits > 180 * 45, "{hits} beams met something");
     let runs = fold_bits(runs.into_iter());

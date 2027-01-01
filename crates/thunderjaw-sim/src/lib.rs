@@ -34,7 +34,7 @@ mod world;
 pub use clock::{Clock, Pacer};
 pub use error::{Error, Result};
 pub use robot::{Ackermann, BodyState, DiffDrive, Drive, Kinematic, Limits, Omni, Robot};
-pub use sensor::{Gps, Imu, Lidar2, OdometryNoise, Outage, WheelOdometry};
+pub use sensor::{Faults, Gps, Imu, Lidar2, OdometryNoise, Outage, WheelOdometry};
 pub use sensor::{Scene, Sensor, SensorFrame, SensorId};
 pub use simulation::{Collision, Report, Simulation};
 pub use world::{RayHit, SolidId, Touch, World};
