@@ -27,6 +27,20 @@ class Node(unittest.TestCase):
             self.assertIn(f"is {version}", old)
 
 
+class WebView(unittest.TestCase):
+    def test_one_that_is_missing_comes_with_how_to_get_it(self) -> None:
+        self.assertIsNone(app.web_view_problem("2.52.6"))
+        missing = app.web_view_problem(None) or ""
+        self.assertIn("sudo apt install pkg-config libwebkit2gtk-4.1-dev", missing)
+
+
+class TheDriver(unittest.TestCase):
+    def test_it_is_not_in_the_app_that_people_start(self) -> None:
+        self.assertIsNone(app.driver_problem("thunderjaw-app v0.2.0\ntauri v2.13.1"))
+        for tree in ("tauri v2.13.1\ntauri-plugin-wdio-webdriver v2.0.0", "", None):
+            self.assertIn("without the test's driver", app.driver_problem(tree) or "")
+
+
 class Packages(unittest.TestCase):
     def test_they_are_installed_when_the_list_is_newer(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

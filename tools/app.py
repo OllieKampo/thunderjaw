@@ -1,8 +1,10 @@
-"""Check the app.
+"""Open the app's window, or check the app.
 
+    just app          # build it and open its window
     just check-app    # everything CI checks of it
 
-It needs Node, which the crates do not, so `just check` leaves it out.
+Both need Node, and on Linux the packages of a web view. The crates need
+neither, so `just check` leaves the app out.
 """
 
 from __future__ import annotations
@@ -45,10 +47,28 @@ def node_problem(version: str | None, wanted: str) -> str | None:
     )
 
 
+def web_view_problem(version: str | None) -> str | None:
+    """Say how to get the web view on Linux, whose version is None without it."""
+    if version is not None:
+        return None
+    return (
+        "the app's window is drawn by WebKitGTK, and its development files are "
+        "not installed. Install them, which is one of these:\n"
+        "  Debian, Ubuntu: sudo apt install pkg-config libwebkit2gtk-4.1-dev\n"
+        "  Fedora:         sudo dnf install pkgconf webkit2gtk4.1-devel\n"
+        "  Arch:           sudo pacman -S pkgconf webkit2gtk-4.1\n"
+        "  others:         https://v2.tauri.app/start/prerequisites/"
+    )
+
+
 def problems() -> list[str]:
     """Say what is missing on this computer, and how to get it."""
     wanted = json.loads((FRONT_END / "package.json").read_text(encoding="utf-8"))
     found = [node_problem(output("node", "--version"), wanted["engines"]["node"])]
+    # Windows and macOS have a web view of their own.
+    if sys.platform == "linux":
+        web_view = output("pkg-config", "--modversion", "webkit2gtk-4.1")
+        found.append(web_view_problem(web_view))
     return [problem for problem in found if problem]
 
 
@@ -62,15 +82,41 @@ def packages(front_end: Path) -> list[list[str]]:
     return [["npm", "ci", "--no-audit", "--no-fund"]]
 
 
+def start() -> list[list[str]]:
+    """Return what builds the app and opens its window."""
+    return [
+        *packages(FRONT_END),
+        ["npm", "run", "build"],
+        ["cargo", "run", "--release", "--package", "thunderjaw-app"],
+    ]
+
+
 def check() -> list[list[str]]:
-    """Return what to run, in the order that fails fastest."""
+    """Return what checks the app, in the order that fails fastest."""
+    window = ["--package", "thunderjaw-app"]
     return [
         *packages(FRONT_END),
         ["npm", "run", "lint"],
         ["npm", "run", "types"],
         ["npm", "test"],
+        # The window is built around the built front end.
         ["npm", "run", "build"],
+        ["cargo", "clippy", *window, "--all-targets", "--all-features"]
+        + ["--", "-D", "warnings"],
     ]
+
+
+def driver_problem(tree: str | None) -> str | None:
+    """Say if the app that people start can be worked through a port.
+
+    `tree` is what `cargo tree` lists for the app as `just app` builds it.
+    """
+    if tree is not None and "tauri " in tree and "webdriver" not in tree:
+        return None
+    return (
+        "the app that people start must be built, and without the test's driver, "
+        "which opens a port: its feature `driver` has to stay off by itself"
+    )
 
 
 def run(commands: list[list[str]]) -> None:
@@ -85,13 +131,24 @@ def run(commands: list[list[str]]) -> None:
             sys.exit(result.returncode)
 
 
-def main() -> None:
-    missing = problems()
-    for problem in missing:
+def stop_for(found: list[str]) -> None:
+    for problem in found:
         print(f"app: {problem}", file=sys.stderr)
-    if missing:
+    if found:
         sys.exit(1)
-    run(check())
+
+
+def main() -> None:
+    stop_for(problems())
+    if sys.argv[1:] == ["run"]:
+        run(start())
+    elif sys.argv[1:] == ["check"]:
+        run(check())
+        tree = ["tree", "--package", "thunderjaw-app", "--prefix", "none"]
+        problem = driver_problem(output("cargo", *tree))
+        stop_for([problem] if problem else [])
+    else:
+        sys.exit("write `just app` or `just check-app`")
 
 
 if __name__ == "__main__":

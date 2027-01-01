@@ -1,0 +1,30 @@
+[package]
+name = "thunderjaw-app"
+description = "The Thunderjaw app: one window on the simulator and the algorithms."
+publish = false
+version.workspace = true
+edition.workspace = true
+# What Tauri asks for. The app is built with the Rust of rust-toolchain.toml,
+# and only the published crates promise an older one.
+rust-version = "1.92"
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[features]
+# Lets a test press the window's buttons, through a port on this computer. It
+# is off in the app that people start, and `just check-app` checks that.
+driver = ["dep:tauri-plugin-wdio-webdriver"]
+
+[build-dependencies]
+tauri-build = "2.8"
+
+[dependencies]
+# Without custom-protocol, Tauri looks for the front end on a server.
+tauri = { version = "2.13", features = ["custom-protocol"] }
+tauri-plugin-wdio-webdriver = { version = "2", optional = true }
+thunderjaw-core = { workspace = true, features = ["std", "serde"] }
+thunderjaw-shell.workspace = true
+
+[lints]
+workspace = true

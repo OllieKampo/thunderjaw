@@ -45,7 +45,7 @@ One command opens the app's window from a clone. Rust steps a scene at a fixed p
 
 - [x] `feat(app): step a stand-in scene and pack its frames`: step 1, and its part of 5
 - [x] `feat(app): draw the frames that Rust sends`: step 2
-- [ ] `feat(app): open the window`: step 3, and the rest of 5
+- [x] `feat(app): open the window`: step 3, and the rest of 5
 - [ ] `test(app): start the window in CI and press its buttons`: step 4
 - [ ] `docs(app): add the run-app skill and record the window`: step 6
 
@@ -60,7 +60,7 @@ After the fourth, a draft pull request opens, since only GitHub has Windows and 
 
 ## Next step
 
-The third commit point: `apps/desktop`, with the commands `open`, `drawn` and `tell` that `apps/ui/src/tauri.ts` calls, and `just app`, for which `tools/app.py` also checks Linux's packages.
+The fourth commit point: `apps/ui/window/window.test.ts` on top of `driver.ts`, started by `tools/app.py` with `xvfb-run` where there is no screen, and the jobs in `ci.yml` and `macos.yml`. Then open the draft pull request and see what Windows and macOS make of it.
 
 ## In progress
 
@@ -78,6 +78,7 @@ Nothing.
 
 ## Tried and dropped
 
+- three.js's own `GridHelper`, with lines from one end to the other. Drawn by the processor, a line that passes close by the camera came out as a wide band. Cut at every metre it does not.
 - `tauri-driver`'s way, through the web view's own driver. It worked on Linux, but macOS has no such driver.
 
 ## Open questions

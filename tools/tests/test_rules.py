@@ -342,6 +342,13 @@ class Crates(Repository):
         )
         self.assert_problem(rules.check_crates(self.root), "apps/shell/Cargo.toml must")
 
+    def test_only_the_app_may_ask_for_a_newer_rust(self) -> None:
+        newer = CRATE.replace("rust-version.workspace = true", 'rust-version = "1.99"')
+        self.write("apps/desktop/Cargo.toml", newer.replace("-core", "-app"))
+        self.assertEqual(rules.check_crates(self.root), [])
+        self.write("apps/desktop/Cargo.toml", newer.replace("-core", "-shell"))
+        self.assert_problem(rules.check_crates(self.root), "rust-version.workspace")
+
     def test_a_version_of_our_own_crate_comes_from_the_workspace(self) -> None:
         unix = "target.'cfg(unix)'.dependencies"
         for table in ("dependencies", "dev-dependencies", unix):

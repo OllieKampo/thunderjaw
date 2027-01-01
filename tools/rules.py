@@ -48,7 +48,11 @@ ALLOWED_CRATES: dict[str, set[str]] = {
     "thunderjaw": {"thunderjaw-core"},
     "thunderjaw-core": set(),
     "thunderjaw-shell": {"thunderjaw-core"},
+    "thunderjaw-app": {"thunderjaw-core", "thunderjaw-shell"},
 }
+# The app is not published, and Tauri asks for a newer Rust than the crates
+# promise to work with. `just oldest` leaves out what is named here.
+NEWER_RUST = {"thunderjaw-app"}
 
 DATE = r"\d{4}-\d{2}-\d{2}"
 MILESTONE_STATUS = re.compile(rf"Planned|Open|Released {DATE}")
@@ -352,7 +356,8 @@ def check_crates(root: Path) -> list[str]:
                 f"{where} must take its version from the workspace "
                 "(version.workspace = true): every crate carries the release's"
             )
-        if package.get("rust-version") != {"workspace": True}:
+        oldest = package.get("rust-version") == {"workspace": True}
+        if not oldest and crate_name not in NEWER_RUST:
             problems.append(
                 f"{where} must take its oldest Rust version from the workspace "
                 "(rust-version.workspace = true), which `just oldest` tests"

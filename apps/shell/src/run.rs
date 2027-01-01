@@ -104,6 +104,12 @@ impl Run {
         Ok(())
     }
 
+    /// Makes what there is to see new again, for a window that was opened
+    /// anew and has not seen it.
+    pub fn show_again(&mut self) {
+        self.changed = true;
+    }
+
     /// Whether there is anything new to see since the last frame.
     pub fn changed(&self) -> bool {
         self.changed
@@ -199,6 +205,10 @@ mod tests {
         run.frame(2);
         run.tell(&clock(ClockCommand::Pause)).unwrap();
         assert!(run.changed(), "the window must show that time stands still");
+        run.frame(3);
+        assert!(!run.changed());
+        run.show_again();
+        assert!(run.changed());
     }
 
     #[test]
