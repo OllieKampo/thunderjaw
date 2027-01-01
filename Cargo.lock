@@ -500,6 +500,8 @@ name = "thunderjaw-sim"
 version = "0.2.0"
 dependencies = [
  "parry3d-f64",
+ "serde",
+ "serde_json",
  "thunderjaw-core",
 ]
 

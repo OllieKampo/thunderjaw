@@ -19,6 +19,7 @@ use thunderjaw_core::{Float, Point, Point3, Shape, Solid, Vector3};
 
 /// Which solid of a world something is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SolidId(u32);
 
 impl SolidId {
@@ -34,6 +35,11 @@ impl SolidId {
 
 /// Where a ray met something.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(bound = "", deny_unknown_fields)
+)]
 pub struct RayHit<T: Float = f64> {
     /// How far along the ray, in metres. Zero if it starts in the solid or on
     /// its surface, also if it leads away from there.

@@ -37,5 +37,5 @@ fn main() -> thunderjaw_sim::Result<()> {
 
 Lengths are in metres, z is up and the floor is at z = 0, as
 [the conventions](https://github.com/OllieKampo/thunderjaw/blob/main/docs/conventions.md)
-have it. You may use the crate under the MIT licence or Apache 2.0,
+have it. The `serde` feature reads and writes what a ray met. You may use the crate under the MIT licence or Apache 2.0,
 whichever you prefer.

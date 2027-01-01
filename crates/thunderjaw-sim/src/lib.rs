@@ -7,7 +7,7 @@
 //! - [`Error`] says why something was refused.
 //!
 //! Lengths are in metres and angles in radians. Z is up, and the floor is at
-//! z = 0.
+//! z = 0. The `serde` feature reads and writes what a ray met.
 
 mod error;
 mod geom;
