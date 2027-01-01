@@ -92,6 +92,28 @@ fn an_order_acts_on_the_first_step_that_begins_at_its_time_or_later() {
     check::<f64>();
 }
 
+/// The same for a script that is long and goes back and forth in time.
+#[test]
+fn orders_of_one_time_act_in_the_order_of_the_file() {
+    let mut scenario = two::<f64>();
+    let speed = |place: i64| 0.01 * place as f64;
+    for place in 0..90 {
+        scenario.cue(
+            millis([50, 20, 70][place as usize % 3]),
+            "one",
+            ahead(speed(place)),
+        );
+    }
+    let expected: Vec<_> = [(1, 20), (0, 50), (2, 70)]
+        .iter()
+        .flat_map(|&(first, time)| {
+            let places = (0..30).map(move |i| first + 3 * i);
+            places.map(move |place| (time, RobotId(0), ahead(speed(place))))
+        })
+        .collect();
+    assert_eq!(told(&mut run(scenario)), expected);
+}
+
 /// The same run, with the orders given by hand before each step.
 #[test]
 fn a_script_moves_the_robots_as_a_program_would() {
