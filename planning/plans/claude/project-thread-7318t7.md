@@ -44,7 +44,7 @@ One command opens the app's window from a clone. Rust steps a scene at a fixed p
 ## Commit points
 
 - [x] `feat(app): step a stand-in scene and pack its frames`: step 1, and its part of 5
-- [ ] `feat(app): draw the frames that Rust sends`: step 2
+- [x] `feat(app): draw the frames that Rust sends`: step 2
 - [ ] `feat(app): open the window`: step 3, and the rest of 5
 - [ ] `test(app): start the window in CI and press its buttons`: step 4
 - [ ] `docs(app): add the run-app skill and record the window`: step 6
@@ -60,7 +60,7 @@ After the fourth, a draft pull request opens, since only GitHub has Windows and 
 
 ## Next step
 
-The second commit point: `apps/ui`, with `frame.ts` held to `apps/shell/tests/stored/`, `view.ts`, the palette and `Shell.tsx`. The throwaway window in the decisions below drew the same with three.js.
+The third commit point: `apps/desktop`, with the commands `open`, `drawn` and `tell` that `apps/ui/src/tauri.ts` calls, and `just app`, for which `tools/app.py` also checks Linux's packages.
 
 ## In progress
 

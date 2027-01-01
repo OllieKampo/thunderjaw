@@ -12,8 +12,8 @@ python := "uv run --no-project python"
 default:
     @just --list
 
-# Everything CI checks but `oldest` and `package`, in the order that fails
-# fastest.
+# Everything CI checks but `check-app`, `oldest` and `package`, in the order
+# that fails fastest.
 check: rules test-tools fmt-check lint test docs targets
 
 # Format the Rust in place.
@@ -43,6 +43,10 @@ oldest:
 # a job.
 package:
     {{ python }} tools/package.py
+
+# Check the app. It needs Node, so `check` leaves it out.
+check-app:
+    {{ python }} tools/app.py
 
 # Build the API docs, which fails on a warning.
 docs:
