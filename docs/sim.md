@@ -276,7 +276,7 @@ Release 0.3.0. **Decided (19 December 2026):** a beacon sensor in `sim` gives ra
 sensor = { beacon_receiver = { names = false, detects = 0.95 } }
 ```
 
-What is left out decides whether a robot that was picked up and put down elsewhere finds its place again. In the trial code, 100 robots (seeds 0 to 99) were moved by at least 4 m in a room of 12 by 16 m with six landmarks, and had 12 s to find themselves:
+What is left out decides whether a robot that was picked up and put down elsewhere finds its place again. In the trial code, 100 robots (seeds 0 to 99) were moved by at least 4 m in a room of 12 by 16 m with six landmarks, and had 12 s to find themselves. How many were right to 0.5 m and 0.3 rad and stayed so:
 
 | What the sensor gives | Stands for | EKF | Particle filter, spread out again |
 | --- | --- | --- | --- |
@@ -285,7 +285,7 @@ What is left out decides whether a robot that was picked up and put down elsewhe
 | Name and distance | Radio anchors | 39 | 100 |
 | Name and direction | Lamps or radio beacons | 35 | 100 |
 
-The particle filter did not find a single one by itself, because its particles are all at the old place. The program has to see that no particle fits any more, three times in a row here, and spread them over the room again. Spreading 2,000 was too few: one survived, 94 robots were found again and the filter was far too sure of where. With 50,000 spread once and the best 2,000 kept, half of the robots knew their place after 0.5 s, and after 1.5 s with distances only.
+Without names, the EKF takes each reading for the likeliest landmark, and each particle does the same for itself. The particle filter did not find a single one by itself, because its particles are all at the old place. The program has to see that no particle fits any more, three times in a row here, and spread them over the room again. Spreading 2,000 was too few: one survived, 94 robots were found again and the filter was far too sure of where. With 50,000 spread once, held against readings taken to be four times as rough, and 2,000 of them drawn by weight and moved by about 0.1 m each, half of the robots knew their place after 0.5 s, and after 1.5 s with distances only.
 
 ### Joint encoders and foot contact
 
@@ -388,7 +388,7 @@ at_most = 0.05
 
 - **An order** acts on the first step that begins at or after its time, and holds until the next one for that robot. Orders of the same time act as the file lists them. TOML also takes the script as one array, with an order on each line.
 - **What a script can say.** `velocity` and `stop` in 0.2.0. `put` joins in 0.3.0. Goals and waypoints join in 0.4.0, with the planners that carry them out.
-- **A robot picked up and put down elsewhere** (decided 1 January 2027, for 0.3.0): `order = { put = { x = 2.5, y = 5.8, yaw = 1.5 } }` has the robot stand there from the step it acts on. What it was ordered before still holds, so it drives on from there. Nothing tells it: the wheels do not count the way, the IMU does not feel it, and the step reports no collision. A place in which the robot would stand in something is refused, as its start is. An app or a program can send the same order, and the log keeps it, so the run can be repeated and saved.
+- **A robot picked up and put down elsewhere** (decided 1 January 2027, for 0.3.0): `order = { put = { x = 2.5, y = 5.8, yaw = 1.5 } }` has the robot stand there from the step it acts on. What it was ordered before still holds, so it drives on from there. As proposed, nothing tells it: the wheels do not count the way, the IMU does not feel it, and the step reports no collision. A place in which the robot would stand in something is refused, as its start is. An app or a program can send the same order, and the log keeps it, so the run can be repeated and saved.
 - **A pass condition** has a name, a measure and a limit, `at_most`, `at_least` or both. `when` says which moment counts: `at_end` unless it is set, `always` for the worst one, and `once` for the best. `because` can say where the limit comes from. In 0.2.0 the measures are the distance from a robot to a place, how often a robot ran into something, and a number that the program gives by name.
 - **The verdict** has for each condition the one value that decided it, how far that is inside the nearer limit, and when it was measured, which for equal values is the first time. Everything is measured after every step. What was never measured has not passed, and neither has a value that is not a number.
 - **A program of its own** steps the run, reads its reports and sends orders. Of two orders for one step, the script's counts. A run ends with the first step that reaches its duration, and a step after that is refused (decided 1 January 2027).
