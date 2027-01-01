@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-wxeo5x`
 
-**Status:** Draft
+**Status:** Agreed 2027-01-01
 
 **Part of:** phase 2 of the [simulator's roadmap](../../roadmaps/sim.md), for G1, G2 and G18 of [0.2.0](../../milestones/0.2.md)
 
@@ -56,7 +56,7 @@
 
 ## Next step
 
-Wait for the developer's agreement to the plan, and for the answer to the open question. Then set the status, and start on the first commit point.
+The first commit point: the crate, `geom.rs` and `World` with its rays.
 
 ## In progress
 
@@ -65,7 +65,8 @@ Nothing.
 ## Decisions
 
 - 2026-12-22: the geometry is always in `f64`, and the band is 5 cm to 1 m, in [the decisions](../../decisions/sim.md).
-- 2027-01-01: the shadow, a proposal. The trial code measured a 2D clearance to the solid itself, up and down as well. So a beam 1.1 m up left a clearance of 10 cm, and a doorstep of 4 cm one of 1 cm. A robot 60 cm wide was refused under the one and over the other, though a point got through both.
+- 2027-01-01: the developer agreed the plan, and with it that a solid in the band counts with its whole shadow. It is one rule, it errs on the safe side, and it is exact for whatever stands upright or is widest within the band. Under a plank that leans on a wall, a robot is kept out from end to end. The alternative was the part within the band alone, about 40 lines more.
+- 2027-01-01: why a shadow. The trial code measured a 2D clearance to the solid itself, up and down as well. So a beam 1.1 m up left a clearance of 10 cm, and a doorstep of 4 cm one of 1 cm. A robot 60 cm wide was refused under the one and over the other, though a point got through both.
 - 2027-01-01: 2D has code of its own, about 120 lines. Through parry, a way past a post took 842 ns and a first hit 7,055 ns, against 26 ns for the distance in closed form.
 - 2027-01-01: a world was tried outside the repository, as planned here. The kit found nothing in 4,000 runs. `f32` and `f64` gave the same bits on Intel and in WebAssembly. Rays were off by 2.3e-11 m at most, and by 6.3e-7 m for a cylinder. Among 40 solids a ray took 0.7 µs, and among 4,000 it took 1.7 µs (Intel Xeon, 2.3 GHz).
 - 2027-01-01: `SolidId` stays in `sim` until dynamics needs it (0.6.0), and then moves to `core`.
@@ -79,4 +80,4 @@ Nothing.
 
 ## Open questions
 
-- Does a leaning solid count with its whole shadow in 2D? My pick is yes. It is one rule, it errs on the safe side, and it is exact for whatever stands upright or is widest within the band. Under a plank that leans on a wall, a robot is then kept out from end to end. The alternative is the part within the band alone, which lets a robot go under the high end. It takes about 40 more lines, and every shadow again when the band changes.
+None.
