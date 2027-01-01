@@ -101,10 +101,12 @@ Each new scan passes through these steps:
 4. Loop closure looks for earlier nodes at the same place and adds an edge for each one verified.
 5. When a closure is added, the graph is optimised.
 6. The occupancy grid is redrawn from the corrected poses, a part with each scan, behind the one that is shown.
-- **Takes and gives.** Takes `Odometry`, `ImuSample`, `LaserScan` and `PointCloud`, each with its time. Gives the current pose, the occupancy grid with the boxes that changed, and the graph for drawing. A beam that came back from nowhere frees 5 m only, since glass and black things send no light back (decided 24 December 2026).
+- **Takes and gives.** Takes `Odometry`, `ImuSample`, `LaserScan` and `PointCloud`, each with its time. Gives the current pose, the occupancy grid with the boxes that changed, and the graph for drawing. Decided (1 January 2027): a program can also read every kept scan beside its pose and the edges, in Rust and in Python, and cannot change them. The map can then be used as a graph of places, each with what was seen there. A beam that came back from nowhere frees 5 m only, since glass and black things send no light back (decided 24 December 2026).
 - **Proposed.** The 0.10.0 gate compares the estimated path with the simulator's true path, as the root-mean-square position error, against the same figure for odometry alone.
 - **Limits.** It assumes a 2D lidar over flat ground. For a walking robot, each scan is levelled with the IMU attitude before matching (gap G9); a robot with a 3D lidar on uneven ground gives it a scan made by cloud to scan instead (decided 21 December 2026). It assumes a static world, though moving obstacles exist in the simulator from 0.9.0 (gap G3). The frontier Explorer in `thunderjaw-nav` drives the robot (gap G2). All three were decided on 19 December 2026.
 
 ## Later
 
 3D lidar SLAM, lidar-inertial odometry, and `faer` in place of the crate's own sparse solver if maps outgrow it are deferred until after 1.0.0, as the milestones lists.
+
+So are robots that hand each other pieces of their graphs and join them (decided 1 January 2027). That needs the scans of one robot matched with those of another, and so does working out where two robots stand to each other, which was put after 1.0.0 on 25 December 2026. The two are built together. Until then a program can join graphs itself, from the kept scans, the matcher and `Solve`.

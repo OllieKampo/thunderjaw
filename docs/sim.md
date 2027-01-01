@@ -37,6 +37,7 @@ sensor/
 ├── detector.rs     detections with misses and false alarms
 ├── beacon.rs     range and bearing to known landmarks
 └── joints.rs       JointEncoders for any robot with joints (0.4.0), and foot contact for dynamic robots
+radio.rs         Radio: messages between robots that can be late, lost or out of range, and a count of them (0.11.0, decided 1 January 2027)
 scenario.rs      Scenario: world, robots, sensors and seed, read from TOML, with a script of timed commands and pass conditions; disturbances join in 0.6.0
 scenario/
 ├── part.rs         At, a solid, a robot, a sensor and a line of the script, as a file has them
@@ -305,6 +306,34 @@ faults = { delay = 0.03, jitter = 0.02, loss = 0.05 }
 - **During a run** the settings (`set_faults`) and the switch (`switch_faults`) count from the next reading on. What is on its way arrives as it would have, and later readings wait for it.
 - **What is refused** as it is set: a delay or a jitter below zero, and a loss outside 0 to 1. The trial code took a loss of 5.0 and dropped every reading without a word.
 - **Off with one switch.** A sensor without a `faults` entry has none, and the runner's `--no-faults` turns off those that a file sets.
+
+## Radio between robots (`radio.rs`)
+
+Release 0.11.0. **Decided (1 January 2027):** a scenario can put a radio between its robots, which is off by default. Studies of robot teams that explore with limited communication need messages that can fail, and a robot that works but is not heard.
+
+- **What goes through it.** Every message from one robot to another: what robots [tell each other](nav.md#what-robots-tell-each-other-sharers), and messages of a program's own. Those are plain bytes, to one robot or to all, such as a bid for a task.
+- **What can be set.** The range, what a wall costs, random loss, a delay and a data rate, in a `[radio]` section of the scenario.
+- **Where it is.** In `sim`, which has the walls, the clock and the random streams. The server in [`link`](link.md) passes messages through the same radio, so robots driven by one program and by several are treated alike. `link` still depends on `core` alone.
+- **What stands in the way.** Shelves, machines and crates count as walls do. Proposed: a radio that is set by its range needs line of sight, so anything solid between two robots blocks it, unless the scenario says what a wall costs.
+- **Passing on.** The radio passes a message on through other robots when the way to the one it is for is too long or blocked, as the mesh radios that are sold do (decided 1 January 2027). A robot passes on without its program knowing, and it can be switched off.
+- **What it counts.** For each pair of robots, the messages and the bytes sent, heard and lost, and the longest time that one did not hear the other. The log keeps the counts, and a pass condition or the lab can use them.
+- **How a run still repeats.** Each pair draws from a stream of its own in each direction, which goes by the robots' names. Late messages wait in a queue, as late readings do.
+- **Limits.** It decides for each message whether and when it arrives. It does not model waves, or robots that disturb each other by sending at the same time.
+
+**Decided (1 January 2027):** a scenario can also name a radio that is sold, in place of setting each value, and can then change single values.
+
+```toml
+[radio]
+model = "microhard-pmddl2450"
+power = 20.0 # dBm, in place of the 30 dBm of its data sheet
+```
+
+- **What a name stands for.** One product and not its maker, since most makers sell several: its frequency, transmit power, channel width, and the weakest signal it still hears at each data rate. Each value comes from the maker's public data sheet, which the code names with its date. A value that the maker does not publish is worked out, and marked as that.
+- **Signal strength.** These values need a model in decibels, so a wall costs decibels: what arrives is the power sent, less the loss over the distance and the loss in each wall. The data rate falls with the signal, as far as the product says at which signal. A plain range stays as the other way to set a radio, for tests that need a robot out of reach.
+- **Which ones.** Products of Persistent Systems (MPU5), Rajant, Domo Tactical Communications and Microhard first, and others by the same rule. Their names say where the numbers come from. The makers have no part in Thunderjaw, and nobody has compared the results with their radios.
+- **Walls decide, not distance.** Indoors it is walls and other solid things that cut radios off, and seldom the distance. By ITU-R P.2040-2, 20 cm of plain concrete take about 15 dB at 2.4 GHz and 26 dB at 5.5 GHz, 10 cm of brick 3 to 4 dB, and metal nearly everything. Steel in the concrete, echoes and the low antennas of robots come on top, and a data sheet says nothing about them. A radio worked out from data sheets alone would therefore get through more walls than a real one.
+
+Settled when 0.11.0 opens: the loss in each material, and how the world says what lies in a way and how thick it is, for today it says only whether a way is free. A named radio also needs a margin for what its data sheet leaves out, and a check against a real radio behind real walls. Also open is how a message finds its way through other robots, what each of them adds in time and takes of the data rate, and how passed-on messages are counted.
 
 ## Scenarios, recording and replay
 
