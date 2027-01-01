@@ -48,7 +48,7 @@ def commands(metadata: dict) -> list[list[str]]:
 
 def main() -> None:
     read = ["cargo", "metadata", "--format-version=1", "--no-deps", "--locked"]
-    result = subprocess.run(read, cwd=ROOT, stdout=subprocess.PIPE, text=True)
+    result = subprocess.run(read, cwd=ROOT, stdout=subprocess.PIPE, encoding="utf-8")
     if result.returncode != 0:
         sys.exit(result.returncode)
     for command in commands(json.loads(result.stdout)):

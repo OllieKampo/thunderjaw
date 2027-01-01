@@ -23,10 +23,14 @@ def oldest(root: Path) -> str:
 
 
 def commands(version: str) -> list[list[str]]:
-    """Return what to run. The version named here wins over rust-toolchain.toml."""
+    """Return what to run. The version named here wins over rust-toolchain.toml.
+
+    The app is not published, and Tauri asks for a newer Rust than the crates.
+    """
+    crates = ["--workspace", "--exclude", "thunderjaw-app"]
     return [
         ["rustup", "toolchain", "install", version, "--profile", "minimal"],
-        ["cargo", f"+{version}", "test", "--workspace", "--all-features"],
+        ["cargo", f"+{version}", "test", *crates, "--all-features"],
     ]
 
 
