@@ -1,7 +1,7 @@
 //! What can go wrong in this crate, in one type.
 
 use std::fmt;
-use thunderjaw_core::Float;
+use thunderjaw_core::{Duration, Float};
 
 /// What a function of this crate gives when it can fail.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
@@ -45,6 +45,18 @@ pub enum Error {
         /// How far a body of its width may go.
         most: f64,
     },
+    /// A step of a clock does not go forward.
+    NotAStep {
+        /// How long it is.
+        step: Duration,
+    },
+    /// Something was told to do what it has no way to do.
+    CannotObey {
+        /// What was told, such as `a car`.
+        who: &'static str,
+        /// What it cannot do, such as `go sideways`.
+        what: &'static str,
+    },
 }
 
 impl fmt::Display for Error {
@@ -69,6 +81,12 @@ impl fmt::Display for Error {
                 "a body of this width may go up to {most} m in one step, and this one was to \
                  go {far} m"
             ),
+            Self::NotAStep { step } => write!(
+                f,
+                "a step takes some time, one nanosecond or more, and not {} s",
+                step.as_secs::<f64>()
+            ),
+            Self::CannotObey { who, what } => write!(f, "{who} cannot {what}"),
         }
     }
 }

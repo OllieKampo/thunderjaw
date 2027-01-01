@@ -40,7 +40,7 @@ Robots drive through the world on a fixed clock: on two wheels, like a car, and 
 ## Commit points
 
 - [x] `feat(sim): find what stops a body on its way`: step 1
-- [ ] `feat(sim): add the clock and the pacer`: step 2
+- [x] `feat(sim): add the clock and the pacer`: step 2
 - [ ] `feat(sim): add robots that drive in three ways`: step 3
 - [ ] `feat(sim): step a simulation and report collisions`: steps 4 and 5
 - [ ] `perf(sim): time a step`: step 6
@@ -48,14 +48,14 @@ Robots drive through the world on a fixed clock: on two wheels, like a car, and 
 
 ## Checks
 
-- Body frame: on the floor under the middle, a car's under its rear axle. SI units.
-- The closed forms in the tests share no code with the crate.
+- Body frame: on the floor under the middle, a car's under its rear axle.
+- The tests' closed forms share no code with the crate.
 - Tests in both types, the long ones by hand.
 - Deliberate faults.
 
 ## Next step
 
-The second commit point: `clock.rs`.
+The third commit point: `robot.rs` and `robot/kinematic.rs`.
 
 ## In progress
 
