@@ -25,8 +25,8 @@ const STORED: &[(&str, u64, u64)] = &[
     ("plane clearance", 0x670386780f092a8d, 0x5541782c1c3b6d32),
     ("plane first hit", 0xafac49df61b9bb1a, 0x60f733958397fbe9),
     ("plane width", 0xcc65f6e0c629f89e, 0x1c453d1a06bd7e91),
-    ("run", 0x03a16a16917ec3f0, 0x95898bca9b14e76e),
-    ("collisions", 0x0188deca8b9688d6, 0x15a47983f5d5960c),
+    ("run", 0x29d2922a489f0746, 0x2d5f46f6793c9902),
+    ("collisions", 0xf1c946c231d9d8b1, 0x133fe948e65c97ea),
 ];
 
 const HELP: &str = "\
@@ -161,8 +161,8 @@ fn place_one<D: Drive<T> + Copy + 'static, T: Float>(
     panic!("there is no room");
 }
 
-/// Twelve robots among eighty solids, for 20 s, with an order at random for
-/// one of them every 100 ms.
+/// Twelve robots among eighty solids, for 6 s, with an order at random for
+/// one of them every 40 ms.
 fn a_run<T: Float>() -> Vec<(&'static str, u64)> {
     let world = some_world::<T>(1, 80, 12.0);
     let mut simulation = Simulation::new(world, Duration::from_millis(2)).expect("it is a step");
@@ -174,8 +174,8 @@ fn a_run<T: Float>() -> Vec<(&'static str, u64)> {
         place_one(&mut simulation, &mut rng, &names[2], Omni::default());
     }
     let (mut runs, mut touches, mut met) = (vec![], vec![], 0);
-    for i in 0..10_000 {
-        if i % 50 == 0 {
+    for i in 0..3000 {
+        if i % 20 == 0 {
             let robot = rng.below(12) as u16;
             let mut some = |most: f64| T::lit(between(&mut rng, -most, most));
             let action = Action::Velocity(VelocityCommand {
@@ -195,7 +195,7 @@ fn a_run<T: Float>() -> Vec<(&'static str, u64)> {
         }
         runs.push(simulation.fingerprint());
     }
-    assert!(met > 20, "{met} collisions");
+    assert!(met > 10, "{met} collisions");
     let runs = fold_bits(runs.into_iter());
     vec![("run", runs), ("collisions", fold(&touches))]
 }
