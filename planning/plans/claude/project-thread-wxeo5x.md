@@ -1,12 +1,12 @@
 # Plan: `claude/project-thread-wxeo5x`
 
-**Status:** Agreed 1 January 2027
+**Status:** Agreed 2027-01-01
 
 **Part of:** [the simulator without a window](../../roadmaps/sim.md), phase 4: G7 of [0.2.0](../../milestones/0.2.md)
 
 ## Objective
 
-A robot carries wheel odometry, an IMU, a GPS and a 2D lidar. Each reads the true state with errors like a real one's, from a random stream of its own, and the step hands the readings over. Filters, maps and the app's lidar rays need them.
+A robot carries wheel odometry, an IMU, a GPS and a 2D lidar. Each reads the true state with errors like a real one's, from a random stream of its own, and the step hands the readings over. Filters, maps and the app need them.
 
 ## Scope
 
@@ -48,7 +48,7 @@ A robot carries wheel odometry, an IMU, a GPS and a 2D lidar. Each reads the tru
 
 ## Commit points
 
-- [ ] `feat(core): hold a reading of any sensor in one type`: step 1
+- [x] `feat(core): hold a reading of any sensor in one type`: step 1
 - [ ] `feat(sim): mount sensors on a robot, and the GPS`: step 2
 - [ ] `feat(sim): add wheel odometry`: step 3
 - [ ] `feat(sim): add the IMU`: step 4
@@ -64,7 +64,7 @@ A robot carries wheel odometry, an IMU, a GPS and a 2D lidar. Each reads the tru
 
 ## Next step
 
-Step 1: `Reading` and `Measurement` in `core`.
+Step 2: `Sensor`, `Scene` and `Simulation::mount`, with the GPS.
 
 ## In progress
 
