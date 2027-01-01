@@ -150,8 +150,9 @@ impl<T: Float> Sensor<T> for Imu<T> {
     }
 
     // From the two ends of the time in between, and not by adding up every
-    // step. That adds a rounding each time, and its sums were off by 0.3 cm/s
-    // after a minute at 100 Hz, where these are exact.
+    // step. The axes turn from step to step, so the mean of pushes along them
+    // is not what sped the sensor up. After a minute at 100 Hz such readings
+    // were off by 3 cm/s, where these are exact.
     fn sense(
         &self,
         last: &mut AtLast<T>,

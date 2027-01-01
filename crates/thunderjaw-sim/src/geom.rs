@@ -11,7 +11,7 @@ use parry3d_f64::shape::{
 };
 use std::cell::RefCell;
 use std::f64::consts::FRAC_PI_2;
-use thunderjaw_core::{Float, Point2, Point3, Shape, Transform3, Vector3};
+use thunderjaw_core::{Point2, Point3, Shape, Transform3, Vector3};
 
 pub(crate) fn to_parry(vector: &Vector3<f64>) -> Vec3 {
     Vec3::new(vector.x, vector.y, vector.z)
@@ -26,8 +26,8 @@ pub(crate) fn ray(from: &Point3<f64>, along: &Vector3<f64>) -> Ray {
 }
 
 /// A ray made ready for many boxes, of which each costs few steps. Parry
-/// divides by the direction anew for each one, which took a third of the time
-/// of a scan.
+/// divides by the direction anew for each one, which took a quarter of the
+/// time of a scan.
 pub(crate) struct ManyBoxes {
     from: Vec3,
     /// How far the ray goes until it is a metre further along each axis.
@@ -63,7 +63,10 @@ impl ManyBoxes {
         // the box where it is between all of them.
         let one = (around.mins - self.from) * self.per_metre;
         let other = (around.maxs - self.from) * self.per_metre;
-        let enters = one.min(other).max_element().larger(0.0);
+        let enters = one.min(other).max_element();
+        // Not `larger`, which takes as long again to tell zero from minus
+        // zero. Nobody reads the sign of this one.
+        let enters = if enters > 0.0 { enters } else { 0.0 };
         let leaves = (one.max(other) + self.slack).min_element();
         if enters <= leaves && enters <= longest {
             enters

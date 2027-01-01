@@ -12,13 +12,13 @@ Entries up to 2026-12-26 were made while the design was written, before this rep
 
 2027-01-01 · A sensor reads for the first time one interval after it was mounted, so that a mean has something to be over. Proposal accepted.
 
-2027-01-01 · An IMU works out its mean from the pose and the speed at the two ends, and not by following every step. Followed, its readings did not add up to the true speed: 0.3 cm/s off after a minute at 100 Hz and 27 cm/s at 10 Hz. From the ends the difference is rounding. It does this in `f64` for both types. In `f32` the turns added up to a tilt, and the speed was off by 0.65 cm/s after a minute in place of 0.001. A proposal, made while the sensors were built.
+2027-01-01 · An IMU works out its mean from the pose and the speed at the two ends, and not by following every step. Followed, its readings did not add up to the true speed, since its axes turn from step to step: 3 cm/s off after a minute at 100 Hz and 38 cm/s at 10 Hz. From the ends the difference is rounding. It does this in `f64` for both types. In `f32` the turns added up to a tilt, and the speed was off by 0.65 cm/s after a minute in place of 0.001. A proposal, made while the sensors were built.
 
 2027-01-01 · An IMU that nobody has set up has the noise and the offsets of a small real chip, Bosch's BMI088, and a walk of the bias from the EuRoC data set's sensor file. A perfect one as the default, which hides what a filter is for, was the alternative. Proposal accepted.
 
 2027-01-01 · A simulation's fingerprint leaves the readings out. The report has them, and the log is to keep each one. Proposal accepted.
 
-2027-01-01 · Whether a ray gets to a box of the tree is tested by `sim`, with parry3d's answer to the last bit. Parry3d (0.31.1) divides by the direction anew for each box. With that a scan of 360 beams among 60 solids took 130 µs in place of 85. A proposal, made while the sensors were timed.
+2027-01-01 · Whether a ray gets to a box of the tree is tested by `sim`, with parry3d's answer to the last bit. Parry3d (0.31.1) divides by the direction anew for each box. With that a scan of 360 beams among 60 solids took 105 µs in place of 76, each the best of five runs in turn. A way in 2D gains a fifth. A proposal, made while the sensors were timed.
 
 2027-01-01 · A simulation's fingerprint counts what a robot remembers beside where it is and how it moves, such as where a car's wheels point. Two cars that differ only there part later. So a `Drive` remembers an array of numbers and not any type. Orders and collisions that go on stay out, since runs are compared after every step. A proposal, made after the review.
 
