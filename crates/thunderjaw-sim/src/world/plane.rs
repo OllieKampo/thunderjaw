@@ -49,9 +49,10 @@ impl World {
     /// Which part of a way lies before the first shadow.
     fn enter_shadow(&self, from: &Point2<f64>, to: &Point2<f64>) -> Option<f64> {
         let ray = geom::ray(&on_floor(from), &(on_floor(to) - on_floor(from)));
+        let boxes = geom::ManyBoxes::new(&ray);
         let first = self.shadows.find_best(
             1.0_f64.next_up(),
-            |node, first| node.cast_ray(&ray, first),
+            |node, first| boxes.until(&node.aabb(), first),
             |i, _| {
                 let placed = &self.placed[i as usize];
                 let stands = self.stands_in_band(placed);

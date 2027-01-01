@@ -79,6 +79,7 @@ Nothing.
 - 2027-01-01, a proposal: the first reading comes one interval after mounting, so an average has something to be over.
 - 2027-01-01, a proposal: an IMU that nobody has set up is like a small real chip. The noise and the offsets are those of Bosch's BMI088 (data sheet 1.3, tables 4 and 5). That sheet does not say how the bias wanders, so this comes from the sensor file of the EuRoC data set (ADIS16448).
 - 2027-01-01: the IMU works out its turns in `f64` for both types. In `f32` their roundings added up to a tilt, and the speed was off by 0.65 cm/s after a minute in place of 0.001.
+- 2027-01-01: the simulator tests by itself whether a ray gets to a box of the tree, with the same answer as parry to the last bit. Parry divides by the direction anew for each box, and with that a scan of 360 beams among 60 solids took 130 µs, over the criterion. It now takes 85.
 - 2027-01-01, a proposal: the fingerprint leaves readings out. The report has them, and the log will keep each one.
 
 ## Tried and dropped

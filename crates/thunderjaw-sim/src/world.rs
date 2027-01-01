@@ -226,9 +226,10 @@ impl World {
     fn cast(&self, from: &Point3<f64>, along: &Vector3<f64>, range: f64) -> Option<RayHit> {
         let floor = floor(from, along).filter(|far| *far < range);
         let ray = geom::ray(from, along);
+        let boxes = geom::ManyBoxes::new(&ray);
         let hit = self.tree.find_best(
             floor.unwrap_or(range),
-            |node, nearest| node.cast_ray(&ray, nearest),
+            |node, nearest| boxes.until(&node.aabb(), nearest),
             |i, nearest| {
                 let placed = &self.placed[i as usize];
                 match placed.solid.shape {

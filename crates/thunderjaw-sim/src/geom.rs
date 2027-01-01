@@ -11,7 +11,7 @@ use parry3d_f64::shape::{
 };
 use std::cell::RefCell;
 use std::f64::consts::FRAC_PI_2;
-use thunderjaw_core::{Point2, Point3, Shape, Transform3, Vector3};
+use thunderjaw_core::{Float, Point2, Point3, Shape, Transform3, Vector3};
 
 pub(crate) fn to_parry(vector: &Vector3<f64>) -> Vec3 {
     Vec3::new(vector.x, vector.y, vector.z)
@@ -23,6 +23,54 @@ pub(crate) fn from_parry(vector: Vec3) -> Vector3<f64> {
 
 pub(crate) fn ray(from: &Point3<f64>, along: &Vector3<f64>) -> Ray {
     Ray::new(to_parry(&from.coords), to_parry(along))
+}
+
+/// A ray made ready for many boxes, of which each costs few steps. Parry
+/// divides by the direction anew for each one, which took a third of the time
+/// of a scan.
+pub(crate) struct ManyBoxes {
+    from: Vec3,
+    /// How far the ray goes until it is a metre further along each axis.
+    per_metre: Vec3,
+    /// How much later it leaves a box than it seems to. That is zero but for
+    /// an axis that the ray does not go along.
+    slack: Vec3,
+}
+
+impl ManyBoxes {
+    pub(crate) fn new(ray: &Ray) -> Self {
+        // A ray that does not go along an axis is between two sides for ever
+        // or never. So it takes almost for ever to get to a side, and one that
+        // starts right on a side leaves late by the slack. Infinity would not
+        // do, for times zero it is no number.
+        let of_axis = |along: f64| match along.abs() < f64::MIN_POSITIVE {
+            true => (f64::MAX, 1e300),
+            false => (1.0 / along, 0.0),
+        };
+        let [x, y, z] = [ray.dir.x, ray.dir.y, ray.dir.z].map(of_axis);
+        Self {
+            from: ray.origin,
+            per_metre: Vec3::new(x.0, y.0, z.0),
+            slack: Vec3::new(x.1, y.1, z.1),
+        }
+    }
+
+    /// How far along the ray a box is, and zero from within it. It is
+    /// `f64::MAX` if the ray passes it by or is longer than this before it
+    /// gets there. A ray that leads nowhere must not be endless.
+    pub(crate) fn until(&self, around: &Aabb, longest: f64) -> f64 {
+        // From where to where it is between two sides, for each axis. It is in
+        // the box where it is between all of them.
+        let one = (around.mins - self.from) * self.per_metre;
+        let other = (around.maxs - self.from) * self.per_metre;
+        let enters = one.min(other).max_element().larger(0.0);
+        let leaves = (one.max(other) + self.slack).min_element();
+        if enters <= leaves && enters <= longest {
+            enters
+        } else {
+            f64::MAX
+        }
+    }
 }
 
 /// The box round a way, which has no inside if the way is level.
@@ -158,7 +206,53 @@ pub(crate) fn contact(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use parry3d_f64::query::RayCast;
     use thunderjaw_core::{Rng, Rotation};
+
+    /// Parry is asked what it gives, to the last bit, of rays any way and
+    /// along the axes, which start inside, outside and right on a side.
+    #[test]
+    fn a_ray_gets_to_a_box_when_parry_says() {
+        let mut rng = Rng::new(5);
+        let (mut within, mut ahead, mut on_side) = (0, 0, 0);
+        for i in 0..100_000 {
+            // Whole numbers meet often, so many rays start on a side and end
+            // right at one.
+            let is_whole = i % 2 == 0;
+            let mut number = |most: u64| match is_whole {
+                true => rng.below(2 * most + 1) as f64 - most as f64,
+                false => (rng.uniform::<f64>() * 2.0 - 1.0) * most as f64,
+            };
+            let mut some = |most| Vec3::new(number(most), number(most), number(most));
+            let (one, other) = (some(3), some(3));
+            let around = Aabb::new(one.min(other), one.max(other));
+            let ray = Ray::new(some(4), some(1));
+            // One that stays where it is asks of a place, and is not endless.
+            let longest = match ray.dir == Vec3::ZERO {
+                true => 1.0,
+                false => [f64::INFINITY, 2.0, 0.0][i / 2 % 3],
+            };
+            let found = ManyBoxes::new(&ray).until(&around, longest);
+            let parrys = around.cast_local_ray(&ray, longest, true);
+            assert_eq!(found, parrys.unwrap_or(f64::MAX), "{ray:?} {around:?}");
+            within += usize::from(found == 0.0);
+            ahead += usize::from(found > 0.0 && found < f64::MAX);
+            let on_it = (ray.origin - around.mins).min_element() == 0.0;
+            on_side += usize::from(on_it && found == 0.0);
+        }
+        assert!(
+            within > 1000 && ahead > 1000 && on_side > 1000,
+            "{within} {ahead} {on_side}"
+        );
+
+        // One so nearly along a side that dividing by it gives infinity.
+        let around = Aabb::new(Vec3::ZERO, Vec3::ONE);
+        for hair in [1e-310, -1e-310, 0.0, -0.0] {
+            let ray = Ray::new(Vec3::new(-2.0, 0.0, 1.0), Vec3::new(1.0, hair, -hair));
+            let found = ManyBoxes::new(&ray).until(&around, 5.0);
+            assert_eq!(found, 2.0, "{hair}");
+        }
+    }
 
     /// Parry is asked what it gives, to the last bit, over pairs that are
     /// apart, overlap a little and are deep in each other.
