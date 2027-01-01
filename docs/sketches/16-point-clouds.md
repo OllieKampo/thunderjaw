@@ -328,4 +328,4 @@ It all compiles, and 31 tests run on it in f64 and f32. With the earlier chunks 
 
 **Changed on 27 December.** The disjoint set that forms the groups is the crate's own, where it came from another crate before. Every number stayed the same.
 
-The source is in the project files under `api-sketches/crates/thunderjaw-cloud`, with `python/example_cloud.py` and `python/check_cloud.py`.
+The source is in [`sketches/crates/thunderjaw-cloud`](../../sketches/crates/thunderjaw-cloud), with [`sketches/python/example_cloud.py`](../../sketches/python/example_cloud.py) and [`sketches/python/check_cloud.py`](../../sketches/python/check_cloud.py).

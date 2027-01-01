@@ -409,4 +409,4 @@ Everything here compiles and runs, and every earlier test and example still pass
 - The simulator's `RobotModel` has two more robots, and a robot in a scenario file has `joints`.
 - Python gained `sim.Ackermann`, `sim.JointEncoders`, `core.JointState`, `Robot.push` and `Robot.joints`.
 
-The source is in the project files under `api-sketches/crates/thunderjaw-control` and `api-sketches/crates/thunderjaw-sim/src/plant.rs`, with `python/example_control.py` and `python/check_control.py`.
+The source is in [`sketches/crates/thunderjaw-control`](../../sketches/crates/thunderjaw-control) and [`sketches/crates/thunderjaw-sim/src/plant.rs`](../../sketches/crates/thunderjaw-sim/src/plant.rs), with [`sketches/python/example_control.py`](../../sketches/python/example_control.py) and [`sketches/python/check_control.py`](../../sketches/python/check_control.py).

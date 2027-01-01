@@ -353,6 +353,6 @@ It all compiles, and 24 tests run on it. With the earlier chunks that makes 360 
 - `Icp` ([chunk 16](16-point-clouds.md)) takes anything that knows its nearest point, through a small trait `Surface`. A `CloudIndex` still works as before. We needed it to compare against the distance field.
 - In Python, `readings_of` ([chunk 2](02-simulator-world-and-robots.md)) takes several sensors, and gives their readings in the order they came.
 
-The source is in the project files under `api-sketches/crates/thunderjaw-slam`, with `python/example_slam.py` and `python/check_slam.py`.
+The source is in [`sketches/crates/thunderjaw-slam`](../../sketches/crates/thunderjaw-slam), with [`sketches/python/example_slam.py`](../../sketches/python/example_slam.py) and [`sketches/python/check_slam.py`](../../sketches/python/check_slam.py).
 
 **Added on 25 December.** `Slam2d::start_at` begins from a known place, so that the maps of several robots lie on one another.

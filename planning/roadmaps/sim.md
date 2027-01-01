@@ -16,7 +16,18 @@ A scenario file runs from the command line, gives a pass or a fail, and leaves a
   - Terrain and contact (0.6.0), and moving obstacles (0.9.0).
   - Publishing `thunderjaw-sim`, which joins crates.io at 0.4.0.
 
-The trial code in `sketches/crates/thunderjaw-sim` has tried these shapes. Each branch takes from it what holds, and adds the errors, the docs and the tests.
+The [trial code](../../sketches/crates/thunderjaw-sim) has tried these shapes. Each branch takes from it what holds, and adds the errors, the docs and the tests. The phases that were left on 1 January 2027 build on these parts of the API sketches:
+
+- **Phase 6:** [a scenario file](../../docs/sketches/04-simulator-scenarios.md#a-scenario-file), [its type](../../docs/sketches/04-simulator-scenarios.md#the-scenario-type-scenariors), [pass conditions](../../docs/sketches/04-simulator-scenarios.md#pass-conditions-checkrs) and [one run](../../docs/sketches/04-simulator-scenarios.md#one-run-runrs).
+- **Phase 7:** [the runner](../../docs/sketches/04-simulator-scenarios.md#the-headless-runner-binrunrs), [the log](../../docs/sketches/04-simulator-scenarios.md#the-log-recordrs) and [reading it back](../../docs/sketches/04-simulator-scenarios.md#reading-a-log-back).
+- **Phase 8:** [how two platforms compare a run](../../docs/sketches/02-simulator-world-and-robots.md#questions-the-code-raised), question S10, and [the program that did it](../../sketches/tools/sim-check/src/bin/fingerprint.rs).
+
+Phases 2 to 5 left the sketches in four places without saying so. The plan of phase 7 settles whether each stays:
+
+- `Simulation::run`, which takes [many steps and gives one report](../../docs/sketches/02-simulator-world-and-robots.md#one-step-simulationrs), is missing.
+- `Error::Outside`, which carries [an error of a user's own robot or sensor](../../docs/sketches/02-simulator-world-and-robots.md#from-python-how-a-robot-written-in-python-is-bound), is missing.
+- `Report::faults_on` is missing. [Running a log again](../../docs/sketches/04-simulator-scenarios.md#reading-a-log-back) needs it, since the switch can change during a run.
+- `Lidar2::width` became `field_of_view`, and `Imu::gyro` became `gyroscope`. Scenario files use these words.
 
 ## Phases
 
