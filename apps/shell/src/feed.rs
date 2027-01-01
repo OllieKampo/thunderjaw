@@ -1,24 +1,24 @@
 //! What goes to the window, and when.
 
+use crate::Live;
 use crate::flow::Flow;
-use crate::{Refused, Run};
 use thunderjaw_core::{Command, Duration};
+use thunderjaw_sim::Result;
 
 /// A run and the window that watches it.
 ///
 /// Real time goes in through [`pass`](Self::pass), which gives a frame back
 /// when one should go. Whoever calls it carries the bytes to the window, and
 /// hands on what the window says.
-#[derive(Clone, Debug)]
 pub struct Feed {
-    run: Run,
+    run: Live,
     flow: Flow,
     open: bool,
 }
 
 impl Feed {
     /// A run that no window watches yet.
-    pub fn new(run: Run) -> Self {
+    pub fn new(run: Live) -> Self {
         let flow = Flow::default();
         let open = false;
         Self { run, flow, open }
@@ -43,8 +43,13 @@ impl Feed {
     }
 
     /// Passes an order on to the run.
-    pub fn tell(&mut self, command: &Command) -> Result<(), Refused> {
+    pub fn tell(&mut self, command: &Command) -> Result<()> {
         self.run.tell(command)
+    }
+
+    /// The run.
+    pub fn run(&mut self) -> &mut Live {
+        &mut self.run
     }
 
     /// Lets this much real time pass, and gives the frame to send, packed, if
@@ -56,7 +61,8 @@ impl Feed {
         }
         self.run.pass(gone);
         if self.run.changed() && self.flow.may_send() {
-            Some(self.run.frame(self.flow.send()).pack())
+            let number = self.flow.send();
+            Some(self.run.frame(number).pack())
         } else {
             None
         }
@@ -66,13 +72,14 @@ impl Feed {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::StandIn;
-    use thunderjaw_core::{ClockCommand, Point3};
+    use thunderjaw_core::ClockCommand;
+    use thunderjaw_sim::Scenario;
 
     const STEP: Duration = Duration::from_millis(2);
 
+    /// Ten seconds on an empty floor.
     fn feed() -> Feed {
-        Feed::new(Run::new(StandIn::new(Point3::origin()), STEP))
+        Feed::new(Live::new("empty", Scenario::default()).unwrap())
     }
 
     /// The number and the step of a packed frame.

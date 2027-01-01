@@ -9,13 +9,10 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::Instant;
 
-use tauri::State;
 use tauri::ipc::{Channel, InvokeResponseBody};
-use thunderjaw_core::{Command, Duration, Point3};
-use thunderjaw_shell::{Feed, Run, StandIn};
-
-/// The length of a step of the simulation.
-const STEP: Duration = Duration::from_millis(2);
+use tauri::{RunEvent, State};
+use thunderjaw_core::{Command, Duration};
+use thunderjaw_shell::{Feed, Live, Scenario};
 
 /// How long the loop rests before it looks at the clock again. Shorter than
 /// any screen's picture, so that one is ready whenever the window asks.
@@ -82,23 +79,19 @@ fn keep_time(link: &Shared) {
     }
 }
 
-/// The scene to show. A test can ask for loose points, to measure how large
-/// frames may be.
-fn scene() -> StandIn {
-    let scene = StandIn::new(Point3::origin());
-    #[cfg(feature = "driver")]
-    if let Ok(points) = std::env::var("THUNDERJAW_POINTS") {
-        return scene.with_points(points.parse().expect("a number of points"));
-    }
-    scene
+/// The scenario of the gate, which the window plays until it can open files.
+fn route() -> Live {
+    let text = include_str!("../../../scenarios/route.toml");
+    let scenario = Scenario::from_toml(text).and_then(|scenario| Live::new("route", scenario));
+    scenario.expect("it is an example, and the tests play it")
 }
 
 fn main() {
     let link = Shared(Arc::new(Mutex::new(Link {
-        feed: Feed::new(Run::new(scene(), STEP)),
+        feed: Feed::new(route()),
         frames: None,
     })));
-    let clock = link.clone();
+    let (clock, last) = (link.clone(), link.clone());
     let app = tauri::Builder::default().manage(link);
     #[cfg(feature = "driver")]
     let app = app.plugin(tauri_plugin_wdio_webdriver::init());
@@ -107,6 +100,12 @@ fn main() {
             thread::spawn(move || keep_time(&clock));
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("the app's window can be opened");
+        .build(tauri::generate_context!())
+        .expect("the app's window can be opened")
+        .run(move |_, event| {
+            // The process ends without letting go of anything.
+            if let RunEvent::Exit = event {
+                last.lock().feed.run().close();
+            }
+        });
 }

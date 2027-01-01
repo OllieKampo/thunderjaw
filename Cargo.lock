@@ -3642,6 +3642,7 @@ version = "0.2.0"
 dependencies = [
  "serde_json",
  "thunderjaw-core",
+ "thunderjaw-sim",
 ]
 
 [[package]]

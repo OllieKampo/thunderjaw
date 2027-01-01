@@ -48,7 +48,7 @@ ALLOWED_CRATES: dict[str, set[str]] = {
     "thunderjaw": {"thunderjaw-core"},
     "thunderjaw-core": set(),
     "thunderjaw-sim": {"thunderjaw-core"},
-    "thunderjaw-shell": {"thunderjaw-core"},
+    "thunderjaw-shell": {"thunderjaw-core", "thunderjaw-sim"},
     "thunderjaw-app": {"thunderjaw-core", "thunderjaw-shell"},
 }
 # The app is not published, and Tauri asks for a newer Rust than the crates

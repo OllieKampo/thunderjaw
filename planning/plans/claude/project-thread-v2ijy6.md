@@ -38,7 +38,7 @@ The window shows a scenario that the simulator plays: its world, its robots, whe
 
 ## Commit points
 
-- [ ] `feat(shell): play a scenario behind the window`: step 1
+- [x] `feat(shell): play a scenario behind the window`: step 1
 - [ ] `feat(app): draw the world, the robots and what they see`: steps 2 and 3
 - [ ] `feat(app): show the scene, its layers and its values`: step 4
 - [ ] `feat(app): add the speed, a new start and the recording`: step 5
@@ -53,7 +53,7 @@ The window shows a scenario that the simulator plays: its world, its robots, whe
 
 ## Next step
 
-Once the simulator's phase 7 is on `main`, merge `main` into this branch and begin with the first commit point, the run in `apps/shell`. Until then, write no code.
+The second commit point: `stage.rs`, version 2 of `frame.rs`, the trails and the beams in `apps/shell`, then the front end that reads and draws them.
 
 ## In progress
 

@@ -6,8 +6,11 @@ use std::f64::consts::FRAC_PI_2;
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
-use thunderjaw_core::{Duration, Point3, Rotation, Time, Transform2, Transform3, Vector3};
-use thunderjaw_shell::{Frame, Run, StandIn};
+use thunderjaw_core::{
+    Action, Duration, Point3, Rotation, Time, Transform2, Transform3, Vector3, VelocityCommand,
+};
+use thunderjaw_shell::{Frame, Live};
+use thunderjaw_sim::{At, DiffDrive, Scenario};
 
 /// A frame that has something of everything, with no number twice. It is far
 /// out, so that it also shows how the origin is used.
@@ -101,17 +104,31 @@ fn drawn(bytes: &[u8], at: usize) -> f64 {
 }
 
 #[test]
-fn a_marker_far_from_the_origin_is_drawn_in_its_place() {
+fn a_robot_far_from_the_origin_is_drawn_in_its_place() {
     for middle in [0.0, 499.0, 1e6, -1e6 + 499.0] {
-        let scene = StandIn::new(Point3::new(middle, -middle, 0.0));
-        let mut run = Run::new(scene, Duration::from_millis(2));
-        for number in 1..=1_000 {
-            run.pass(Duration::from_millis(40));
-            let frame = run.frame(number);
+        let mut scenario = Scenario::default();
+        let start = At {
+            x: middle,
+            y: -middle,
+            ..At::default()
+        };
+        scenario.add_robot("rover", DiffDrive::default(), start);
+        let velocity = VelocityCommand {
+            forward: 0.5,
+            turn: 0.3,
+            ..VelocityCommand::default()
+        };
+        scenario.cue(Duration::ZERO, "rover", Action::Velocity(velocity));
+        let mut live = Live::new("far", scenario).unwrap();
+        for number in 1..=250 {
+            live.pass(Duration::from_millis(40));
+            let frame = live.frame(number);
             let bytes = frame.pack();
-            let origin = f64::from_le_bytes(bytes[48..56].try_into().unwrap());
-            let off = (origin + drawn(&bytes, 72) - frame.markers[0].translation.x).abs();
-            assert!(off < 1e-3, "off by {off} m around {middle} m");
+            for (axis, truth) in frame.markers[0].translation.iter().enumerate() {
+                let origin = f64::from_le_bytes(bytes[48 + 8 * axis..][..8].try_into().unwrap());
+                let off = (origin + drawn(&bytes, 72 + 4 * axis) - truth).abs();
+                assert!(off < 1e-4, "off by {off} m around {middle} m");
+            }
         }
     }
     // What the origin is for: by itself an f32 would be off by centimetres.
