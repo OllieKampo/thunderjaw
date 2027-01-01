@@ -1,14 +1,15 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { Points, type Scene } from "three";
+import type { Camera, Scene } from "three";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Session } from "./session";
-import { storedBytes } from "./stored-frame";
+import { LAYERS } from "./scene";
+import { type Link, Session } from "./session";
+import { storedBytes, storedStage } from "./stored";
 import { View } from "./View";
 
-/** What was drawn: for each time, where the first of its points is. */
-const drawn = vi.hoisted(() => [] as (number | undefined)[]);
+/** What was drawn: for each time, how many things there were and the camera. */
+const drawn = vi.hoisted(() => [] as { things: number; camera: string }[]);
 
 // There is no graphics here, so what draws only takes notes.
 vi.mock("three", async (original) => ({
@@ -18,9 +19,12 @@ vi.mock("three", async (original) => ({
     setPixelRatio() {}
     setSize() {}
     dispose() {}
-    render(scene: Scene) {
-      const points = scene.children.find((thing) => thing instanceof Points);
-      drawn.push(points?.geometry.getAttribute("position")?.getX(0));
+    render(scene: Scene, camera: Camera) {
+      let things = 0;
+      scene.traverseVisible(() => {
+        things++;
+      });
+      drawn.push({ things, camera: camera.type });
     }
   },
 }));
@@ -29,7 +33,7 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 let root: Root;
 let waiting: FrameRequestCallback[];
-let send: () => void;
+let send: Parameters<Link["open"]>[0];
 /** What moves the camera by itself. */
 let zoom: () => void;
 
@@ -41,23 +45,35 @@ const screen = () =>
     }
   });
 
+const pressed = () =>
+  [...document.querySelectorAll('[aria-pressed="true"]')].map(
+    ({ textContent }) => textContent,
+  );
+const press = (label: string) =>
+  act(async () =>
+    document.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)?.click(),
+  );
+
 beforeEach(async () => {
   waiting = [];
   vi.stubGlobal("requestAnimationFrame", (draw: FrameRequestCallback) =>
     waiting.push(draw),
   );
   const session = new Session({
-    async open(frame) {
-      send = () => frame(storedBytes().buffer);
+    async open(message) {
+      send = message;
     },
     async drawn() {},
     async tell() {},
   });
   await session.start();
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => root.render(<View session={session} theme="light" />));
+  await act(async () =>
+    root.render(<View session={session} theme="light" layers={LAYERS} selected={0} />),
+  );
   const canvas = document.querySelector("canvas");
   zoom = () => canvas?.dispatchEvent(new WheelEvent("wheel", { deltaY: 100 }));
+  await act(async () => send({ stage: storedStage() }));
   await screen();
   drawn.length = 0;
 });
@@ -70,25 +86,68 @@ afterEach(async () => {
 test("it draws when a frame came or the camera moved, and not otherwise", async () => {
   await screen();
   expect(drawn).toHaveLength(0);
-  send();
+  send(storedBytes().buffer);
+  await screen();
+  expect(drawn).toHaveLength(1);
+  await act(async () => {
+    zoom();
+    zoom();
+  });
+  await screen();
+  await screen();
+  const count = drawn.length;
+  await screen();
+  expect(drawn).toHaveLength(count);
+});
+
+test("it draws once if the camera moved and a frame came, in either order", async () => {
+  await press("Free");
+  await screen();
+  drawn.length = 0;
+  send(storedBytes().buffer);
+  zoom();
   await screen();
   expect(drawn).toHaveLength(1);
   zoom();
-  zoom();
-  await screen();
-  expect(drawn).toHaveLength(2);
+  send(storedBytes().buffer);
   await screen();
   expect(drawn).toHaveLength(2);
 });
 
-test("it draws once if the camera moved and a frame came, in either order", async () => {
-  send();
-  zoom();
+test("the robots are there from the first frame on", async () => {
+  await press("3D");
   await screen();
-  expect(drawn).toHaveLength(1);
-  zoom();
-  send();
+  const without = drawn.at(-1)?.things ?? 0;
+  send(storedBytes().buffer);
   await screen();
-  expect(drawn).toHaveLength(2);
-  expect(drawn[1]).toBeDefined();
+  expect(drawn.at(-1)?.things).toBeGreaterThan(without);
+  expect(document.querySelector("output")?.textContent).toMatch(
+    /^rover · x \d+\.\d\d m/,
+  );
+});
+
+test("the view from the top is free once the mouse moves it", async () => {
+  expect(pressed()).toEqual(["2D", "Top"]);
+  await act(async () => zoom());
+  expect(pressed()).toEqual(["2D", "Free"]);
+  await press("Follow");
+  await act(async () => zoom());
+  expect(pressed()).toEqual(["2D", "Follow"]);
+});
+
+test("in 3D it is drawn by the other camera", async () => {
+  await press("3D");
+  await screen();
+  expect(drawn.at(-1)?.camera).toBe("PerspectiveCamera");
+  await press("2D");
+  await screen();
+  expect(drawn.at(-1)?.camera).toBe("OrthographicCamera");
+});
+
+test("a scenario that was refused says why in place of the world", async () => {
+  await act(async () => send({ refused: "route.toml: line 3: no" }));
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    "route.toml: line 3: no",
+  );
+  expect(pressed()).toEqual([]);
 });

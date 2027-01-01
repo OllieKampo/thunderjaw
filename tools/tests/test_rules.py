@@ -332,10 +332,10 @@ class Crates(Repository):
         core = "\n[dependencies]\nthunderjaw-core.workspace = true\n"
         self.write("apps/shell/Cargo.toml", shell + core)
         self.assertEqual(rules.check_crates(self.root), [])
-        self.write("apps/shell/Cargo.toml", shell + core.replace("core", "sim"))
+        self.write("apps/shell/Cargo.toml", shell + core.replace("core", "planning"))
         self.assert_problem(
             rules.check_crates(self.root),
-            "apps/shell/Cargo.toml depends on thunderjaw-sim, which thunderjaw-shell",
+            "apps/shell/Cargo.toml depends on thunderjaw-planning, which thunderjaw-shell",
         )
         self.write(
             "apps/shell/Cargo.toml", shell.replace("version.workspace", "v.workspace")

@@ -1,5 +1,7 @@
-import { type ReactNode, useSyncExternalStore } from "react";
-import type { Session } from "./session";
+import type { ReactNode } from "react";
+import type { Frame } from "./frame";
+import { LAYERS } from "./scene";
+import { type Session, useSession } from "./session";
 import { formatCount, formatLength, formatTime } from "./text";
 import { useTheme } from "./theme";
 import { View } from "./View";
@@ -23,34 +25,22 @@ export function Shell({ session }: { session: Session }) {
           <path d="M8 3a5 5 0 0 0 0 10z" fill="currentColor" />
         </Icon>
       </header>
-      <View session={session} theme={theme} />
+      <View session={session} theme={theme} layers={LAYERS} selected={0} />
       <StatusBar session={session} />
     </div>
   );
 }
 
-/**
- * One value of the newest frame, or of the session. Whoever calls this is
- * drawn again only when that value changes, so one that changes with every
- * frame belongs in a component of its own.
- */
-function useSession<T>(session: Session, pick: (session: Session) => T): T {
-  return useSyncExternalStore(session.subscribe, () => pick(session));
-}
-
 function Controls({ session }: { session: Session }) {
-  const paused = useSession(session, ({ frame }) => frame?.paused);
-  const step = useSession(session, ({ frame }) => frame?.stepLength) ?? 0;
+  const state = useSession(session, ({ frame }) => frame?.state);
+  const step = useSession(session, ({ stage }) => stage?.step) ?? 0;
+  const paused = state === "paused";
+  const goes = paused || state === "running";
   const label = paused ? "Resume" : "Pause";
   const order = paused ? "resume" : "pause";
   return (
     <div className="controls">
-      <Icon
-        label={label}
-        main
-        off={paused === undefined}
-        press={() => session.tell({ clock: order })}
-      >
+      <Icon label={label} main off={!goes} press={() => session.tell({ clock: order })}>
         {paused ? <path d="M5 3.5v9l7-4.5z" /> : <path d="M5 3.5v9M11 3.5v9" />}
       </Icon>
       <Icon
@@ -69,13 +59,27 @@ function Clock({ session }: { session: Session }) {
   return <time>{formatTime(time)}</time>;
 }
 
+/** What the window calls each state of a run. */
+const STATES: Record<Frame["state"], string> = {
+  running: "Running",
+  paused: "Paused",
+  passed: "Passed",
+  failed: "Failed",
+  over: "Over",
+  broken: "Stopped",
+};
+
 function StatusBar({ session }: { session: Session }) {
-  const paused = useSession(session, ({ frame }) => frame?.paused);
-  const problem = useSession(session, (session) => session.problem);
-  const state = paused === undefined ? "Starting" : paused ? "Paused" : "Running";
+  const state = useSession(session, ({ frame }) => frame?.state);
+  const problem = useSession(
+    session,
+    ({ problem, frame }) => problem ?? frame?.problem,
+  );
   return (
     <footer className="status">
-      <span className={paused === false ? "live" : undefined}>{state}</span>
+      <span className={state === "running" ? "live" : undefined}>
+        {state ? STATES[state] : "Starting"}
+      </span>
       <StepCount session={session} />
       <span>Release {__RELEASE__}</span>
       {problem && (
@@ -89,7 +93,7 @@ function StatusBar({ session }: { session: Session }) {
 
 function StepCount({ session }: { session: Session }) {
   const step = useSession(session, ({ frame }) => frame?.step ?? 0);
-  const length = useSession(session, ({ frame }) => frame?.stepLength ?? 0);
+  const length = useSession(session, ({ stage }) => stage?.step ?? 0);
   return (
     <span>
       Step {formatCount(step)} of {formatLength(length)}

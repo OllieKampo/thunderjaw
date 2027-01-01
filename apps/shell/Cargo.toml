@@ -10,10 +10,9 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
-thunderjaw-core = { workspace = true, features = ["std"] }
+thunderjaw-core = { workspace = true, features = ["std", "serde"] }
 thunderjaw-sim.workspace = true
-
-[dev-dependencies]
+serde.workspace = true
 serde_json.workspace = true
 
 [lints]

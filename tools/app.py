@@ -1,7 +1,8 @@
 """Open the app's window, or check the app.
 
-    just app          # build it and open its window
-    just check-app    # everything CI checks of it
+    just app                         # build it and open its window
+    just app scenarios/route.toml    # the same, and play this file in it
+    just check-app                   # everything CI checks of it
 
 Both need Node, and on Linux the packages of a web view. The crates need
 neither, so `just check` leaves the app out.
@@ -97,12 +98,12 @@ def packages(front_end: Path) -> list[list[str]]:
 STARTED = ["--release", "--package", "thunderjaw-app"]
 
 
-def start() -> list[list[str]]:
-    """Return what builds the app and opens its window."""
+def start(files: list[str]) -> list[list[str]]:
+    """Return what builds the app and opens its window, with a file if given."""
     return [
         *packages(FRONT_END),
         ["npm", "run", "build"],
-        ["cargo", "run", *STARTED],
+        ["cargo", "run", *STARTED, "--", *files],
     ]
 
 
@@ -160,8 +161,8 @@ def stop_for(found: list[str]) -> None:
 
 def main() -> None:
     stop_for(problems())
-    if sys.argv[1:] == ["run"]:
-        run(start())
+    if sys.argv[1:2] == ["run"] and len(sys.argv) <= 3:
+        run(start(sys.argv[2:]))
     elif sys.argv[1:] == ["check"]:
         run(check())
         tree = ["tree", "--package", "thunderjaw-app", "--prefix", "none"]

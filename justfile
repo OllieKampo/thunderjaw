@@ -58,9 +58,10 @@ oldest:
 package:
     {{ python }} tools/package.py
 
-# Build the app and open its window. It says what is missing, if anything is.
-app:
-    {{ python }} tools/app.py run
+# Build the app and open its window, which plays a scenario: `just app`, or
+# `just app scenarios/route.toml`. It says what is missing, if anything is.
+app file="":
+    {{ python }} tools/app.py run {{ if file == "" { "" } else { quote(file) } }}
 
 # Check the app. It needs Node and a web view, so `check` leaves it out.
 check-app:

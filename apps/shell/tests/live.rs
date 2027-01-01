@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use thunderjaw_core::{Action, ClockCommand, Command, Duration, Rng, RobotId};
-use thunderjaw_shell::Live;
+use thunderjaw_shell::{Live, State};
 use thunderjaw_sim::{Keep, Replay, Run, Scenario};
 
 /// The gate's scenario.
@@ -91,13 +91,19 @@ fn time_passes_as_real_time_does_and_stands_still_at_the_end() {
         live.pass(Duration::from_hz(60));
     }
     let frame = live.frame(1);
-    assert_eq!((frame.step, frame.paused), (500, false));
+    assert_eq!(
+        (frame.values.step, frame.values.state),
+        (500, State::Running)
+    );
     live.tell(&clock(ClockCommand::Advance(Duration::from_secs(60.0))))
         .unwrap();
     live.pass(Duration::ZERO);
     assert!(live.has_ended());
     let frame = live.frame(2);
-    assert_eq!((frame.step, frame.paused), (8_000, true));
+    assert_eq!(
+        (frame.values.step, frame.values.state),
+        (8_000, State::Passed)
+    );
     assert!(!live.changed());
     live.pass(Duration::from_secs(1.0));
     assert!(!live.changed(), "there is nothing after the end");
@@ -111,10 +117,10 @@ fn it_can_be_started_again_at_any_moment() {
     for _ in 0..5 {
         live.pass(Duration::from_millis(random.below(200) as i64));
         live.start_again().unwrap();
-        assert_eq!(live.frame(1).step, 0);
+        assert_eq!(live.frame(1).values.step, 0);
     }
     live.pass(Duration::from_millis(100));
-    assert_eq!(live.frame(2).step, 250, "it keeps its speed");
+    assert_eq!(live.frame(2).values.step, 250, "it keeps its speed");
     watch(&mut live, &mut random);
     live.start_again().unwrap();
     assert!(!live.has_ended());
@@ -126,7 +132,11 @@ fn it_can_be_started_again_at_any_moment() {
     live.start_again().unwrap();
     live.pass(Duration::from_secs(1.0));
     let frame = live.frame(3);
-    assert_eq!((frame.step, frame.paused), (0, true), "it keeps the pause");
+    assert_eq!(
+        (frame.values.step, frame.values.state),
+        (0, State::Paused),
+        "it keeps the pause"
+    );
 }
 
 #[test]
@@ -232,7 +242,7 @@ fn a_step_that_fails_ends_the_run_and_says_why() {
     live.tell(&ahead).unwrap();
     live.pass(Duration::ZERO);
     assert!(live.has_ended());
-    assert_eq!(live.frame(1).step, 2);
+    assert_eq!(live.frame(1).values.step, 2);
     let problem = live.problem().unwrap();
     assert!(
         problem.ends_with("this one was to go 1000000 m"),

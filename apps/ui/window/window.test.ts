@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { PNG } from "pngjs";
@@ -7,12 +7,17 @@ import { Driver } from "./driver";
 
 /** Where the pictures go, which CI keeps. Git ignores it. */
 const pictures = join(import.meta.dirname, "../../../target/window");
+const scenarios = join(import.meta.dirname, "../../../scenarios");
 
 let window: Driver;
 
 beforeAll(async () => {
   mkdirSync(pictures, { recursive: true });
-  window = await Driver.start();
+  // The gate's scenario, but it does not end while it is looked at.
+  const route = readFileSync(join(scenarios, "route.toml"), "utf8");
+  const file = join(pictures, "long.toml");
+  writeFileSync(file, route.replace(/^duration = .*$/m, "duration = 3600.0"));
+  window = await Driver.start(file);
 }, 60_000);
 
 afterAll(() => window?.stop());
@@ -69,17 +74,22 @@ async function shares(name: string, colours: string[]): Promise<number[]> {
   return counts.map((count) => count / (width * height));
 }
 
-/** Holds the picture to what the scene has: a floor, its lines and a marker. */
+/**
+ * Holds the picture to what the scene has: the floor, its lines, the walls and
+ * their edges, and the robot with its path and the hits of its lidar.
+ */
 async function expectTheScene(name: string): Promise<void> {
-  const colours = await palette("background", "line", "cyan");
-  const [background, line, marker] = await shares(name, colours);
-  expect(background).toBeGreaterThan(0.8);
-  // Thin lines all over. Much more of their colour would be a wide band.
-  expect(line).toBeGreaterThan(0.005);
-  expect(line).toBeLessThan(0.1);
-  // An arrowhead about 45 pixels long, and flatter the further off it is.
-  expect(marker).toBeGreaterThan(0.00005);
-  expect(marker).toBeLessThan(0.002);
+  const colours = await palette("background", "line", "panel", "muted", "cyan");
+  const found = await shares(name, colours);
+  const [floor, line, wall, edge, live] = found;
+  const all = `${name}: ${found}`;
+  expect(floor, all).toBeGreaterThan(0.5);
+  // Thin lines. Much more of their colour would be wide bands.
+  for (const thin of [line, edge, live]) {
+    expect(thin, all).toBeGreaterThan(0.0001);
+    expect(thin, all).toBeLessThan(0.05);
+  }
+  expect(wall, all).toBeGreaterThan(0.01);
 }
 
 test("it draws the frames that Rust sends", async () => {
@@ -126,4 +136,25 @@ test("it has another theme", async () => {
   // One more frame, so that the picture is of the new theme.
   await sleep(300);
   await expectTheScene("other-theme");
+});
+
+test("it can be looked at in 3D", async () => {
+  await window.press("3D");
+  await sleep(300);
+  await expectTheScene("space");
+});
+
+test("a mistake in the file is shown with its line", async () => {
+  const file = join(pictures, "mistake.toml");
+  writeFileSync(file, "format = 1\nseed = 2\nduraton = 3.0\n");
+  const other = await Driver.start(file);
+  try {
+    const said = await other.text("main");
+    expect(said).toContain("can't be played");
+    expect(said).toContain("mistake.toml");
+    expect(said).toContain("line 3");
+    expect(said).toContain("duraton");
+  } finally {
+    await other.stop();
+  }
 });

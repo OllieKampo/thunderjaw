@@ -52,10 +52,16 @@ export class Driver {
     app.stderr?.on("data", keep);
   }
 
-  /** Opens the window, with more in its environment if it is given. */
-  static async start(environment: Record<string, string> = {}): Promise<Driver> {
+  /**
+   * Opens the window, with the scenario in this file if one is given, and with
+   * more in its environment.
+   */
+  static async start(
+    file?: string,
+    environment: Record<string, string> = {},
+  ): Promise<Driver> {
     const port = await freePort();
-    const app = spawn(builtApp("debug"), {
+    const app = spawn(builtApp("debug"), file ? [file] : [], {
       env: { ...process.env, ...environment, TAURI_WEBDRIVER_PORT: String(port) },
     });
     const driver = new Driver(app, port);

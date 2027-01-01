@@ -39,7 +39,7 @@ The window shows a scenario that the simulator plays: its world, its robots, whe
 ## Commit points
 
 - [x] `feat(shell): play a scenario behind the window`: step 1
-- [ ] `feat(app): draw the world, the robots and what they see`: steps 2 and 3
+- [x] `feat(app): draw the world, the robots and what they see`: steps 2 and 3
 - [ ] `feat(app): show the scene, its layers and its values`: step 4
 - [ ] `feat(app): add the speed, a new start and the recording`: step 5
 - [ ] `test(app): hold the window's log to the runner's`: step 6
@@ -53,7 +53,7 @@ The window shows a scenario that the simulator plays: its world, its robots, whe
 
 ## Next step
 
-The second commit point: `stage.rs`, version 2 of `frame.rs`, the trails and the beams in `apps/shell`, then the front end that reads and draws them.
+The third commit point, in `apps/ui`: the panels at the sides and the dock, which read the `Stage` and the newest `Frame` of the session. Which layers are drawn and what is selected become the shell's, and go to `View`.
 
 ## In progress
 
@@ -66,6 +66,9 @@ Nothing.
 - 2027-01-01, proposed and told with the plan: every run is recorded in memory from its first step, and **Record** keeps it. A log has to begin before the first step, so a button that began one later would have to start the run again. A minute is 4.3 MB.
 - 2027-01-01, proposed: recordings go to the app's own data folder. macOS asks before a program may write to Documents.
 - 2027-01-01: what is read goes as JSON inside the frame. It is still `f64`, to the last digit, and a new value then needs no new place in the table. What is drawn stays binary.
+- 2027-01-01: `stage.rs` and not `scene.rs`, for a `Scene` is what the simulator gives a sensor. It goes once for each window, and a new start keeps it. A third file, `watch.rs`, holds what is remembered to draw.
+- 2027-01-01: a path has 4,096 points at the most. Then every second one goes, so an hour costs no more to draw than some minutes. The route looks 300,000 steps ahead.
+- 2027-01-01: the grid is one square whose lines a shader draws, in place of fog and fixed lines. It serves any size of world, in 2D and 3D. In **Top**, the mouse makes the view **Free**.
 - 2027-01-01: the `Pacer` makes up for 250 ms at the most and lets part of a step wait. The shell's stand-in had 100 ms and refused it.
 - 2027-01-01, tried outside the repository with the code of phase 7: paced unevenly at six speeds, the log had the runner's bytes each time. The 16 s of the route take 14 ms with a log and 2.4 ms without sensors, on an Intel Xeon at 2.3 GHz.
 

@@ -3,9 +3,11 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::{Frame, Tape};
-use thunderjaw_core::nalgebra;
-use thunderjaw_core::{ClockCommand, Command, Duration, Float, Point3, Solid, Vector3};
+use crate::frame::{Decided, Moving, Read, Standing, State, Values};
+use crate::watch::{self, Watch};
+use crate::{Frame, Stage, Tape, fact};
+use thunderjaw_core::{ClockCommand, Command, Duration};
+use thunderjaw_sim::{BodyState, Check, CheckResult, Measure, Measured, When};
 use thunderjaw_sim::{Error, Keep, Pacer, Result, Run, Scenario};
 
 /// A run of a scenario, at the pace of whoever watches it.
@@ -14,12 +16,11 @@ use thunderjaw_sim::{Error, Keep, Pacer, Result, Run, Scenario};
 /// gives, whatever the pace. That log is taken down from the first step, and
 /// [`keep`](Self::keep) makes a recording of it at any time.
 pub struct Live {
-    name: String,
-    scenario: Scenario,
+    stage: Stage,
     run: Run,
+    watch: Watch,
     tape: Tape,
     pacer: Pacer,
-    origin: Point3<f64>,
     /// Why a step could not be made, after which there is no other.
     problem: Option<String>,
     changed: bool,
@@ -34,16 +35,13 @@ impl Live {
     ///
     /// Refused is what [`Run::new`] refuses.
     pub fn new(name: &str, scenario: Scenario) -> Result<Self> {
-        let (run, tape) = start(&scenario)?;
-        let [from, to] = reach(&run);
-        let origin = Frame::origin_near(&nalgebra::center(&from, &to));
+        let (run, tape) = start(scenario)?;
         Ok(Self {
-            name: name.to_owned(),
-            scenario,
+            stage: Stage::new(name, &run)?,
+            watch: Watch::new(&run)?,
             run,
             tape,
             pacer: Pacer::new(),
-            origin,
             problem: None,
             changed: true,
         })
@@ -73,6 +71,9 @@ impl Live {
     fn step(&mut self) {
         self.changed = true;
         let mut made = self.run.step().map(drop);
+        if made.is_ok() {
+            self.watch.look(&self.run);
+        }
         if made.is_err() || self.run.is_over() {
             // A run that failed has a log too, up to there.
             made = made.and(self.run.close_log());
@@ -99,14 +100,15 @@ impl Live {
     /// if it was. What was kept of the run so far is a recording of a run that
     /// was stopped.
     pub fn start_again(&mut self) -> Result<()> {
-        let (run, tape) = start(&self.scenario)?;
+        let (run, tape) = start(self.run.scenario().clone())?;
+        let watch = Watch::new(&run)?;
         let mut pacer = Pacer::new();
         pacer.command(ClockCommand::Speed(self.pacer.speed()))?;
         if self.pacer.is_paused() && !self.has_ended() {
             pacer.command(ClockCommand::Pause)?;
         }
         self.close();
-        (self.run, self.tape, self.pacer) = (run, tape, pacer);
+        (self.run, self.watch, self.tape, self.pacer) = (run, watch, tape, pacer);
         self.problem = None;
         self.changed = true;
         Ok(())
@@ -116,7 +118,7 @@ impl Live {
     /// and all that is still to come. Gives the file.
     pub fn keep(&mut self, folder: &Path) -> io::Result<PathBuf> {
         self.changed = true;
-        self.tape.keep(folder, &self.name)
+        self.tape.keep(folder, &self.stage.name)
     }
 
     /// Ends the log where the run is now. The app does so before it ends, or
@@ -161,59 +163,131 @@ impl Live {
         self.changed
     }
 
+    /// What stands still, for a window that has not seen it.
+    pub fn stage(&self) -> &Stage {
+        &self.stage
+    }
+
     /// What there is to see now, as the frame of this number.
     pub fn frame(&mut self, number: u64) -> Frame<'_> {
         self.changed = false;
-        let simulation = self.run.simulation();
-        let clock = simulation.clock();
-        let robots = simulation.robots();
-        let robots = robots.filter_map(|(id, _)| simulation.robot(id));
-        Frame {
+        let (simulation, watch) = (self.run.simulation(), &self.watch);
+        let sensors = watch.sensors.iter().map(|sensor| {
+            let (_, reading) = sensor.last.as_ref()?;
+            Some(Read {
+                time: fact::seconds(reading.time),
+                facts: fact::reading(&reading.value),
+            })
+        });
+        let values = Values {
             number,
-            step: clock.steps().unsigned_abs(),
-            time: clock.now(),
-            step_length: clock.step(),
-            paused: self.pacer.is_paused() || self.has_ended(),
-            origin: self.origin,
-            markers: robots.map(|robot| robot.state().pose).collect(),
-            points: &[],
+            step: simulation.clock().steps().unsigned_abs(),
+            time: fact::seconds(simulation.clock().now()),
+            speed: self.pacer.speed(),
+            state: self.state(),
+            robots: self.robots(),
+            sensors: sensors.collect(),
+            checks: self.checks(),
+            events: watch.events.iter().cloned().collect(),
+            recording: self.tape.kept_in().map(|path| path.display().to_string()),
+            problem: self.problem(),
+        };
+        let scans = watch.sensors.iter().enumerate();
+        Frame {
+            values,
+            origin: self.stage.origin.into(),
+            robots: watch::poses(&self.run).collect(),
+            paths: (watch.robots.iter())
+                .map(|robot| robot.trail.points())
+                .collect(),
+            scans: scans.filter_map(|(at, sensor)| sensor.scan(at)).collect(),
         }
+    }
+
+    fn state(&self) -> State {
+        if self.problem.is_some() && !self.run.is_over() {
+            State::Broken
+        } else if !self.run.is_over() {
+            match self.pacer.is_paused() {
+                true => State::Paused,
+                false => State::Running,
+            }
+        } else if self.stage.checks.is_empty() {
+            State::Over
+        } else {
+            match self.run.verdict().passed() {
+                true => State::Passed,
+                false => State::Failed,
+            }
+        }
+    }
+
+    fn robots(&self) -> Vec<Moving> {
+        let simulation = self.run.simulation();
+        let robots = simulation.robots().zip(&self.watch.robots);
+        let robots = robots.filter_map(|((id, _), driven)| {
+            let BodyState { pose, twist, .. } = simulation.robot(id)?.state();
+            let (since, order) = driven.told.clone().unzip();
+            Some(Moving {
+                place: pose.translation.into(),
+                yaw: pose.to_planar().angle,
+                velocity: [twist.linear.x, twist.linear.y],
+                turn: twist.angular.z,
+                order,
+                since: since.map_or(0.0, fact::seconds),
+                collisions: driven.collisions,
+            })
+        });
+        robots.collect()
+    }
+
+    fn checks(&self) -> Vec<Standing> {
+        let (checks, results) = (&self.run.scenario().pass, self.run.verdict().results);
+        let standing = |(check, result): (&Check, CheckResult)| Standing {
+            is: decided(check, &result, self.run.is_over()),
+            value: result.decided_by.map(|measured| measured.value),
+            // The words of the runner's own answer, after the name.
+            answer: self.run.is_over().then(|| {
+                let line = result.to_string();
+                let name = format!("{}: ", result.name);
+                line.split_once(&name)
+                    .map_or(line.clone(), |(_, answer)| answer.to_owned())
+            }),
+        };
+        checks.iter().zip(results).map(standing).collect()
+    }
+}
+
+/// Whether a condition can still turn out the other way.
+fn decided(check: &Check, result: &CheckResult, is_over: bool) -> Decided {
+    let Some(Measured { value, .. }) = result.decided_by else {
+        return if is_over {
+            Decided::Failed
+        } else {
+            Decided::Open
+        };
+    };
+    // Collisions are counted, and a count only goes up.
+    let is_count = matches!(check.measure, Measure::Collisions { .. });
+    let is_too_low = check.at_least.is_some_and(|least| value < least);
+    match (result.passed, check.when) {
+        (true, _) if is_over => Decided::Passed,
+        (false, _) if is_over => Decided::Failed,
+        (true, When::Once) => Decided::Passed,
+        (true, When::Always) => Decided::SoFar,
+        (true, When::AtEnd) if is_count => match check.at_most {
+            Some(_) => Decided::SoFar,
+            None => Decided::Passed,
+        },
+        (false, When::Always) => Decided::Failed,
+        (false, When::AtEnd | When::Once) if is_count && !is_too_low => Decided::Failed,
+        _ => Decided::Open,
     }
 }
 
 /// A run before its first step, and the tape that takes its log.
-fn start(scenario: &Scenario) -> Result<(Run, Tape)> {
-    let (mut run, tape) = (Run::new(scenario.clone())?, Tape::default());
+fn start(scenario: Scenario) -> Result<(Run, Tape)> {
+    let (mut run, tape) = (Run::new(scenario)?, Tape::default());
     run.record(tape.clone(), Keep::default())?;
     Ok((run, tape))
-}
-
-/// The corners of the box that holds every solid, and every robot where it is
-/// now.
-fn reach(run: &Run) -> [Point3<f64>; 2] {
-    let simulation = run.simulation();
-    let robots = simulation.robots();
-    let robots = robots.filter_map(|(id, _)| simulation.robot(id));
-    let bodies = robots.flat_map(|robot| {
-        let pose = robot.state().pose;
-        robot.body().iter().map(move |part| Solid {
-            at: pose * part.at,
-            ..*part
-        })
-    });
-    let solids = simulation.world().solids().map(|(_, solid)| *solid);
-    let corners = solids.chain(bodies).map(|solid| {
-        let axes = [Vector3::x(), Vector3::y(), Vector3::z()];
-        let half = Vector3::from(axes.map(|axis| solid.extent(&axis)));
-        let middle = Point3::from(solid.at.translation);
-        [middle - half, middle + half]
-    });
-    corners
-        .reduce(|[from, to], [other, end]| {
-            [
-                from.coords.zip_map(&other.coords, Float::smaller).into(),
-                to.coords.zip_map(&end.coords, Float::larger).into(),
-            ]
-        })
-        .unwrap_or_default()
 }

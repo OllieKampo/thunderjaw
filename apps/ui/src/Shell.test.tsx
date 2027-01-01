@@ -2,9 +2,10 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { Frame } from "./frame";
 import { Shell } from "./Shell";
 import { type Command, type Link, Session } from "./session";
-import { storedBytes } from "./stored-frame";
+import { bytesWith, storedStage } from "./stored";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -13,10 +14,11 @@ class Rust implements Link {
   drawnFrames: number[] = [];
   told: Command[] = [];
   refuse: string | undefined;
-  #send: (bytes: ArrayBuffer) => void = () => {};
+  #send: Parameters<Link["open"]>[0] = () => {};
 
-  async open(frame: (bytes: ArrayBuffer) => void) {
-    this.#send = frame;
+  async open(message: Parameters<Link["open"]>[0]) {
+    this.#send = message;
+    message({ stage: storedStage() });
   }
   async drawn(number: number) {
     this.drawnFrames.push(number);
@@ -29,15 +31,9 @@ class Rust implements Link {
     }
   }
 
-  /** Sends the stored frame with these numbers changed in it. */
-  send(number: number, step: number, paused: boolean) {
-    const bytes = storedBytes().buffer;
-    const head = new DataView(bytes);
-    head.setUint32(4, Number(paused), true);
-    head.setFloat64(16, number, true);
-    head.setFloat64(24, step, true);
-    head.setFloat64(32, step * 0.002, true);
-    this.#send(bytes);
+  /** Sends the stored frame with other values in it. */
+  send(number: number, step: number, state: Frame["state"]) {
+    this.#send(bytesWith({ number, step, time: step * 0.002, state }));
   }
 
   sendBytes(bytes: ArrayBuffer) {
@@ -93,8 +89,8 @@ test("without WebGL the view says so", () => {
 
 test("the time and the count are those of the newest frame, and Rust is told", async () => {
   expect(text(".status")).toContain("Starting");
-  rust.send(1, 6200, false);
-  rust.send(2, 6210, false);
+  rust.send(1, 6200, "running");
+  rust.send(2, 6210, "running");
   await screen();
   expect(text("time")).toBe("00:12.420");
   expect(text(".status")).toContain("Running");
@@ -103,12 +99,12 @@ test("the time and the count are those of the newest frame, and Rust is told", a
 });
 
 test("the button pauses and resumes, by what the frame says", async () => {
-  rust.send(1, 5, false);
+  rust.send(1, 5, "running");
   await screen();
   await press("Pause");
   // Nothing is paused until Rust says so.
   expect(button("Pause").disabled).toBe(false);
-  rust.send(2, 5, true);
+  rust.send(2, 5, "paused");
   await screen();
   expect(text(".status")).toContain("Paused");
   await press("Resume");
@@ -116,10 +112,10 @@ test("the button pauses and resumes, by what the frame says", async () => {
 });
 
 test("one step can be taken only while time stands still", async () => {
-  rust.send(1, 5, false);
+  rust.send(1, 5, "running");
   await screen();
   expect(button("One step").disabled).toBe(true);
-  rust.send(2, 5, true);
+  rust.send(2, 5, "paused");
   await screen();
   await press("One step");
   expect(rust.told).toEqual([{ clock: { advance: 0.002 } }]);
@@ -127,7 +123,7 @@ test("one step can be taken only while time stands still", async () => {
 
 test("an order that Rust refuses says why", async () => {
   rust.refuse = "time goes ahead by whole steps";
-  rust.send(1, 5, false);
+  rust.send(1, 5, "running");
   await screen();
   await press("Pause");
   expect(text(".problem")).toBe("time goes ahead by whole steps");
@@ -136,7 +132,7 @@ test("an order that Rust refuses says why", async () => {
 test("a frame that cannot be read says why, and is not called drawn", async () => {
   rust.sendBytes(new ArrayBuffer(10));
   await screen();
-  expect(text(".problem")).toContain("at least 72 bytes");
+  expect(text(".problem")).toContain("the window reads frames of version");
   expect(rust.drawnFrames).toEqual([]);
 });
 

@@ -1,95 +1,202 @@
-//! One picture of a scene, packed into bytes for the front end.
+//! What the window shows at one moment, packed into bytes.
 
-use thunderjaw_core::{Duration, Point3, Time, Transform3};
+use crate::Event;
+use crate::fact::Fact;
+use crate::stage::placed;
+use crate::watch::Scan;
+use serde::Serialize;
+use thunderjaw_core::{Point3, Transform3};
 
-/// What the window shows at one moment.
+/// What changes while a scenario is played, at one moment. What stands still
+/// is in the [`Stage`](crate::Stage).
 ///
-/// Packed, every number is little-endian, and `apps/ui/src/frame.ts` reads
-/// them at the same places:
+/// Packed, it has what is read as JSON and what is drawn as numbers.
+/// `apps/ui/src/frame.ts` reads them at the same places. Every number is
+/// little-endian:
 ///
-/// | Byte | Number | What |
-/// | --- | --- | --- |
-/// | 0 | `u32` | The layout's [version](Self::VERSION) |
-/// | 4 | `u32` | 1 while time stands still, else 0 |
-/// | 8 | `u32` | How many markers |
-/// | 12 | `u32` | How many points |
-/// | 16 | `f64` | The frame's number |
-/// | 24 | `f64` | Steps since the start |
-/// | 32 | `f64` | Time, in seconds |
-/// | 40 | `f64` | The length of a step, in seconds |
-/// | 48 | 3 `f64` | The origin |
-/// | 72 | 7 `f32` each | The markers: x, y, z, then the rotation x, y, z, w |
-/// | then | 3 `f32` each | The points: x, y, z |
+/// | Number | What |
+/// | --- | --- |
+/// | `u32` | The layout's [version](Self::VERSION) |
+/// | `u32` | The bytes of the text, a multiple of four |
+/// | text | [`Values`] as JSON, in UTF-8, with spaces at its end |
+/// | 7 `f32` each | The robots: x, y, z, then the rotation x, y, z, w |
+/// | 3 `f32` each | The points of the first robot's path, then of the next |
+/// | 3 `f32` each | For each scan: where it was taken, the hits, the misses |
 ///
-/// What is read is `f64`, and what is drawn is `f32`. A count is an `f64`
-/// too, which is exact up to 2^53, because JavaScript has no other number.
-/// The places are such that a typed array can lie over the bytes.
+/// The text says how many there are of each. So what is read is exact, in
+/// `f64`, and what is drawn is `f32`, measured from the stage's origin. The
+/// places are such that a typed array can lie over the bytes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Frame<'a> {
+    /// What is read.
+    pub values: Values,
+    /// The place in the world that what is drawn is measured from.
+    pub origin: Point3<f64>,
+    /// Where each robot is, and which way it faces, in the world.
+    pub robots: Vec<Transform3>,
+    /// The way that each robot went. It is drawn on to where the robot is.
+    pub paths: Vec<&'a [Point3<f64>]>,
+    /// What each lidar saw last.
+    pub scans: Vec<Scan>,
+}
+
+/// What is read at one moment. Times are in seconds since the start.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Values {
     /// The frame's number, by which the window says that it was drawn.
     pub number: u64,
     /// How many steps were made since the start.
     pub step: u64,
     /// The moment that it shows.
-    pub time: Time,
-    /// The length of a step.
-    pub step_length: Duration,
-    /// Whether time stands still.
-    pub paused: bool,
-    /// The place in the world that what is drawn is measured from. An `f32`
-    /// has seven digits, so 1,000 km out it is off by 6 cm, but by no more
-    /// than 0.03 mm within 500 m of this place.
-    pub origin: Point3<f64>,
-    /// Where each robot is, and which way it faces, in the world.
-    pub markers: Vec<Transform3>,
-    /// Loose points, in the world. They are only lent, for there may be a
-    /// hundred thousand of them in each frame.
-    pub points: &'a [Point3<f64>],
+    pub time: f64,
+    /// How many seconds pass in a real one, when time passes.
+    pub speed: f64,
+    /// Whether time passes.
+    pub state: State,
+    /// How each robot moves.
+    pub robots: Vec<Moving>,
+    /// The last that came from each sensor. None before the first.
+    pub sensors: Vec<Option<Read>>,
+    /// How each condition of the scenario stands.
+    pub checks: Vec<Standing>,
+    /// The newest of what happened, the last of it at the end.
+    pub events: Vec<Event>,
+    /// Where the recording of this run is kept, if it is.
+    pub recording: Option<String>,
+    /// What went wrong, for the person to read.
+    pub problem: Option<String>,
+}
+
+/// Whether time passes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum State {
+    /// It does.
+    Running,
+    /// It stands still until somebody says otherwise.
+    Paused,
+    /// The scenario's time is over, and what had to be true was.
+    Passed,
+    /// It is over, and something was not true.
+    Failed,
+    /// It is over, and the scenario asks for nothing.
+    Over,
+    /// A step could not be made, so there is no other.
+    Broken,
+}
+
+/// How a robot moves.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Moving {
+    /// Where it is in the world.
+    pub place: [f64; 3],
+    /// Which way it faces, in radians.
+    pub yaw: f64,
+    /// How fast it goes ahead and to its left, in m/s.
+    pub velocity: [f64; 2],
+    /// How fast it turns, in rad/s.
+    pub turn: f64,
+    /// Its last order, in words. None before the first.
+    pub order: Option<String>,
+    /// When that came.
+    pub since: f64,
+    /// How often it ran into something.
+    pub collisions: u32,
+}
+
+/// What came from a sensor.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Read {
+    /// When it was measured.
+    pub time: f64,
+    /// What it read.
+    pub facts: Vec<Fact>,
+}
+
+/// How a condition stands.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Standing {
+    /// Whether it is decided.
+    pub is: Decided,
+    /// The value that counts so far. None if nothing was measured yet.
+    pub value: Option<f64>,
+    /// What the runner says of it at the end, without its name.
+    pub answer: Option<String>,
+}
+
+/// Whether it is decided that a condition is met.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Decided {
+    /// Nobody can say yet.
+    Open,
+    /// It is met, if it stays as it is.
+    SoFar,
+    /// It is met, whatever comes.
+    Passed,
+    /// It is not met, whatever comes.
+    Failed,
 }
 
 impl Frame<'_> {
     /// The layout that [`pack`](Self::pack) writes. The front end refuses
     /// any other, so it goes up with every change to the layout.
-    pub const VERSION: u32 = 1;
-
-    /// The bytes before the first marker.
-    const HEAD: usize = 72;
-
-    /// The place to measure a scene from that lies around `middle`: a whole
-    /// number of kilometres, so the lines of a grid stay where they are.
-    pub fn origin_near(middle: &Point3<f64>) -> Point3<f64> {
-        middle.map(|along| (along / 1_000.0).round() * 1_000.0)
-    }
+    pub const VERSION: u32 = 2;
 
     /// The frame as bytes.
     pub fn pack(&self) -> Vec<u8> {
-        let drawn = 7 * self.markers.len() + 3 * self.points.len();
-        let mut bytes = Vec::with_capacity(Self::HEAD + 4 * drawn);
-        let counts = [self.markers.len() as u32, self.points.len() as u32];
-        for number in [Self::VERSION, self.paused.into(), counts[0], counts[1]] {
-            bytes.extend(number.to_le_bytes());
+        /// How many there are of everything that is drawn.
+        #[derive(Serialize)]
+        struct Counts {
+            robots: usize,
+            paths: Vec<usize>,
+            /// Of each scan: the sensor, the hits and the misses.
+            scans: Vec<[usize; 3]>,
         }
-        let read = [
-            self.number as f64,
-            self.step as f64,
-            (self.time - Time::ZERO).as_secs(),
-            self.step_length.as_secs(),
-        ];
-        for number in read.iter().chain(self.origin.iter()) {
-            bytes.extend(number.to_le_bytes());
+        #[derive(Serialize)]
+        struct Text<'a> {
+            #[serde(flatten)]
+            values: &'a Values,
+            counts: Counts,
         }
-        for marker in &self.markers {
-            let place = marker.translation - self.origin.coords;
-            // nalgebra keeps a quaternion as x, y, z, w, and so does three.js.
-            let turn = marker.rotation.coords;
-            for number in place.iter().chain(turn.iter()) {
+        let scans = self.scans.iter();
+        let counts = Counts {
+            robots: self.robots.len(),
+            paths: self.paths.iter().map(|path| path.len() + 1).collect(),
+            scans: scans
+                .map(|scan| [scan.sensor, scan.hits.len(), scan.misses.len()])
+                .collect(),
+        };
+        let points = counts.paths.iter().sum::<usize>()
+            + (counts.scans.iter())
+                .map(|[_, hits, misses]| 1 + hits + misses)
+                .sum::<usize>();
+        let values = &self.values;
+        let mut text = serde_json::to_vec(&Text { values, counts }).expect("it is plain data");
+        text.resize(text.len().next_multiple_of(4), b' ');
+
+        let drawn = 7 * self.robots.len() + 3 * points;
+        let mut bytes = Vec::with_capacity(8 + text.len() + 4 * drawn);
+        bytes.extend(Self::VERSION.to_le_bytes());
+        bytes.extend((text.len() as u32).to_le_bytes());
+        bytes.extend(text);
+        let mut draw = |numbers: &[f64]| {
+            for number in numbers {
                 bytes.extend((*number as f32).to_le_bytes());
             }
+        };
+        for robot in &self.robots {
+            draw(&placed(robot, &self.origin));
         }
-        for point in self.points {
-            for number in (point - self.origin).iter() {
-                bytes.extend((*number as f32).to_le_bytes());
-            }
+        let mut point = |point: &Point3<f64>| draw((point - self.origin).as_slice());
+        for (path, robot) in self.paths.iter().zip(&self.robots) {
+            path.iter().for_each(&mut point);
+            point(&robot.translation.into());
+        }
+        for scan in &self.scans {
+            point(&scan.from);
+            scan.hits.iter().chain(&scan.misses).for_each(&mut point);
         }
         bytes
     }

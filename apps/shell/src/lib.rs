@@ -5,19 +5,26 @@
 //!   takes [`Command`](thunderjaw_core::Command)s for the clock and gives a
 //!   [`Frame`]. The simulator makes the steps and says how many are due.
 //! - [`Tape`] holds the log of the run, and makes a recording of it.
-//! - [`Frame`] packs what is drawn and what is read into bytes, and the front
-//!   end in `apps/ui` takes them apart again.
-//! - [`Feed`] says which frame goes to the window and when, so that none pile
-//!   up in front of a slow one.
+//! - [`Stage`] is what stands still meanwhile, and goes to the window once.
+//! - [`Frame`] packs what is drawn and what is read at one moment into bytes,
+//!   and the front end in `apps/ui` takes them apart again.
+//! - [`Feed`] says which [`Message`] goes to the window and when, so that none
+//!   pile up in front of a slow one.
 
+mod fact;
 mod feed;
 mod flow;
 mod frame;
 mod live;
+mod stage;
 mod tape;
+mod watch;
 
-pub use feed::Feed;
-pub use frame::Frame;
+pub use fact::Fact;
+pub use feed::{Feed, Message};
+pub use frame::{Decided, Frame, Moving, Read, Standing, State, Values};
 pub use live::Live;
+pub use stage::{Condition, Line, Part, Robot, Sensor, Stage};
 pub use tape::Tape;
 pub use thunderjaw_sim::Scenario;
+pub use watch::{Event, Scan};

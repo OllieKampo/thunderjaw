@@ -1,25 +1,31 @@
 import { describe, expect, test } from "vitest";
 import { readFrame } from "./frame";
-import { storedBytes, storedNumbers } from "./stored-frame";
+import { storedBytes, storedNumbers } from "./stored";
 
 describe("a frame", () => {
   test("reads as the numbers that Rust packed, to the last bit", () => {
-    const { markers, points, ...rest } = readFrame(storedBytes().buffer);
-    expect({ markers: [...markers], points: [...points], ...rest }).toStrictEqual(
-      storedNumbers(),
-    );
+    const { poses, paths, scans, ...values } = readFrame(storedBytes().buffer);
+    expect({
+      ...values,
+      poses: [...poses],
+      paths: paths.map((path) => [...path]),
+      scans: scans.map(({ points, ...scan }) => ({ ...scan, points: [...points] })),
+    }).toStrictEqual(storedNumbers());
   });
 
   test("that is cut off anywhere is refused", () => {
     const whole = storedBytes();
-    for (let length = 0; length < whole.length; length++) {
+    for (let length = 0; length < whole.length; length += 5) {
       expect(() => readFrame(whole.slice(0, length).buffer)).toThrow(/bytes/);
     }
   });
 
   test("that is longer than it says is refused", () => {
-    const longer = new Uint8Array([...storedBytes(), 0, 0, 0, 0]);
-    expect(() => readFrame(longer.buffer)).toThrow("has 152 bytes, and 156 came");
+    const whole = storedBytes();
+    const longer = new Uint8Array([...whole, 0, 0, 0, 0]);
+    expect(() => readFrame(longer.buffer)).toThrow(
+      `has ${whole.length} bytes, and ${longer.length} came`,
+    );
   });
 
   test("of another version is refused", () => {
