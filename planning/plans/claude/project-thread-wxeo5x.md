@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-wxeo5x`
 
-**Status:** Draft
+**Status:** Agreed 2027-01-01
 
 **Part of:** [the simulator without a window](../../roadmaps/sim.md), phase 3: G4, G6 and G9 of [0.2.0](../../milestones/0.2.md)
 
@@ -55,7 +55,7 @@ Robots drive through the world on a fixed clock: on two wheels, like a car, and 
 
 ## Next step
 
-The plan waits for the developer to agree it, with the proposals below.
+The first commit point: `World::travel`, in `world/travel.rs`.
 
 ## In progress
 
@@ -63,13 +63,14 @@ Nothing.
 
 ## Decisions
 
+- 2027-01-01: the developer agreed the plan, with the choices below.
 - 2026-12-22: the order within a step, one `Drive` function for a new robot, one report for each bump, and the pacer outside the simulation, in [the decisions](../../decisions/sim.md).
-- 2027-01-01, proposed: a robot stops at what it meets, and no longer where the step began. The trial code stopped as far off as one step goes, 20 mm at 1 m/s and 20 ms. It then crept on, and one bump was reported twice, or three times at 50 ms. Halving, tried in 1.6 million steps of 1 to 200 ms with random worlds and orders, stopped within 1 µm, never overlapped and never held a robot that was led away.
-- 2027-01-01, proposed: the 1 cm is measured to the solid, and for each solid by itself. The trial code measured from where the robot bumped, and kept one solid only.
-- 2027-01-01, proposed: an order to go sideways is refused by a robot on two wheels and by a car. Left out in silence, a mistake in a script would show only in where the robot ends up.
-- 2027-01-01, proposed: the speed of a collision is that of the body at the point that hit. A robot that turns on the spot into a wall would otherwise report 0.
-- 2027-01-01, proposed: a car has a speed and an acceleration of its own and no limit on its turn, for its steering is that limit. The trial code had one and never read it. Nor did anything read a wheel's radius, so it waits for the odometry.
-- 2027-01-01, proposed: `criterion` (0.8.2) for the benchmarks of every crate. It compares a run with the last one and says whether a change is more than noise. `divan` has had no release since April 2025, and `gungraun` needs Valgrind, which does not run on Windows.
+- 2027-01-01: a robot stops at what it meets, and no longer where the step began. The trial code stopped as far off as one step goes, 20 mm at 1 m/s and 20 ms. It then crept on, and one bump was reported twice, or three times at 50 ms. Halving, tried in 1.6 million steps of 1 to 200 ms with random worlds and orders, stopped within 1 µm, never overlapped and never held a robot that was led away.
+- 2027-01-01: the 1 cm is measured to the solid, and for each solid by itself. The trial code measured from where the robot bumped, and kept one solid only.
+- 2027-01-01: an order to go sideways is refused by a robot on two wheels and by a car. Left out in silence, a mistake in a script would show only in where the robot ends up.
+- 2027-01-01: the speed of a collision is that of the body at the point that hit. A robot that turns on the spot into a wall would otherwise report 0.
+- 2027-01-01: a car has a speed and an acceleration of its own and no limit on its turn, for its steering is that limit. The trial code had one and never read it. Nor did anything read a wheel's radius, so it waits for the odometry.
+- 2027-01-01: `criterion` (0.8.2) for the benchmarks of every crate. It compares a run with the last one and says whether a change is more than noise. `divan` has had no release since April 2025, and `gungraun` needs Valgrind, which does not run on Windows.
 - 2027-01-01: parry's `query::contact` was right about whether two shapes overlap in all of 480,000 pairs, upright, lying and leaning. Apart, its distance was off by up to 15 µm.
 
 ## Tried and dropped
@@ -78,4 +79,4 @@ Nothing.
 
 ## Open questions
 
-None beyond the proposals above.
+None.
