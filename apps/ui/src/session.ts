@@ -35,6 +35,14 @@ export class Session {
     return this.#frame;
   }
 
+  /**
+   * Whether a newer frame has come, which is shown when the screen is next
+   * drawn anew.
+   */
+  get waiting(): boolean {
+    return this.#waiting !== undefined;
+  }
+
   /** What went wrong last, for the person to read. */
   get problem(): string | undefined {
     return this.#problem;

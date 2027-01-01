@@ -1,4 +1,4 @@
-import { Mesh, Vector3 } from "three";
+import { Mesh, Points, Vector3 } from "three";
 import { expect, test } from "vitest";
 import type { Frame } from "./frame";
 import { AXES, WorldScene } from "./scene";
@@ -95,4 +95,14 @@ test("markers and points that are gone are no longer shown", () => {
   expect(shown()).toBe(3);
   world.show(many);
   expect(shown()).toBe(1);
+});
+
+test("three.js has no need to read the points by itself", () => {
+  const world = new WorldScene();
+  for (let count = 1; count <= 2; count++) {
+    world.show({ ...frame(0, 0, 0), points: new Float32Array(3 * count) });
+    const points = world.scene.children.find((thing) => thing instanceof Points);
+    // Without this it works the sphere out from all of them, for each frame.
+    expect(points?.geometry.boundingSphere).toBeTruthy();
+  }
 });

@@ -140,6 +140,18 @@ test("a frame that cannot be read says why, and is not called drawn", async () =
   expect(rust.drawnFrames).toEqual([]);
 });
 
+test("the theme is the system's at the start", async () => {
+  for (const theme of ["light", "dark"]) {
+    vi.stubGlobal("matchMedia", (asked: string) => ({
+      matches: asked === `(prefers-color-scheme: ${theme})`,
+    }));
+    await act(async () =>
+      root.render(<Shell key={theme} session={new Session(rust)} />),
+    );
+    expect(document.documentElement.dataset.theme).toBe(theme);
+  }
+});
+
 test("the other theme is a press away", async () => {
   const theme = () => document.documentElement.dataset.theme;
   const first = theme();

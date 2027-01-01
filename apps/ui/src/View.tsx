@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { WebGLRenderer } from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { orbit } from "./orbit";
 import { AXES, WorldScene } from "./scene";
 import type { Session } from "./session";
 import type { Theme } from "./theme";
@@ -66,32 +67,32 @@ class Drawing {
   #controls: OrbitControls;
   #size: ResizeObserver;
   #stop: () => void;
+  #session: Session;
   #due = false;
 
   constructor(place: HTMLElement, session: Session) {
     this.#renderer = new WebGLRenderer({ antialias: true });
     this.#place = place;
+    this.#session = session;
     this.#letters = [...place.querySelectorAll<HTMLElement>(".letter")];
     // More than twice as fine is not seen, and costs as much again.
     this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     place.prepend(this.#renderer.domElement);
-    this.#controls = new OrbitControls(this.#world.camera, this.#renderer.domElement);
-    // The camera stays above the floor.
-    this.#controls.maxPolarAngle = Math.PI / 2 - 0.02;
-    this.#controls.minDistance = 1;
-    this.#controls.maxDistance = 50;
+    this.#controls = orbit(this.#world.camera, this.#renderer.domElement);
     this.#controls.addEventListener("change", () => this.#ask());
     this.#size = new ResizeObserver(() => this.#resize());
     this.#size.observe(place);
-    const frame = () => {
+    const take = () => {
       if (session.frame) {
         this.#world.show(session.frame);
-        this.#draw();
       }
     };
-    this.#stop = session.subscribe(frame);
+    this.#stop = session.subscribe(() => {
+      take();
+      this.#draw();
+    });
+    take();
     this.#resize();
-    frame();
   }
 
   /** Takes the colours of the page. */
@@ -132,7 +133,10 @@ class Drawing {
     if (!this.#due) {
       this.#due = true;
       requestAnimationFrame(() => {
-        if (this.#due) {
+        const due = this.#due;
+        this.#due = false;
+        // A frame that waits is shown in this same moment, and drawn then.
+        if (due && !this.#session.waiting) {
           this.#draw();
         }
       });

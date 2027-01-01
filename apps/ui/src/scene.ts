@@ -14,6 +14,7 @@ import {
   PointsMaterial,
   Scene,
   Shape,
+  Sphere,
   Vector3,
 } from "three";
 import { type Frame, MARKER } from "./frame";
@@ -29,6 +30,11 @@ export interface SceneColours {
 
 /** How far the grid reaches to each side, in metres. Fog hides its end. */
 const REACH = 40;
+/**
+ * How far the camera may go from what it looks at, in metres. Well before the
+ * fog is complete, or it would hide everything.
+ */
+export const FURTHEST = 20;
 const AXIS = 1.5;
 
 /** The axes, as the letter and the way of each. */
@@ -111,6 +117,9 @@ export class WorldScene {
         "position",
         new BufferAttribute(frame.points, 3),
       );
+      // three.js sorts what it draws by the middle of this, and would read
+      // every point twice to find it. Where the points come does not matter.
+      this.#points.geometry.boundingSphere = new Sphere();
     }
   }
 
