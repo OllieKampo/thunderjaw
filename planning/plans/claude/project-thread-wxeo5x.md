@@ -56,7 +56,7 @@
 
 ## Next step
 
-Refine the plan with the developer.
+Wait for the developer's agreement to the plan, and for the answer to the open question. Then set the status, and start on the first commit point.
 
 ## In progress
 
