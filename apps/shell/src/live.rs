@@ -129,11 +129,7 @@ impl Live {
     /// Goes on to the end as fast as the computer can, whatever the pace is.
     /// It [catches up](Self::catch_up) to there, as if the person had seen it.
     pub fn play_to_end(&mut self) {
-        let duration = self.scenario.duration;
-        let step = self.run.simulation().clock().step();
-        let whole = duration.div_steps(step);
-        // The last step is the first one that reaches the end.
-        self.seen = whole + i64::from(step * whole < duration);
+        self.seen = self.run.total_steps();
         self.behind_for = Duration::ZERO;
         self.changed = true;
     }
@@ -323,7 +319,8 @@ impl Live {
     /// every order by hand as a line of its script. A robot that a person
     /// drives now stops here, and would otherwise never do.
     pub fn as_scenario(&self) -> Scenario {
-        self.hands.written_into(&self.scenario, self.seen)
+        let steps = self.run.total_steps();
+        self.hands.written_into(&self.scenario, self.seen, steps)
     }
 
     /// The same as the text of a file, which says at its top where it is from.

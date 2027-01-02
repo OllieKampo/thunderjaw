@@ -127,8 +127,9 @@ impl Hands {
 
     /// The scenario that gives the same run without these hands: the
     /// [cut](Self::cut) one, with each order by hand as a line of its script.
-    /// Whoever drives at this step lets go of the keys.
-    pub(crate) fn written_into(&self, scenario: &Scenario, now: i64) -> Scenario {
+    /// Whoever drives at this step lets go of the keys. The run takes so many
+    /// steps in all.
+    pub(crate) fn written_into(&self, scenario: &Scenario, now: i64, steps: i64) -> Scenario {
         let mut hands = self.clone();
         for turn in self.turns.iter().filter(|turn| turn.to.is_none()) {
             let robot = RobotId(turn.robot.try_into().expect("a robot's id gave it"));
@@ -136,13 +137,13 @@ impl Hands {
                 hands.order(robot, now, Action::Stop);
             }
         }
-        let by_hand = hands.orders.iter().map(|order| Cue {
+        // What was ordered after the last step began never acted.
+        let acted = hands.orders.iter().filter(|order| order.step < steps);
+        let by_hand = acted.map(|order| Cue {
             time: scenario.step * order.step,
             robot: scenario.robots[usize::from(order.robot.0)].name.clone(),
             order: order.action,
         });
-        // What was ordered after the last step began never acted.
-        let by_hand = by_hand.filter(|cue| cue.time < scenario.duration);
         let mut script: Vec<_> = by_hand.collect();
         let given = script.len();
 
