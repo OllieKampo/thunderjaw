@@ -178,7 +178,7 @@ fn recordings_are_listed_with_how_they_ended() {
     .unwrap();
     fs::write(recordings.join("no_log-1.tjlog"), "this is no log").unwrap();
 
-    let library = Library::new(place);
+    let mut library = Library::new(place);
     let lists = library.lists(Some(&path));
     assert_eq!(lists.problem, None);
     let found = |name: &str| {
@@ -212,6 +212,12 @@ fn recordings_are_listed_with_how_they_ended() {
         .open(&file(List::Recordings, "no_log-1.tjlog"))
         .err();
     assert!(refused.unwrap().contains("no_log-1.tjlog: "));
+
+    library.note(&file(List::Recordings, "passed-1.tjlog"), 1);
+    library.note(&file(List::Examples, "route.toml"), 2);
+    let recent = library.lists(None).recent;
+    let are: Vec<_> = recent.iter().map(|recent| recent.is_recording).collect();
+    assert_eq!(are, [false, true]);
 }
 
 #[test]

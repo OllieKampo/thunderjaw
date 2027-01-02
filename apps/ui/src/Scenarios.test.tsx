@@ -42,7 +42,10 @@ const LISTS: Lists = {
     { name: "route-2.tjlog", at: 1, length: 4, is: "failed", why: "gets there: 2 m" },
     { name: "route-1.tjlog", at: 0, length: 2, is: "stopped", why: null },
   ],
-  recent: [{ path: "/home/a/old.toml", name: "old.toml", at: 0 }],
+  recent: [
+    { path: "/home/a/old.toml", name: "old.toml", isRecording: false, at: 0 },
+    { path: "/home/a/old.tjlog", name: "old.tjlog", isRecording: true, at: 0 },
+  ],
   problem: null,
 };
 const ROUTE: File = { list: "examples", name: "route.toml" };
@@ -262,6 +265,14 @@ test("a recording has its verdict, and its scenario can be played", async () => 
   await show(preview, { stage: storedStage() });
   await press("Open its scenario");
   expect(asked).toContainEqual({ play: { list: "recordings", name: "route-1.tjlog" } });
+});
+
+test("a recent file is a recording if Rust says so", async () => {
+  await show(preview, { stage: storedStage() });
+  await press("Recent: old.toml");
+  expect(button("Open")).toBeDefined();
+  await press("Recent: old.tjlog");
+  expect(button("Open its scenario")).toBeDefined();
 });
 
 test("the library shows one list or all", async () => {

@@ -56,6 +56,7 @@ export interface Recent {
   /** What names it in its list. */
   path: string;
   name: string;
+  isRecording: boolean;
   /** When it was opened. */
   at: number;
 }

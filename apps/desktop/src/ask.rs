@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
+use thunderjaw_shell::{RECORDING, SCENARIO};
 
 /// What the person is asked for.
 pub enum Ask<'a> {
@@ -33,18 +34,17 @@ impl Ask<'_> {
         if let Some(folder) = folder {
             dialog = dialog.set_directory(folder);
         }
-        let scenarios = ("Scenario", &["toml"][..]);
         let answer = match self {
             Self::Open => dialog
                 .set_title("Open a scenario or a recording")
-                .add_filter("Scenario or recording", &["toml", "tjlog"])
+                .add_filter("Scenario or recording", &[SCENARIO, RECORDING])
                 .blocking_pick_file(),
             Self::Folder => dialog
                 .set_title("Choose the folder of your scenarios")
                 .blocking_pick_folder(),
             Self::Save(name) => dialog
                 .set_title("Save as a scenario")
-                .add_filter(scenarios.0, scenarios.1)
+                .add_filter("Scenario", &[SCENARIO])
                 .set_file_name(name)
                 .blocking_save_file(),
         };

@@ -350,7 +350,13 @@ function Preview({ session, theme, play }: PreviewProps) {
   const refused = useSession(preview, ({ refused }) => refused);
   const isBusy = useSession(preview, ({ frame }) => frame?.state === "behind");
   const name = looked ? formatFile(looked.name) : stage?.name;
-  const isRecording = name?.toLowerCase().endsWith(".tjlog");
+  const isRecording = useSession(session, ({ looked, lists }) =>
+    looked?.list === "recent"
+      ? lists?.recent.some(
+          ({ path, isRecording }) => isRecording && path === looked.name,
+        )
+      : looked?.list === "recordings",
+  );
   return (
     <>
       <div className="what">

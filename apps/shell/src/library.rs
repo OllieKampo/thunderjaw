@@ -27,9 +27,10 @@ const EXAMPLES: [(&str, &str); 4] = [
     ),
 ];
 
-/// What the names of scenarios and of recordings end with.
-const SCENARIO: &str = "toml";
-const RECORDING: &str = "tjlog";
+/// What the name of a scenario's file ends with.
+pub const SCENARIO: &str = "toml";
+/// What the name of a recording ends with.
+pub const RECORDING: &str = "tjlog";
 
 /// How many files that were opened last are remembered.
 const RECENT: usize = 5;
@@ -179,11 +180,14 @@ pub enum Ending {
 
 /// A file that was opened lately.
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Recent {
     /// Its path, or the name of an example. That names it in this list.
     pub path: String,
     /// The file's name.
     pub name: String,
+    /// Whether it is a recording, and not a scenario.
+    pub is_recording: bool,
     /// When it was opened, in milliseconds since 1970.
     pub at: u64,
 }
@@ -346,6 +350,10 @@ impl Library {
 }
 
 impl Source {
+    fn is_recording(&self) -> bool {
+        matches!(self, Self::File(path) if ends_with(path, RECORDING))
+    }
+
     fn open(&self) -> Result<Live, String> {
         match self {
             Self::Example(name) => {
@@ -356,7 +364,7 @@ impl Source {
                 let live = scenario.and_then(|scenario| Live::new(&stem(name.as_ref()), scenario));
                 live.map_err(|error| format!("{name}: {error}"))
             }
-            Self::File(path) if ends_with(path, RECORDING) => {
+            Self::File(path) if self.is_recording() => {
                 let scenario = open_log(path).and_then(|log| {
                     (log.header().scenario.clone())
                         .ok_or_else(|| "a program made this run itself, without a scenario".into())
@@ -485,6 +493,7 @@ impl Recent {
                 Source::Example(name) => name.clone(),
                 Source::File(path) => name_of(path),
             },
+            is_recording: opened.what.is_recording(),
             at: opened.at,
         }
     }
