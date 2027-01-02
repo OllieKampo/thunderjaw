@@ -3,16 +3,17 @@
 mod common;
 
 use std::fs;
+use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use common::{ROVER, advance, arrive, go, open, run_alone, scenario, steps, tell};
-use thunderjaw_core::{ClockCommand, Duration, Float, Point3, Rng, RobotId, Transform3};
+use thunderjaw_core::{ClockCommand, Duration, Float, Point3, Rng, RobotId, Time, Transform3};
 use thunderjaw_shell::{
     Driver, Ending, Event, File, Frame, Jump, Library, List, Live, Mark, Moving, Outcome, Past,
     Read, Scan, Show, State, Written,
 };
-use thunderjaw_sim::{Lidar2, RobotSpec, Run, Scenario};
+use thunderjaw_sim::{Keep, Lidar2, Recorder, Replay, RobotSpec, Run, Scenario, Simulation, World};
 
 const STEP: Duration = Duration::from_millis(2);
 const EXAMPLES: [&str; 4] = [
@@ -271,6 +272,54 @@ fn the_run_somebody_watches_is_played_back_up_to_its_last_step() {
     }
 }
 
+#[test]
+fn what_a_sensor_reads_between_two_saved_places_is_drawn_close_by() {
+    let mut scenario: Scenario = Scenario::load(scenario("route.toml")).unwrap();
+    scenario.duration = Duration::from_millis(4_000);
+    (scenario.script, scenario.pass) = (Vec::new(), Vec::new());
+    for sensor in &mut scenario.robots[0].sensors {
+        // Every 5 and every 25 steps, where the log has each tenth.
+        sensor.hz = match &*sensor.name {
+            "lidar" => 20.0,
+            _ => 100.0,
+        };
+    }
+    let mut live = Live::new("between", scenario).unwrap();
+    live.tell(&thunderjaw_core::Command::Clock(ClockCommand::Pause))
+        .unwrap();
+    live.hand_over(ROVER, Driver::Person).unwrap();
+    tell(&mut live, ROVER, go(0.3, 1.5));
+    let mut all = vec![seen(&live.frame(0))];
+    while !live.has_ended() {
+        advance(&mut live, 1);
+        all.push(seen(&live.frame(0)));
+    }
+    let mut past = past(&live);
+    let (mut furthest, mut others) = (0.0, 0);
+    for then in all.iter().step_by(10) {
+        let now = seen(&past.frame(0));
+        assert_eq!(now.sensors, then.sensors);
+        for (now, then) in now.scans.iter().zip(&then.scans) {
+            others += usize::from(now != then);
+            let ends = now.hits.iter().zip(&then.hits);
+            let off = ends.map(|(now, then)| (now - then).norm());
+            furthest = off.fold(furthest, Float::larger);
+        }
+        past.jump(Jump::By(1));
+    }
+    assert!(others > 50 && furthest < 0.005, "{others}, {furthest} m");
+
+    // How far a sensor is off is told only where that is known.
+    live.plot(Some(ROVER)).unwrap();
+    past.plot(Some(ROVER)).unwrap();
+    let frame = live.frame(0);
+    let recording = past.stage().recording.as_ref().unwrap();
+    assert_eq!(recording.plots[2].name, "Off the true place");
+    let (then, now) = (&frame.lines[4], &recording.lines[4]);
+    assert_eq!((then.len(), now.len()), (400, 200));
+    assert!(now.iter().all(|spot| then.contains(spot)));
+}
+
 /// A place for files that is empty.
 fn folder(name: &str) -> PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"))
@@ -291,12 +340,29 @@ fn a_recording_opens_as_far_as_it_goes_or_says_why_not() {
     let mut damaged = whole.clone();
     let middle = damaged.len() / 2;
     damaged[middle] ^= 1;
+    // One that was cut off behind its last step, as it was being closed.
+    let ends = |length: &usize| {
+        let log: Result<Replay<_>, _> = Replay::open(Cursor::new(&stopped[..*length]));
+        log.unwrap().ends() == Time::ZERO + STEP * 1_234
+    };
+    let closing = (stopped.len() - 600..stopped.len()).find(ends).unwrap();
+    // Those of a program, with other numbers and with no scenario.
+    let keep = Keep::default();
+    let simulation = Simulation::<f32>::new(World::new(), STEP, 1).unwrap();
+    let single = Recorder::new(Vec::new(), keep, &simulation, None).unwrap();
+    let single = single.finish(None).unwrap();
+    let simulation = Simulation::<f64>::new(World::new(), STEP, 1).unwrap();
+    let program = Recorder::new(Vec::new(), keep, &simulation, None).unwrap();
+    let program = program.finish(None).unwrap();
     for (name, log) in [
         ("whole", &whole[..]),
         ("stopped", &stopped),
         ("cut", &whole[..middle]),
         ("damaged", &damaged),
         ("none", b"no log"),
+        ("single", &single),
+        ("program", &program),
+        ("closing", &stopped[..closing]),
     ] {
         fs::write(recordings.join(format!("{name}.tjlog")), log).unwrap();
     }
@@ -324,6 +390,8 @@ fn a_recording_opens_as_far_as_it_goes_or_says_why_not() {
     let (is, steps, _) = end("cut", None);
     assert_eq!((is, steps % 500), (Ending::CutOff, 0));
     assert!((3_000..5_000).contains(&steps), "{steps}");
+    // It ends at the last moment for which it has the places.
+    assert_eq!(end("closing", None), (Ending::CutOff, 1_230, 0));
     // The same file while it is still written.
     let path = recordings.join("cut.tjlog");
     assert_eq!(end("cut", Some(&path)).0, Ending::Open);
@@ -331,6 +399,8 @@ fn a_recording_opens_as_far_as_it_goes_or_says_why_not() {
     for (name, why) in [
         ("damaged", "was damaged"),
         ("none", "log"),
+        ("single", "f32"),
+        ("program", "scenario"),
         ("gone", "gone"),
     ] {
         let found = written(name, None).and_then(|written| {
@@ -541,7 +611,7 @@ fn what_was_not_compared_is_told() {
     let mut run = Run::with_simulation(scenario, simulation).unwrap();
     let path = folder("mine").join("mine.tjlog");
     let file = fs::File::create(&path).unwrap();
-    run.record(file, thunderjaw_sim::Keep::default()).unwrap();
+    run.record(file, Keep::default()).unwrap();
     run.finish().unwrap();
     drop(run);
     let mut past = Past::new(Written::in_file(&path, None)).unwrap();
@@ -566,7 +636,7 @@ fn how_long_an_hour_takes() {
         scenario.duration = Duration::from_millis(60_000 * minutes);
         let mut run = Run::new(scenario).unwrap();
         let file = fs::File::create(&path).unwrap();
-        run.record(file, thunderjaw_sim::Keep::default()).unwrap();
+        run.record(file, Keep::default()).unwrap();
         run.finish().unwrap();
         drop(run);
         let before = Instant::now();

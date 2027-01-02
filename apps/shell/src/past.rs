@@ -26,7 +26,8 @@ use thunderjaw_sim::{BodyState, Clock, Entry, Error, Pacer, Result, Run, Scenari
 /// A log has where the robots were every 20 ms, and not for every step. While
 /// time passes, each robot goes in a straight line from one of these places to
 /// the next. Time only stands still where the log has them, so whatever can be
-/// read at leisure is from the log.
+/// read at leisure is from the log. A scan that was taken in between is drawn
+/// from a place on that line.
 pub struct Past {
     origin: Origin,
     log: Log,
@@ -34,7 +35,7 @@ pub struct Past {
     stage: Stage,
     now: Moment,
     /// The steps that were read and come next. The last of them has the
-    /// places, as the last one of a log does.
+    /// places.
     ahead: VecDeque<Entry>,
     /// What was there at some moments, from the start on and equally far
     /// apart. To go anywhere, one is taken and read on from.
@@ -167,9 +168,8 @@ impl Past {
     /// Goes through all of it once, and takes down what is asked of it later.
     fn read(&mut self, file: Option<String>, goes_on: bool) -> Result<()> {
         let length = self.log.ends() - Time::ZERO;
-        let steps = length.div_steps(self.now.clock.step());
-        let (between_copies, between_marks) =
-            ((steps / COPIES).max(1), length.as_secs::<f64>() / MARKS);
+        let between_copies = (length.div_steps(self.now.clock.step()) / COPIES).max(1);
+        let between_marks = length.as_secs::<f64>() / MARKS;
         let (mut orders, mut collisions) = (Vec::new(), Vec::new());
         let mut places = vec![Vec::new(); self.now.watch.robots.len()];
         let mut before: Vec<Point3<f64>> = Vec::new();
@@ -207,6 +207,7 @@ impl Past {
         for mark in orders.iter_mut().chain(&mut collisions) {
             mark.step = stop_from(&self.stops, mark.step);
         }
+        let (steps, length) = (self.now.clock.steps(), self.now.clock.now() - Time::ZERO);
         let results = self.log.verdict().into_iter();
         let results = results.flat_map(|verdict| &verdict.results);
         let results = results.map(|result| {
@@ -243,7 +244,13 @@ impl Past {
     /// Goes on by one step, and gives it. None at the end.
     fn step(&mut self) -> Result<Option<Entry>> {
         if self.ahead.is_empty() {
-            while let Some(entry) = self.log.step()? {
+            loop {
+                let Some(entry) = self.log.step()? else {
+                    // A log that was cut off as it was being closed has up to
+                    // 20 ms more, and not where the robots came to.
+                    self.ahead.clear();
+                    break;
+                };
                 let has_places = entry.truth.is_some();
                 self.ahead.push_back(entry);
                 if has_places {
@@ -275,7 +282,7 @@ impl Past {
     }
 
     fn is_at_the_end(&self) -> bool {
-        self.now.clock.now() >= self.log.ends()
+        self.stops.last() == Some(&self.now.clock.steps())
     }
 
     /// Goes on by one step, if it can.

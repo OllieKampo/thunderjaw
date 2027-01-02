@@ -73,7 +73,7 @@ pub(crate) struct Heard {
     /// How long a reading can take to come. One that takes longer is lost.
     latest: Duration,
     /// Where it was at each of its readings that can still come.
-    places: VecDeque<(Time, Transform3)>,
+    places: VecDeque<Was>,
     /// Its newest reading, and where it was then. That is not known of one
     /// that came later than its scenario allows, as a program can have it.
     last: Option<(Option<Transform3>, Stamped<Reading>)>,
@@ -83,6 +83,15 @@ pub(crate) struct Heard {
     pub(crate) seen: Option<Scan>,
     /// How far it was off, if it tells a place.
     pub(crate) off: Option<Off>,
+}
+
+/// Where a sensor was as it read.
+#[derive(Clone, Copy, Debug)]
+struct Was {
+    time: Time,
+    place: Transform3,
+    /// Whether it truly was there, for a log does not have it of every step.
+    is_exact: bool,
 }
 
 /// Something that happened to a robot.
@@ -195,11 +204,14 @@ impl Watch {
             if clock.steps() % sensor.every == 0
                 && let Some(state) = self.states.get(usize::from(sensor.robot.0))
             {
-                let place = state.pose * sensor.at;
-                sensor.places.push_back((clock.now(), place));
+                sensor.places.push_back(Was {
+                    time: clock.now(),
+                    place: state.pose * sensor.at,
+                    is_exact,
+                });
             }
             // Of some, no reading ever comes.
-            let is_lost = |(time, _): &(Time, _)| clock.now() - *time > sensor.latest;
+            let is_lost = |was: &Was| clock.now() - was.time > sensor.latest;
             while sensor.places.front().is_some_and(is_lost) {
                 sensor.places.pop_front();
             }
@@ -210,16 +222,18 @@ impl Watch {
                 continue;
             };
             // Those before it were lost, for none overtakes another.
-            let is_over = |(time, _): &(Time, _)| *time <= reading.time;
-            let over = sensor.places.partition_point(is_over);
-            let place = sensor.places.drain(..over).next_back();
-            let place = place.filter(|(time, _)| *time == reading.time);
-            let place = place.map(|(_, place)| place);
-            if let (Some(off), Some(place)) = (&mut sensor.off, &place) {
+            let over = sensor
+                .places
+                .partition_point(|was| was.time <= reading.time);
+            let was = sensor.places.drain(..over).next_back();
+            let was = was.filter(|was| was.time == reading.time);
+            if let (Some(off), Some(was)) = (&mut sensor.off, &was)
+                && was.is_exact
+            {
                 let step = (reading.time - Time::ZERO).div_steps(clock.step());
-                off.reads(step, &reading.value, place, &sensor.start);
+                off.reads(step, &reading.value, &was.place, &sensor.start);
             }
-            sensor.last = Some((place, reading.clone()));
+            sensor.last = Some((was.map(|was| was.place), reading.clone()));
             sensor.seen = None;
         }
     }

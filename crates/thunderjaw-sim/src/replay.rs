@@ -70,7 +70,8 @@ pub struct Entry<T: Float = f64> {
     pub heard: Option<u64>,
     /// How each robot truly was after the step, in the order of the names. A
     /// log has it for some of the steps only, as [`Keep::truth_every`] says,
-    /// and for the last one.
+    /// and for the last one. Only if it was cut off just as it was being closed
+    /// can the last one lack it.
     pub truth: Option<Vec<BodyState<T>>>,
     /// The numbers that the program gave after this step and before the next
     /// one, with their names.
