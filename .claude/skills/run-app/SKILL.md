@@ -9,7 +9,8 @@ description: Open the desktop app's window, look at it and press its buttons, on
 
 `just app` builds the app and opens its window, which plays the scenario
 of the gate of 0.2.0. `just app scenarios/route.toml` plays a file. It
-says what is missing, if anything is, and how to get it. The first build takes a few minutes.
+says what is missing, if anything is, and how to get it. The first build
+takes a few minutes.
 
 ## Without a screen, as in a cloud session
 
@@ -47,8 +48,11 @@ says what is missing, if anything is, and how to get it. The first build takes a
    ```
 
    `Driver.start` takes a scenario's file, if it should play another.
-   `press` takes a button's label, `text` a CSS selector, `page` the body
-   of a function to run in the page, and `until` waits for something.
+   `press` takes a button's label, `pick` that of a list and what to pick,
+   `text` a CSS selector, `page` the body of a function to run in the
+   page, and `until` waits for something. Recordings go among a person's
+   own, unless `{ THUNDERJAW_RECORDINGS: "/tmp/recordings" }` comes after
+   the file.
 
 After a change, build again first: `npm run build` in `apps/ui` for the
 front end, then

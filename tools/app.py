@@ -120,6 +120,8 @@ def check() -> list[list[str]]:
         ["cargo", "clippy", *window, "--all-targets", "--all-features"]
         + ["--", "-D", "warnings"],
         ["cargo", "build", *window, "--features", "driver"],
+        # The window's log is held to that of the runner.
+        ["cargo", "build", "--package", "thunderjaw-sim", "--bin", "thunderjaw-run"],
         ["cargo", "build", *STARTED],
         [*screen(os.environ, sys.platform), "npm", "run", "window"],
     ]

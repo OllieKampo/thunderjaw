@@ -1,9 +1,10 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { PNG } from "pngjs";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { Driver } from "./driver";
+import { built, Driver } from "./driver";
 
 /** Where the pictures go, which CI keeps. Git ignores it. */
 const pictures = join(import.meta.dirname, "../../../target/window");
@@ -142,6 +143,43 @@ test("it can be looked at in 3D", async () => {
   await window.press("3D");
   await sleep(300);
   await expectTheScene("space");
+});
+
+// The gate of release 0.2.0. What every speed and every moment of a new start
+// leave in the log is checked without a window, in `apps/shell`.
+test("the gate: the window's log of the route is the runner's", async () => {
+  const route = join(scenarios, "route.toml");
+  const [ours, theirs] = [join(pictures, "recordings"), join(pictures, "runner.tjlog")];
+  rmSync(ours, { recursive: true, force: true });
+  const other = await Driver.start(route, { THUNDERJAW_RECORDINGS: ours });
+  try {
+    await other.until("it drives", async () =>
+      (await other.text(".side.right")).includes("0.50 m/s"),
+    );
+    await other.press("Start again");
+    await other.pick("Speed", "10×");
+    await other.press("Record this run, from its start");
+    await other.until("the run is over", async () =>
+      /Passed|Failed|Stopped/.test(await other.text(".status")),
+    );
+    expect(await other.text(".status")).toMatch(
+      /^PassedStep 8,000 .*Recorded in route-1\.tjlog/,
+    );
+    writeFileSync(join(pictures, `${process.platform}-end.png`), await other.picture());
+  } finally {
+    await other.stop();
+  }
+  const runner = (...words: string[]) => {
+    const { status, stdout, stderr } = spawnSync(
+      built("thunderjaw-run", "debug"),
+      words,
+      { encoding: "utf8" },
+    );
+    return { status, said: stdout + stderr };
+  };
+  expect(runner(route, "--log", theirs)).toMatchObject({ status: 0 });
+  const compared = runner("--compare", join(ours, "route-1.tjlog"), theirs);
+  expect(compared).toMatchObject({ status: 0 });
 });
 
 test("a mistake in the file is shown with its line", async () => {

@@ -12,16 +12,18 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 /**
- * The app as Cargo built it, for the test or as people start it. Cargo says
- * where, for a person can have it build in another folder, and an old build
- * in the usual one would be tested in place of the new.
+ * The app or the runner as Cargo built it, for the test or as people start
+ * it. Cargo says where, for a person can have it build in another folder, and
+ * an old build in the usual one would be tested in place of the new.
  */
-export function builtApp(profile: "debug" | "release"): string {
+export function built(
+  name: "thunderjaw-app" | "thunderjaw-run",
+  profile: "debug" | "release",
+): string {
   const asked = ["metadata", "--format-version=1", "--no-deps"];
   const answer = execFileSync("cargo", asked, { cwd: import.meta.dirname });
   const folder = JSON.parse(answer.toString()).target_directory as string;
-  const program =
-    process.platform === "win32" ? "thunderjaw-app.exe" : "thunderjaw-app";
+  const program = process.platform === "win32" ? `${name}.exe` : name;
   const path = join(folder, profile, program);
   if (!existsSync(path)) {
     throw new Error(`there is no ${path}; \`just check-app\` builds it`);
@@ -61,7 +63,7 @@ export class Driver {
     environment: Record<string, string> = {},
   ): Promise<Driver> {
     const port = await freePort();
-    const app = spawn(builtApp("debug"), file ? [file] : [], {
+    const app = spawn(built("thunderjaw-app", "debug"), file ? [file] : [], {
       env: { ...process.env, ...environment, TAURI_WEBDRIVER_PORT: String(port) },
     });
     const driver = new Driver(app, port);
@@ -112,6 +114,21 @@ export class Driver {
     const found = await this.#ask("POST", `${this.#session}/element`, asked);
     const element = (found as Record<string, string>)[ELEMENT];
     await this.#ask("POST", `${this.#session}/element/${element}/click`, {});
+  }
+
+  /**
+   * Picks what says this from the list with this label. The list opens outside
+   * the page, where no driver can press anything, so the page is told.
+   */
+  async pick(label: string, says: string): Promise<void> {
+    await this.page(
+      `const list = document.querySelector(\`select[aria-label="\${arguments[0]}"]\`);
+       list.selectedIndex = [...list.options].findIndex(
+         (option) => option.textContent === arguments[1]);
+       list.dispatchEvent(new Event("change", { bubbles: true }));`,
+      label,
+      says,
+    );
   }
 
   /** A picture of what the window shows, as a PNG. */

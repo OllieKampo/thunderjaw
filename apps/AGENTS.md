@@ -25,8 +25,9 @@ for every change that can be seen.
   layout of the bytes changed, raise `VERSION` on both sides.
 - What is drawn is `f32`, measured from the stage's origin. What is read
   is `f64`, as JSON.
-- An order is a `Command` of `core`, as JSON. The app has no order of its
-  own.
+- An order to a robot or to the clock is a `Command` of `core`, as JSON.
+  The app has none of its own. A new start and a recording are no orders,
+  and have a command of the window each.
 - React draws the panels. The view is drawn outside React, and only when
   something changed.
 - Colours come from `ui/src/palette.css`, each in the one role that

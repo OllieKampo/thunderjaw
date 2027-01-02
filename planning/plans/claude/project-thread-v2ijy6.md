@@ -42,7 +42,7 @@ The window shows a scenario that the simulator plays: its world, its robots, whe
 - [x] `feat(app): draw the world, the robots and what they see`: steps 2 and 3
 - [x] `feat(app): show the scene, its layers and its values`: step 4
 - [x] `feat(app): add the speed, a new start and the recording`: step 5
-- [ ] `test(app): hold the window's log to the runner's`: step 6
+- [x] `test(app): hold the window's log to the runner's`: step 6
 
 ## Checks
 
@@ -53,7 +53,7 @@ The window shows a scenario that the simulator plays: its world, its robots, whe
 
 ## Next step
 
-The fifth commit point. `tools/app.py check` also builds `thunderjaw-run`, and `window.test.ts` plays the route at 10 times real time, records it and compares it with a log of the runner. `THUNDERJAW_RECORDINGS` names the folder for a test. Then the records, `docs/app.md` and the `run-app` skill.
+`just check` and `just check-app` on the whole, then the `finish-branch` skill from its first step. The records are marked already.
 
 ## In progress
 
