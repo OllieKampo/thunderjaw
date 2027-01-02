@@ -22,7 +22,7 @@ Phase 1 is built beside the simulator, on a stand-in scene that the simulator re
 | Phase | Done when | Branch | PR | Status |
 | --- | --- | --- | --- | --- |
 | 1. The shell opens: Tauri, the step loop in Rust, the binary frame channel, a 3D view with a grid and axes, the run-app skill | One command opens the window from a fresh clone on Linux, macOS and Windows. A test in CI starts the app and reads a frame that Rust sent. | `claude/project-thread-7318t7` | [#21](https://github.com/OllieKampo/thunderjaw/pull/21) | Done |
-| 2. The World view, to watch: the scene, its layers and values, the run controls, a recording | The gate's scenario leaves the same log from the app as from the runner, at every playback speed. | `claude/project-thread-v2ijy6` | | Done |
+| 2. The World view, to watch: the scene, its layers and values, the run controls, a recording | The gate's scenario leaves the same log from the app as from the runner, at every playback speed. | `claude/project-thread-v2ijy6` | [#34](https://github.com/OllieKampo/thunderjaw/pull/34) | Done |
 | 3. The World view, to take part in: driving by hand, settings, a run without the window to compare with, the plots | A run driven by the arrow keys repeats from its log. After a setting is changed, the run on screen is the one that a fresh start with it gives. | | | Planned |
 | 4. Scenarios: the examples, a folder and the recordings, with a preview | Every example opens from the list and runs. A file with a mistake shows the line and the reason. | | | Planned |
 | 5. Replay: the timeline, the values at a moment, the comparison | At any moment of a recording, the view and the panels give what the log holds. Going back finds the live run where it was. | | | Planned |
