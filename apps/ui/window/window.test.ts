@@ -356,6 +356,9 @@ test("a scenario is opened from the lists, and the run waits behind them", async
     await other.press("Choose a folder…");
     await says("line 3", '[aria-label="wrong.toml"]');
     await says("1 · Ackermann steering", '[aria-label="good.toml"]');
+    await other.pressTwice("wrong.toml");
+    await says("wrong.toml: line 3", '.status [role="alert"]');
+    expect(await other.text(".name")).toBe("route · seed 20");
     await other.press("Open a file…");
     await says("unknown field `duraton`", '[aria-label="preview"] [role="alert"]');
     writeFileSync(

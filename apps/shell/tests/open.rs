@@ -7,7 +7,7 @@ use thunderjaw_core::{
     Action, ClockCommand, Command, Duration, Rng, RobotId, Time, VelocityCommand,
 };
 use thunderjaw_shell::{Change, Driver, Feed, File, Library, List, Live, State, save_scenario};
-use thunderjaw_sim::{Replay, Run, Scenario};
+use thunderjaw_sim::{Cue, Replay, Run, Scenario};
 
 const STEP: Duration = Duration::from_millis(2);
 
@@ -166,6 +166,37 @@ fn a_saved_run_repeats_by_itself() {
             assert_eq!(prints[0], prints[1], "{name} at {}", steps(&alone));
         }
     }
+}
+
+/// It acts in the step that begins after it, and so after the order by hand,
+/// though its time is before the one of that.
+#[test]
+fn an_order_of_the_script_still_counts_for_more_in_a_saved_file() {
+    let step = Duration::from_millis(2);
+    let mut scenario = example("route.toml").run().scenario().clone();
+    scenario.duration = step * 1_000;
+    scenario.script.truncate(1);
+    let first = scenario.script[0].clone();
+    let time = step * 500 - Duration::from_nanos(700_000);
+    let (robot, action) = (RobotId(0), first.order);
+    scenario.script.push(Cue { time, ..first });
+
+    let mut live = Live::new("between", scenario).unwrap();
+    advance(&mut live, 250);
+    live.hand_over(robot, Driver::Person).unwrap();
+    while live.catch_up(1_000) {}
+    live.tell(&Command::Robot { robot, action }).unwrap();
+    advance(&mut live, 250);
+    // That it is given back stops it, in the step in which the script's acts.
+    live.hand_over(robot, Driver::Script).unwrap();
+    while live.catch_up(1_000) {}
+    advance(&mut live, 500);
+    assert!(live.has_ended());
+    let path = save(&live, &folder("between").join("saved.toml")).unwrap();
+    let mut alone = Run::new(Scenario::load(path).unwrap()).unwrap();
+    alone.finish().unwrap();
+    let prints = [live.run(), &alone].map(|run| run.simulation().fingerprint());
+    assert_eq!(prints[0], prints[1]);
 }
 
 #[test]

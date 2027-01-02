@@ -295,6 +295,24 @@ mod tests {
     }
 
     #[test]
+    fn a_run_that_waits_says_when_it_takes_long_to_its_end() {
+        let mut feed = feed();
+        open(&mut feed);
+        feed.wait(true);
+        assert_eq!(read(feed.pass(STEP)), (1, 0));
+        feed.play_to_end().unwrap();
+        assert!(feed.catch_up(50));
+        assert_eq!(feed.pass(Duration::from_millis(200)), None);
+        // The frame has it that the run goes on, or nobody could tell.
+        let frame = feed.pass(Duration::from_millis(200));
+        assert_eq!(read(frame), (2, 50));
+        assert!(feed.catch_up(50));
+        while feed.catch_up(50) {}
+        feed.drawn(2);
+        assert_eq!(read(feed.pass(STEP)), (3, 5_000));
+    }
+
+    #[test]
     fn a_route_that_is_found_late_comes_once_and_stops_nothing() {
         let (found, ways) = std::sync::mpsc::channel();
         let mut live = live();

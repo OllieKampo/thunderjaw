@@ -152,6 +152,19 @@ export class Driver {
   }
 
   /**
+   * Presses this button twice at once. What of that is a double press is for
+   * the browser to say, and no driver can, so the page is told.
+   */
+  async pressTwice(label: string): Promise<void> {
+    await this.press(label);
+    await this.page(
+      `document.querySelector(\`button[aria-label="\${arguments[0]}"]\`)
+         .dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));`,
+      label,
+    );
+  }
+
+  /**
    * Picks what says this from the list with this label. The list opens outside
    * the page, where no driver can press anything, so the page is told.
    */
