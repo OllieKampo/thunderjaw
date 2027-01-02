@@ -27,7 +27,7 @@ Phase 1 is built beside the simulator, on a stand-in scene that the simulator re
 | 4. Scenarios: the examples, a folder and the recordings, with a preview | Every example opens from the list and runs. A file with a mistake shows the line and the reason. | | | Planned |
 | 5. Replay: the timeline, the values at a moment, the comparison | At any moment of a recording, the view and the panels give what the log holds. Going back finds the live run where it was. | | | Planned |
 
-In phase 3, whoever takes over from the script changes the scenario as a setting does: the orders that the script still had for that robot leave it, and the run starts again and catches up. Otherwise the script's orders would win over those of the keys. The run is the same up to that moment, and its log repeats. Catching up with a minute of driving takes 0.06 to 0.28 s.
+In phase 3, whoever takes over from the script changes the scenario as a setting does: the orders that the script still had for that robot leave it, and the run starts again and catches up. Otherwise the script's orders would win over those of the keys. The run is the same up to that moment, and its log repeats. Catching up with a minute of driving takes 0.05 s with one robot of two sensors and 0.11 s with three robots of four. Where they push against things all the while it takes 0.2 s and 1 to 2 s, so it goes in slices and the window says so.
 
 The least certain part came first, and held: WebGL works in the web view of all three systems, on GitHub's machines without a graphics card too, and one test drives the app on each.
 
