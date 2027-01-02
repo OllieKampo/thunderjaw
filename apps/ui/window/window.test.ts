@@ -401,7 +401,10 @@ test("a run and a recording are played back, from any moment", async () => {
   }
   const environment = { THUNDERJAW_DATA: data, THUNDERJAW_ANSWERS: mine };
   const recording = join(data, "recordings/route-1.tjlog");
-  let other = await Driver.start(join(scenarios, "route.toml"), environment);
+  const route = join(scenarios, "route.toml");
+  const log = join(mine, "other.tjlog");
+  expect(runner(route, "--seed", "7", "--log", log)).toMatchObject({ status: 0 });
+  let other = await Driver.start(route, environment);
   const says = (what: string, where: string) =>
     other.until(`${where} says ${what}`, async () =>
       (await other.text(where)).includes(what),
@@ -457,12 +460,18 @@ test("a run and a recording are played back, from any moment", async () => {
     await other.press("Scenarios");
     await other.pressTwice("route-1.tjlog");
     await says("route-1.tjlog · seed 20", ".top");
-    await says("Plays", ".status");
     expect(await pressed()).toBe("Top");
-    await other.press("To the next mark");
+    // It plays from its start to its end, and stands still there.
+    await other.until("it is at its end", async () => (await clock()) > "00:00.9");
     await says("Stands", ".status");
+    const note = '[aria-label="This recording"] output.note';
+    await other.press("Run again and compare");
+    await says("The same up to 00:0", note);
+    await other.press("Compare with another log…");
+    await says("Another run than other.tjlog from 00:00.0", note);
     await press("End");
-    await says("Order", '[aria-label="values"]');
+    await other.press("Go to where they part");
+    await other.until("it is there", async () => (await clock()) < "00:00.1");
     writeFileSync(
       join(pictures, `${process.platform}-replay.png`),
       await other.picture(),
@@ -485,7 +494,7 @@ test("a run and a recording are played back, from any moment", async () => {
   other = await Driver.start(recording, environment);
   try {
     await says("route-1.tjlog · seed 20", ".top");
-    await says("Plays", ".status");
+    await says("Replay", ".badge");
   } finally {
     await other.stop();
   }

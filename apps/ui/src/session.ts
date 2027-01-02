@@ -48,6 +48,10 @@ export interface Playback extends Source {
   jump(to: Jump): Promise<void>;
   /** Does what the clock is told. */
   pace(command: ClockCommand): Promise<void>;
+  /** Runs it again without the window. The frames say what comes of it. */
+  compare(): Promise<void>;
+  /** The same with another recording, which the person picks. */
+  compareWith(): Promise<void>;
 }
 
 /** What plays in a view of its own, and waits while another is shown. */
@@ -304,6 +308,10 @@ export class Replay extends Watched {
   pace(command: ClockCommand): Promise<boolean> {
     return this.order(() => this.#link.pace(command));
   }
+
+  compare(): Promise<boolean> {
+    return this.order(() => this.#link.compare());
+  }
 }
 
 /** The run that the person watches, and all that they do in the window. */
@@ -429,6 +437,11 @@ export class Session extends Watched {
       return "replay";
     }
     return picked === "played" ? "run" : undefined;
+  }
+
+  /** Lets the person pick a recording to compare the one in Replay with. */
+  async compareWith(): Promise<void> {
+    await this.#ask(() => this.#link.replay.compareWith());
   }
 
   /** Lets the person choose the folder that is listed. */

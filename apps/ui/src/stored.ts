@@ -48,6 +48,8 @@ export const quiet: Link = {
     },
     async jump() {},
     async pace() {},
+    async compare() {},
+    async compareWith() {},
   },
   async watch() {},
   async tell() {},

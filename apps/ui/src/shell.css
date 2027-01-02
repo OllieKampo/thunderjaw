@@ -903,9 +903,22 @@ ol.lines {
   padding: 4px 6px;
   font: 500 10.5px / 1 var(--mono);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: var(--on-cyan);
   background: var(--cyan);
   transform: translateX(-50%);
+}
+
+/* Where another run parts from this one. */
+.cursor .line.other {
+  border-left: 2px dashed var(--rose);
+}
+
+.cursor .line.other .says {
+  left: 0;
+  color: var(--background);
+  background: var(--rose);
+  transform: none;
 }
 
 .view {

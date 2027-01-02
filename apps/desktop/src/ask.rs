@@ -13,6 +13,8 @@ use thunderjaw_shell::{RECORDING, SCENARIO};
 pub enum Ask<'a> {
     /// A file to open.
     Open,
+    /// A recording to compare with.
+    Recording,
     /// A folder to list.
     Folder,
     /// A file to write to, with this name to begin with.
@@ -38,6 +40,10 @@ impl Ask<'_> {
             Self::Open => dialog
                 .set_title("Open a scenario or a recording")
                 .add_filter("Scenario or recording", &[SCENARIO, RECORDING])
+                .blocking_pick_file(),
+            Self::Recording => dialog
+                .set_title("Compare with another recording")
+                .add_filter("Recording", &[RECORDING])
                 .blocking_pick_file(),
             Self::Folder => dialog
                 .set_title("Choose the folder of your scenarios")
@@ -66,6 +72,7 @@ impl Ask<'_> {
                     scenario
                 }
             }
+            Self::Recording => answers.join("other").with_extension(RECORDING),
             Self::Folder => answers,
             Self::Save(name) => answers.join(name),
         }

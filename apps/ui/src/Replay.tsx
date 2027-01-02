@@ -50,7 +50,8 @@ interface ToMarkProps extends ControlsProps {
 function ToMark({ replay, robot, stage, at }: ToMarkProps) {
   const isNext = at > 0;
   const step = useSession(replay, ({ frame }) => {
-    const places = stage?.recording ? placesOf(stage.recording, robot) : [];
+    const recording = stage?.recording;
+    const places = recording ? placesOf(recording, robot, frame?.compared) : [];
     const now = frame?.step ?? 0;
     return isNext
       ? places.find(({ step }) => step > now)?.step

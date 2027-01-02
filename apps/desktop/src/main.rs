@@ -286,6 +286,29 @@ fn pace(command: ClockCommand, link: State<'_, Shared>) -> Result<(), String> {
     link.lock().replay.feed.pace(command)
 }
 
+/// Runs the recording again without the window, and compares the two.
+#[tauri::command(async)]
+fn check(link: State<'_, Shared>) -> Result<(), String> {
+    link.lock().replay.feed.compare(None)
+}
+
+/// Lets the person pick another recording, and compares the two. Nothing
+/// happens if they pick none.
+#[tauri::command(async)]
+fn check_with(
+    app: AppHandle,
+    link: State<'_, Shared>,
+    shelf: State<'_, Shelf>,
+) -> Result<(), String> {
+    let folder = shelf.lock().recordings();
+    // It is not there before the first recording.
+    let folder = folder.is_dir().then_some(folder);
+    match Ask::Recording.answer(&app, folder) {
+        Some(path) => link.lock().replay.feed.compare(Some(&path)),
+        None => Ok(()),
+    }
+}
+
 /// Lets the person pick a file, and plays it, or plays it back if it is a
 /// recording. None if the person picked nothing.
 #[tauri::command(async)]
@@ -418,6 +441,8 @@ fn main() {
         play_back,
         jump,
         pace,
+        check,
+        check_with,
         pick,
         choose,
         save

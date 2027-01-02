@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { Frame } from "./frame";
+import type { Compared, Frame } from "./frame";
 import { Shell } from "./Shell";
 import { type Link, type Playback, Session } from "./session";
 import type { Looks, Recording } from "./stage";
@@ -29,6 +29,12 @@ class End implements Playback {
   }
   async pace(command: unknown) {
     told.push(command);
+  }
+  async compare() {
+    told.push("run again");
+  }
+  async compareWith() {
+    told.push("ask for a log");
   }
 }
 
@@ -445,4 +451,34 @@ test("without a verdict each condition says why there is none", async () => {
   await start("nothing", { stage });
   const [said] = lane(stage.checks[0]?.name ?? "");
   expect(said?.textContent).toBe("no verdict, for it was stopped before its end");
+});
+
+test("it is compared, and the moment where the two part is marked", async () => {
+  await start("nothing", { stage: storedPast() });
+  const note = () => text('[aria-label="This recording"] output.note');
+  const compared = (changed: Partial<Compared>) =>
+    frame(replay, {
+      step: 0,
+      compared: { with: null, is: "busy", time: 0, step: 0, why: null, ...changed },
+    });
+  await press("Run again and compare");
+  await press("Compare with another log…");
+  expect(told).toEqual(["run again", "ask for a log"]);
+  await compared({});
+  expect(note()).toBe("It is run again without the window.");
+  expect(button("Run again and compare").disabled).toBe(true);
+  expect(button("Compare with another log…").disabled).toBe(true);
+  await compared({ is: "whole", time: 4, with: "/a/b.tjlog" });
+  expect(note()).toBe("The same as b.tjlog to its end.");
+  expect(all(".cursor .other")).toEqual([]);
+
+  // They part before the first thing that happened after the start.
+  const part = { time: 0.006, step: 3, why: "an order to rover" };
+  await compared({ is: "different", ...part, with: "/a/b.tjlog" });
+  expect(note()).toBe("Another run than b.tjlog from 00:00.006 on: an order to rover.");
+  expect(all(".cursor .other")[0]?.style.left).toBe("0.15%");
+  told.length = 0;
+  await press("Go to where they part");
+  await press("To the next mark");
+  expect(told).toEqual([{ to: 3 }, "pause", { to: 3 }]);
 });

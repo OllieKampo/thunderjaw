@@ -65,19 +65,23 @@ export function formatFact({ value, unit }: Fact, isLive = false): string {
     : text;
 }
 
-/** What came of running the run again without the window. */
-export function formatComparison({ is, time, why }: Compared): string {
+/** What came of running a run again, or of comparing it with another log. */
+export function formatComparison({ with: other, is, time, why }: Compared): string {
+  const log = other && formatFile(other);
+  const how = log ? "" : ", run again without the window";
   switch (is) {
     case "busy":
-      return "It is run again without the window.";
+      return log
+        ? `It is compared with ${log}.`
+        : "It is run again without the window.";
     case "same":
-      return `The same up to ${formatTime(time)}, run again without the window.`;
+      return `The same${log ? ` as ${log}` : ""} up to ${formatTime(time)}${how}.`;
     case "whole":
-      return "The same to its end, run again without the window.";
+      return `The same${log ? ` as ${log}` : ""} to its end${how}.`;
     case "different":
-      return `Another run from ${formatTime(time)} on: ${why}.`;
+      return `Another run${log ? ` than ${log}` : ""} from ${formatTime(time)} on: ${why}.`;
     case "failed":
-      return `It can't be compared: ${why}.`;
+      return `It can't be compared${log ? ` with ${log}` : ""}: ${why}.`;
   }
 }
 

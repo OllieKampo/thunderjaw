@@ -22,6 +22,8 @@ class End implements Playback {
   async plot() {}
   async jump() {}
   async pace() {}
+  async compare() {}
+  async compareWith() {}
 }
 
 const LISTS: Lists = {

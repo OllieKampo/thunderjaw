@@ -182,7 +182,7 @@ export function Shell({ session }: { session: Session }) {
             (stage) => <Timeline {...{ replay, stage }} robot={past.robot} />,
           ]}
         >
-          {(stage) => <Recording stage={stage} />}
+          {(stage) => <Recording session={session} stage={stage} />}
         </Bench>
       )}
       {view === "scenarios" && (

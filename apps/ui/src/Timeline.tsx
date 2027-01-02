@@ -1,5 +1,5 @@
 import { type PointerEvent, type ReactNode, useRef } from "react";
-import { placesOf } from "./marks";
+import { partOf, placesOf } from "./marks";
 import { ENDINGS } from "./Scenarios";
 import { type Replay, useSession } from "./session";
 import type { Decided, Mark, Recording, Stage } from "./stage";
@@ -166,6 +166,7 @@ function Cursor({ replay, recording, robot }: CursorProps) {
   const { steps } = recording;
   const time = useSession(replay, ({ frame }) => frame?.time ?? 0);
   const step = useSession(replay, ({ frame }) => frame?.step ?? 0);
+  const parts = useSession(replay, ({ frame }) => partOf(frame?.compared)?.time);
   const goTo = useLatest((to: number) => replay.jump({ to }));
   /** Where the pointer went down. */
   const down = useRef<number>(undefined);
@@ -183,9 +184,8 @@ function Cursor({ replay, recording, robot }: CursorProps) {
     const [at, width] = where(event);
     const away = ({ time }: { time: number }) =>
       Math.abs((width * time) / (recording.length || 1) - at);
-    const [nearest] = placesOf(recording, robot).sort(
-      (one, other) => away(one) - away(other),
-    );
+    const places = placesOf(recording, robot, replay.frame?.compared);
+    const [nearest] = places.sort((one, other) => away(one) - away(other));
     const isClose = nearest && away(nearest) <= CLOSE;
     down.current = event.clientX;
     goTo(isClose ? nearest.step : Math.round((steps * at) / width));
@@ -219,6 +219,11 @@ function Cursor({ replay, recording, robot }: CursorProps) {
       onPointerUp={letGo}
       onPointerCancel={letGo}
     >
+      {parts !== undefined && (
+        <i className="line other" style={{ left: `${along(parts, recording)}%` }}>
+          <span className="says">they part</span>
+        </i>
+      )}
       <i className="line" style={{ left: `${along(time, recording)}%` }}>
         <span className="says">{formatTime(time)}</span>
       </i>

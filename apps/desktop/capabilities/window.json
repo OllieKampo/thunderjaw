@@ -20,6 +20,8 @@
     "allow-play-back",
     "allow-jump",
     "allow-pace",
+    "allow-check",
+    "allow-check-with",
     "allow-pick",
     "allow-choose",
     "allow-save"

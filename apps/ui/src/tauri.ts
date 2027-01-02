@@ -21,6 +21,8 @@ export const tauri: Link = {
     ...source("replay"),
     jump: (to) => invoke("jump", { to }),
     pace: (command) => invoke("pace", { command }),
+    compare: () => invoke("check"),
+    compareWith: () => invoke("check_with"),
   },
   watch: (part) => invoke("watch", { part }),
   tell: (command) => invoke("tell", { command }),

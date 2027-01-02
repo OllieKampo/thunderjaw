@@ -19,6 +19,8 @@ fn main() {
         "play_back",
         "jump",
         "pace",
+        "check",
+        "check_with",
         "pick",
         "choose",
         "save",
