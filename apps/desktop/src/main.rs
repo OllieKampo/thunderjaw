@@ -79,6 +79,12 @@ fn start_again(link: State<'_, Shared>) -> Result<(), String> {
     link.lock().feed.start_again()
 }
 
+/// Has the plots of this robot in each frame from now on, or none.
+#[tauri::command(async)]
+fn plot(robot: Option<RobotId>, link: State<'_, Shared>) -> Result<(), String> {
+    link.lock().feed.plot(robot)
+}
+
 /// Runs the run so far again without the window, and compares the two.
 #[tauri::command(async)]
 fn compare(link: State<'_, Shared>) -> Result<(), String> {
@@ -148,6 +154,7 @@ fn main() {
         change,
         start_again,
         compare,
+        plot,
         keep
     ]);
     app.setup(move |_| {

@@ -53,6 +53,8 @@ export interface Robot {
   name: string;
   kind: string;
   driver: Driver;
+  /** When the person took it over from the script, in seconds. */
+  takenOver: number[];
   /**
    * What the arrow keys tell it: with Shift or without, then back, neither or
    * ahead, then right, neither or left.

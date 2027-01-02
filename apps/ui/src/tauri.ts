@@ -24,6 +24,9 @@ export const tauri: Link = {
   async startAgain() {
     await invoke("start_again");
   },
+  async plot(robot) {
+    await invoke("plot", { robot });
+  },
   async compare() {
     await invoke("compare");
   },

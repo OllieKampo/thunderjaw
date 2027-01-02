@@ -41,7 +41,7 @@ A person takes part in the run that the World view shows. They drive a robot wit
 - [x] `feat(app): drive a robot by the arrow keys`: step 3
 - [x] `feat(app): change settings while a run goes`: step 4
 - [x] `feat(app): run again without the window, and compare`: step 5
-- [ ] `feat(app): plot how a robot drives and how far its sensors are off`: step 6
+- [x] `feat(app): plot how a robot drives and how far its sensors are off`: step 6
 - [ ] `docs: show how to take part in a run`: the app's page, the roadmap, the milestone, the changelog and the `run-app` skill
 
 ## Checks
@@ -53,7 +53,7 @@ A person takes part in the run that the World view shows. They drive a robot wit
 
 ## Next step
 
-Step 6: `plot.rs`, whose lines go with the frame (raise `Frame::VERSION` on both sides), then `Plots.tsx` and its tab.
+The last commit point, the docs, then the `finish-branch` skill.
 
 ## In progress
 
@@ -70,6 +70,8 @@ Nothing.
 - 2027-01-02: the window passes on one order at a time. Tauri works on several at once, so a release could overtake the press before it, and the robot would drive on.
 - 2027-01-02: the dice take the next seed. Any two seeds give errors that have nothing in common, and nothing here draws from a global generator.
 - 2027-01-02: **Run** stays in sight at the bottom of the side, as in the drawing, while what is above it scrolls. A setting refuses what its slider has no place for, and the length none that ends before the script.
+- 2027-01-02: speed is without its direction, as in the panel, and how far a sensor is off is on the level. The marks of the axes are worked out in Rust with the points.
+- 2027-01-02, measured on a cloud machine with four cores: a minute by hand with 240 orders, in a release build, catches up after a setting in 0.06 s on `route.toml` and 0.28 s on `everything.toml`, and is compared in 0.07 s and 0.30 s. With its plots a frame has 37 kB in place of 14, and takes 0.03 ms to make. Without a graphics card the window draws 26 pictures a second with them, and 32 without.
 - 2027-01-02, tried outside the repository with the code on `main`: a minute by hand with 240 orders, much of it against walls, catches up in 0.40 s on `route.toml` and 0.41 s on `everything.toml`. Running its log again takes 0.41 s and 0.45 s, and finds it the same. A log is written once a second, so a run that still goes is compared up to its last whole second.
 - 2027-01-02: the drawing of 28 December names the plots and does not show them. A drawing of them from a real run was made for the developer.
 

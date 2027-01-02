@@ -1,6 +1,7 @@
 //! What the window shows at one moment, packed into bytes.
 
 use crate::fact::Fact;
+use crate::plot::{Plot, Spot};
 use crate::stage::placed;
 use crate::watch::Scan;
 use crate::{Compared, Event};
@@ -23,6 +24,7 @@ use thunderjaw_sim::Standing;
 /// | 7 `f32` each | The robots: x, y, z, then the rotation x, y, z, w |
 /// | 3 `f32` each | The points of the first robot's path, then of the next |
 /// | 3 `f32` each | For each scan: where it was taken, the hits, the misses |
+/// | 2 `f32` each | The points of the first line of the plots, then of the next |
 ///
 /// The text says how many there are of each. So what is read is exact, in
 /// `f64`, and what is drawn is `f32`, measured from the stage's origin. The
@@ -39,6 +41,8 @@ pub struct Frame<'a> {
     pub paths: Vec<&'a [Point3<f64>]>,
     /// What each lidar saw last.
     pub scans: Vec<&'a Scan>,
+    /// The lines of the plots, those of the first one first.
+    pub lines: Vec<Vec<Spot>>,
 }
 
 /// What is read at one moment. Times are in seconds since the start.
@@ -67,6 +71,8 @@ pub struct Values {
     pub events: Vec<Event>,
     /// Where the recording of this run is kept, if it is.
     pub recording: Option<String>,
+    /// The plots of a robot, if the window shows them.
+    pub plots: Vec<Plot>,
     /// What came of running it again without the window, if the person asked.
     pub compared: Option<Compared>,
     /// What went wrong, for the person to read.
@@ -136,7 +142,7 @@ pub struct Judged {
 impl Frame<'_> {
     /// The layout that [`pack`](Self::pack) writes. The front end refuses
     /// any other, so it goes up with every change to the layout.
-    pub const VERSION: u32 = 2;
+    pub const VERSION: u32 = 3;
 
     /// The frame as bytes.
     pub fn pack(&self) -> Vec<u8> {
@@ -147,6 +153,7 @@ impl Frame<'_> {
             paths: Vec<usize>,
             /// Of each scan: the sensor, the hits and the misses.
             scans: Vec<[usize; 3]>,
+            lines: Vec<usize>,
         }
         #[derive(Serialize)]
         struct Text<'a> {
@@ -161,16 +168,18 @@ impl Frame<'_> {
             scans: scans
                 .map(|scan| [scan.sensor, scan.hits.len(), scan.misses.len()])
                 .collect(),
+            lines: self.lines.iter().map(Vec::len).collect(),
         };
         let points = counts.paths.iter().sum::<usize>()
             + (counts.scans.iter())
                 .map(|[_, hits, misses]| 1 + hits + misses)
                 .sum::<usize>();
+        let spots: usize = counts.lines.iter().sum();
         let values = &self.values;
         let mut text = serde_json::to_vec(&Text { values, counts }).expect("it is plain data");
         text.resize(text.len().next_multiple_of(4), b' ');
 
-        let drawn = 7 * self.robots.len() + 3 * points;
+        let drawn = 7 * self.robots.len() + 3 * points + 2 * spots;
         let mut bytes = Vec::with_capacity(8 + text.len() + 4 * drawn);
         bytes.extend(Self::VERSION.to_le_bytes());
         bytes.extend((text.len() as u32).to_le_bytes());
@@ -191,6 +200,9 @@ impl Frame<'_> {
         for scan in &self.scans {
             point(&scan.from);
             scan.hits.iter().chain(&scan.misses).for_each(&mut point);
+        }
+        for spot in self.lines.iter().flatten() {
+            draw(spot);
         }
         bytes
     }

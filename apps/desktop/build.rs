@@ -9,6 +9,7 @@ fn main() {
         "change",
         "start_again",
         "compare",
+        "plot",
         "keep",
     ];
     let commands = tauri_build::AppManifest::new().commands(COMMANDS);

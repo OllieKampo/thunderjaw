@@ -15,6 +15,11 @@ export interface Frame extends Values {
   paths: Float32Array[];
   /** What each lidar saw last. */
   scans: Scan[];
+  /**
+   * The lines of the plots, those of the first one first. Each point has its
+   * time and how much it was then.
+   */
+  lines: Float32Array[];
 }
 
 /** What is read at one moment. Times are in seconds since the start. */
@@ -38,6 +43,8 @@ interface Values {
   events: { time: number; robot: number; what: string }[];
   /** The file that this run is recorded in. */
   recording: string | null;
+  /** The plots of a robot, if the window asked for them. */
+  plots: Plot[];
   /** What came of running it again without the window, if anybody asked. */
   compared: Compared | null;
   problem: string | null;
@@ -53,6 +60,23 @@ export interface Moving {
   order: string | null;
   since: number;
   collisions: number;
+}
+
+/** A plot of one quantity over the time of the run. */
+export interface Plot {
+  name: string;
+  unit: string;
+  /** The round numbers of its height, from its bottom to its top. */
+  heights: number[];
+  /** The round moments within the time so far. */
+  times: number[];
+  lines: Plotted[];
+}
+
+/** A line of a plot. `ordered` stays until its next point. */
+export interface Plotted {
+  name: string;
+  kind: "true" | "ordered" | "counted" | "measured";
 }
 
 /** What came of running the run again from its log, without the window. */
@@ -83,11 +107,12 @@ export interface Scan {
 }
 
 /** The layout that this reads. `Frame::VERSION` in Rust is the same number. */
-export const VERSION = 2;
+export const VERSION = 3;
 
 const HEAD = 8;
 export const POSE = 7;
 const POINT = 3;
+const SPOT = 2;
 
 /** How many there are of everything that is drawn. */
 interface Counts {
@@ -95,6 +120,7 @@ interface Counts {
   paths: number[];
   /** Of each scan: the sensor, the hits and the misses. */
   scans: Triple[];
+  lines: number[];
 }
 
 /** Takes a frame apart. Throws if the bytes are not one that it knows. */
@@ -122,6 +148,7 @@ export function readFrame(bytes: ArrayBuffer): Frame {
     counts.robots * POSE,
     ...counts.paths.map(points),
     ...counts.scans.map(([, hits, misses]) => points(1 + hits + misses)),
+    ...counts.lines.map((count) => count * SPOT),
   ];
   const whole = at + 4 * sizes.reduce((sum, size) => sum + size, 0);
   if (has !== whole) {
@@ -135,6 +162,7 @@ export function readFrame(bytes: ArrayBuffer): Frame {
   });
   const [poses = new Float32Array(), ...rest] = arrays;
   const scans = rest.splice(counts.paths.length);
+  const lines = scans.splice(counts.scans.length);
   return {
     ...values,
     poses,
@@ -143,5 +171,6 @@ export function readFrame(bytes: ArrayBuffer): Frame {
       const [sensor, hits] = counts.scans[index] ?? [0, 0];
       return { sensor, hits, points };
     }),
+    lines,
   };
 }

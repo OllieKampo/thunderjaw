@@ -63,6 +63,7 @@ beforeEach(async () => {
     async handOver() {},
     async change() {},
     async startAgain() {},
+    async plot() {},
     async compare() {},
     async keep() {},
   });

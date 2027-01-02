@@ -3,9 +3,10 @@
 use std::collections::VecDeque;
 
 use crate::fact;
+use crate::plot::{Drive, Off};
 use serde::Serialize;
 use thunderjaw_core::{Point3, Reading, RobotId, Stamped, Time, Transform3, Vector3};
-use thunderjaw_sim::{Result, Run, Scenario, SolidId};
+use thunderjaw_sim::{BodyState, Result, Run, Scenario, SolidId};
 
 /// The way that something went, as points that lie apart.
 #[derive(Clone, Debug, PartialEq)]
@@ -54,12 +55,16 @@ pub(crate) struct Driven {
     /// Its last order in words, and when it came.
     pub(crate) told: Option<(Time, String)>,
     pub(crate) collisions: u32,
+    /// How fast it goes and turns.
+    pub(crate) drive: Drive,
 }
 
 /// A sensor and the last that came from it.
 #[derive(Clone, Debug)]
 pub(crate) struct Heard {
     robot: RobotId,
+    /// Where its robot started.
+    start: Transform3,
     /// Where it is on its robot.
     at: Transform3,
     /// It measures every so many steps.
@@ -72,6 +77,8 @@ pub(crate) struct Heard {
     /// first asked for: in slow motion there are many frames for each scan,
     /// and in fast motion many scans for each frame.
     pub(crate) seen: Option<Scan>,
+    /// How far it was off, if it tells a place.
+    pub(crate) off: Option<Off>,
 }
 
 /// Something that happened to a robot.
@@ -105,14 +112,20 @@ impl Watch {
             trail: Trail::from(pose.translation.into()),
             told: None,
             collisions: 0,
+            drive: Drive::new(),
         });
         // The simulation counts its sensors in this order.
         let robots_by_id = run.simulation().robots().zip(&run.scenario().robots);
-        let specs = robots_by_id
-            .flat_map(|((robot, _), spec)| spec.sensors.iter().map(move |sensor| (robot, sensor)));
-        let sensors = specs.map(|(robot, spec)| {
+        let specs = robots_by_id.zip(poses(run));
+        let specs = specs.flat_map(|(((robot, _), spec), start)| {
+            let sensors = spec.sensors.iter().zip(Off::of(&spec.sensors));
+            sensors.map(move |(sensor, off)| (robot, start, sensor, off))
+        });
+        let sensors = specs.map(|(robot, start, spec, off)| {
             Ok(Heard {
                 robot,
+                start,
+                off,
                 at: spec.at.transform(),
                 every: clock.steps_between(spec.hz)?,
                 places: VecDeque::new(),
@@ -136,6 +149,7 @@ impl Watch {
             let (began, words) = (clock.now() - clock.step(), fact::order(order));
             self.happened(began, robot, words.clone());
             self.robots[robot].told = Some((began, words));
+            self.robots[robot].drive.is_told(order);
         }
         for collision in &report.collisions {
             let robot = usize::from(collision.robot.0);
@@ -149,8 +163,10 @@ impl Watch {
             self.robots[robot].collisions += 1;
         }
 
-        for (driven, pose) in self.robots.iter_mut().zip(poses(run)) {
-            driven.trail.goes_to(pose.translation.into());
+        for (driven, state) in self.robots.iter_mut().zip(states(run)) {
+            driven.trail.goes_to(state.pose.translation.into());
+            let (speed, turn) = (state.twist.linear.norm(), state.twist.angular.z);
+            driven.drive.goes(clock.steps(), speed, turn);
         }
         for sensor in &mut self.sensors {
             if clock.steps() % sensor.every == 0
@@ -165,6 +181,10 @@ impl Watch {
             // Those before it were lost, for none overtakes another.
             while let Some((time, place)) = sensor.places.pop_front() {
                 if time == reading.time {
+                    if let Some(off) = &mut sensor.off {
+                        let step = (time - Time::ZERO).div_steps(clock.step());
+                        off.reads(step, &reading.value, &place, &sensor.start);
+                    }
                     sensor.last = Some((place, reading.clone()));
                     sensor.seen = None;
                     break;
@@ -193,10 +213,15 @@ impl Watch {
 
 /// Where each robot is.
 pub(crate) fn poses(run: &Run) -> impl Iterator<Item = Transform3> {
+    states(run).map(|state| state.pose)
+}
+
+/// Where each robot is and how it moves.
+fn states(run: &Run) -> impl Iterator<Item = &BodyState> {
     let simulation = run.simulation();
     let robots = simulation.robots();
     let robots = robots.filter_map(|(id, _)| simulation.robot(id));
-    robots.map(|robot| robot.state().pose)
+    robots.map(|robot| robot.state())
 }
 
 /// What a solid is, in words.

@@ -13,6 +13,7 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 /** Rust's end of the link: what it was told, and a way to send a frame. */
 class Rust implements Link {
   drawnFrames: number[] = [];
+  plotted: (number | null)[] = [];
   told: (Command | Change | "start again" | "compare" | "keep" | [number, Driver])[] =
     [];
   refuse: string | undefined;
@@ -40,6 +41,9 @@ class Rust implements Link {
   }
   startAgain() {
     return this.tell("start again");
+  }
+  async plot(robot: number | null) {
+    this.plotted.push(robot);
   }
   compare() {
     return this.tell("compare");
@@ -512,6 +516,41 @@ test("each condition shows how it stands, and at the end the runner's words", as
     "0.573 at 4 s, with 2.43 to spare; at most 3 at the end",
   );
   expect(text(".top .badge")).toBe("Failed");
+});
+
+test("the plots are those of the selected robot, while they are looked at", async () => {
+  await press("Plots");
+  expect(rust.plotted).toEqual([0]);
+  await pick("platform Omnidirectional");
+  expect(rust.plotted).toEqual([0, 2]);
+  rust.send(1, 1200, "running");
+  await act(async () =>
+    rust.again((stage) => {
+      for (const robot of stage.robots) {
+        robot.takenOver = [0.6];
+      }
+    }),
+  );
+  await screen();
+  expect(texts(".plot h3")).toEqual([
+    "Speed, m/s",
+    "Turn, rad/s",
+    "Off the true place, m",
+  ]);
+  expect(texts(".plot:first-child figcaption > span")).toEqual(["true", "ordered"]);
+  expect(texts(".plot:first-child .height")).toEqual(["0", "0.2", "0.4", "0.6"]);
+  expect(texts(".plot:first-child .time")).toEqual(["0", "1", "2 s"]);
+  const way = (selector: string) =>
+    document.querySelector(`.plot path${selector}`)?.getAttribute("d") ?? "";
+  // The stored frame shows 2.4 s, and its first point is after a step of 2 ms.
+  expect(way(".true")).toMatch(/^M0\.08 100\.00L0\.67 100\.00L/);
+  // It stays at one height until it is told something else.
+  expect(way(".ordered")).toMatch(/^M0\.08 100\.00H0\.67V100\.00H/);
+  expect(document.querySelectorAll(".plot circle").length).toBe(4);
+  expect(way(".taken")).toBe("M25 0V100");
+
+  await press("Log");
+  expect(rust.plotted).toEqual([0, 2, null]);
 });
 
 test("the log has what happened and the last reading of each sensor", async () => {

@@ -37,6 +37,8 @@ export interface Link {
   change(change: Change): Promise<void>;
   /** Plays the scenario from its start again. */
   startAgain(): Promise<void>;
+  /** Has the plots of this robot in each frame from now on, or none. */
+  plot(robot: number | null): Promise<void>;
   /** Runs it again without the window. The frames say what comes of it. */
   compare(): Promise<void>;
   /** Keeps a recording of this run, from its start to its end. */
@@ -128,6 +130,10 @@ export class Session {
   startAgain(): Promise<boolean> {
     this.#starts += 1;
     return this.#order(() => this.#link.startAgain());
+  }
+
+  plot(robot: number | null): Promise<boolean> {
+    return this.#order(() => this.#link.plot(robot));
   }
 
   compare(): Promise<boolean> {

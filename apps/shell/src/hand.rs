@@ -39,6 +39,12 @@ impl Hands {
         self.turns.iter().any(|turn| turn.is_of(robot))
     }
 
+    /// At which steps the person took this robot over.
+    pub(crate) fn taken_over(&self, robot: usize) -> impl Iterator<Item = i64> {
+        let turns = self.turns.iter().filter(move |turn| turn.robot == robot);
+        turns.map(|turn| turn.from)
+    }
+
     /// The person takes the robot over from the script, and it stops: nobody
     /// has pressed a key yet.
     pub(crate) fn take(&mut self, robot: RobotId, step: i64) {

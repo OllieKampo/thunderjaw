@@ -63,7 +63,7 @@ export function Shell({ session }: { session: Session }) {
           )}
         </Side>
         <View {...{ session, theme, layers }} selected={selected.robot} />
-        <Dock session={session} />
+        <Dock session={session} robot={robot} />
         <Side name="values" at="right">
           {(fold) => <Details {...{ session, selected, fold }} />}
         </Side>

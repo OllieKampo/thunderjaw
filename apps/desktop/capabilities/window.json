@@ -10,6 +10,7 @@
     "allow-change",
     "allow-start-again",
     "allow-compare",
+    "allow-plot",
     "allow-keep"
   ]
 }

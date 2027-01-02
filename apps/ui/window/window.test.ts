@@ -243,6 +243,12 @@ test("a person takes the robot over, drives it by the arrow keys, and sets it", 
     await other.until("it is the same without the window", async () =>
       (await other.text(".side.right")).includes("The same up to 00:0"),
     );
+    await other.press("Plots");
+    await other.until("it plots how the robot went", async () => {
+      const way = "return document.querySelector('.plot path.true')?.getAttribute('d')";
+      return String(await other.page(way)).length > 1_000;
+    });
+    expect(await other.text(".plots")).toContain("Turn, rad/s");
     const picture = await other.picture();
     writeFileSync(join(pictures, `${process.platform}-by-hand.png`), picture);
     await other.press("Settings as in the file");
@@ -285,8 +291,10 @@ test("a mistake in the file is shown with its line", async () => {
   writeFileSync(file, "format = 1\nseed = 2\nduraton = 3.0\n");
   const other = await Driver.start(file);
   try {
+    await other.until("it says what is wrong", async () =>
+      (await other.text("main")).includes("can't be played"),
+    );
     const said = await other.text("main");
-    expect(said).toContain("can't be played");
     expect(said).toContain("mistake.toml");
     expect(said).toContain("line 3");
     expect(said).toContain("duraton");

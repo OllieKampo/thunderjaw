@@ -69,6 +69,7 @@ pub struct Part {
 
 /// A robot.
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Robot {
     /// Its name.
     pub name: String,
@@ -76,6 +77,8 @@ pub struct Robot {
     pub kind: &'static str,
     /// Who drives it.
     pub driver: Driver,
+    /// When the person took it over from the script, in seconds.
+    pub taken_over: Vec<f64>,
     /// What the arrow keys tell it.
     pub keys: Keys,
     /// What it runs into things with.
@@ -178,6 +181,10 @@ impl Stage {
                     true => Driver::Person,
                     false => Driver::Script,
                 },
+                taken_over: hands
+                    .taken_over(robot)
+                    .map(|steps| (clock.step() * steps).as_secs())
+                    .collect(),
                 keys: keys::keys(&spec.model),
                 body: vec![part(&spec.body, &fixed)],
                 facts,

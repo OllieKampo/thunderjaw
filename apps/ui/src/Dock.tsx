@@ -1,13 +1,20 @@
 import { useState } from "react";
 import type { Standing } from "./frame";
+import { Plots } from "./Plots";
 import { type Session, useSession } from "./session";
 import type { Condition, Stage } from "./stage";
 import { formatFact, formatStanding, formatTime } from "./text";
 
-const TABS = ["Script", "Log"] as const;
+const TABS = ["Script", "Plots", "Log"] as const;
 
-/** What is below the view: the script, what has to be true, and the log. */
-export function Dock({ session }: { session: Session }) {
+interface DockProps {
+  session: Session;
+  /** Which robot is selected, by its place in the list. */
+  robot: number;
+}
+
+/** What is below the view: the script with what has to be true, plots, the log. */
+export function Dock({ session, robot }: DockProps) {
   const [tab, open] = useState<(typeof TABS)[number]>("Script");
   const stage = useSession(session, ({ stage }) => stage);
   return (
@@ -33,6 +40,8 @@ export function Dock({ session }: { session: Session }) {
             <Conditions session={session} stage={stage} />
             <Events session={session} stage={stage} />
           </div>
+        ) : tab === "Plots" ? (
+          <Plots session={session} stage={stage} robot={robot} />
         ) : (
           <div className="columns log">
             <Events session={session} stage={stage} />

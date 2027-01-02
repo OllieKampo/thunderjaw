@@ -70,6 +70,8 @@ impl Feed {
         self.flow = Flow::default();
         if let Ok(run) = &mut self.run {
             run.show_again();
+            // It begins with another tab.
+            _ = run.plot(None);
         }
     }
 
@@ -111,6 +113,12 @@ impl Feed {
     pub fn start_again(&mut self) -> Result<(), String> {
         let run = self.run.as_mut().map_err(|why| why.clone())?;
         run.start_again().map_err(|why| why.to_string())
+    }
+
+    /// Has the plots of this robot in each frame from now on, or none.
+    pub fn plot(&mut self, robot: Option<RobotId>) -> Result<(), String> {
+        let run = self.run.as_mut().map_err(|why| why.clone())?;
+        run.plot(robot).map_err(|why| why.to_string())
     }
 
     /// Runs the run so far again without the window, and compares the two.

@@ -7,7 +7,7 @@ use crate::ahead::{Ahead, Ways};
 use crate::compare::Again;
 use crate::frame::{Judged, Moving, Read, State, Values};
 use crate::watch::{self, Watch};
-use crate::{Change, Driver, Frame, Stage, Tape, fact, hand::Hands};
+use crate::{Change, Driver, Frame, Stage, Tape, fact, hand::Hands, plot};
 use thunderjaw_core::{ClockCommand, Command, Duration, RobotId};
 use thunderjaw_sim::{BodyState, Error, Keep, Pacer, Result, Run, Scenario};
 
@@ -40,6 +40,8 @@ pub struct Live {
     tape: Tape,
     /// The same run without the window, if the person asked for it.
     again: Option<Again>,
+    /// The robot whose plots the window shows.
+    plotted: Option<usize>,
     pacer: Pacer,
     /// How many steps the person has seen, which is where a run that was
     /// started again has to come to.
@@ -78,6 +80,7 @@ impl Live {
             run,
             tape,
             again: None,
+            plotted: None,
             pacer: Pacer::new(),
             seen: 0,
             behind_for: Duration::ZERO,
@@ -171,9 +174,11 @@ impl Live {
         match command {
             Command::Clock(command) => self.pacer.command(*command)?,
             Command::Robot { robot, action } => {
-                let told = self.run.simulation().robot(*robot);
-                told.ok_or_else(|| self.no_such(*robot))?.check(action)?;
-                if !self.hands.drive(usize::from(robot.0)) {
+                let at = self.find(*robot)?;
+                if let Some(told) = self.run.simulation().robot(*robot) {
+                    told.check(action)?;
+                }
+                if !self.hands.drive(at) {
                     let (who, what) = ("the window", "drive a robot that the script drives");
                     return Err(Error::CannotObey { who, what });
                 }
@@ -194,9 +199,7 @@ impl Live {
     /// for they would count for more. A robot that changes hands stops, until
     /// it is told to go.
     pub fn hand_over(&mut self, robot: RobotId, to: Driver) -> Result<()> {
-        if usize::from(robot.0) >= self.scenario.robots.len() {
-            return Err(self.no_such(robot));
-        }
+        self.find(robot)?;
         let mut hands = self.hands.clone();
         match to {
             Driver::Person => hands.take(robot, self.seen),
@@ -213,9 +216,13 @@ impl Live {
         self.play_on(scenario, self.hands.clone())
     }
 
-    fn no_such(&self, robot: RobotId) -> Error {
-        let count = self.scenario.robots.len();
-        Error::NoSuchRobot { robot, count }
+    /// The place of this robot in the scenario.
+    fn find(&self, robot: RobotId) -> Result<usize> {
+        let (at, count) = (usize::from(robot.0), self.scenario.robots.len());
+        match at < count {
+            true => Ok(at),
+            false => Err(Error::NoSuchRobot { robot, count }),
+        }
     }
 
     /// Plays this scenario from now on, as if it had been this one from the
@@ -291,6 +298,14 @@ impl Live {
     pub fn keep(&mut self, folder: &Path) -> io::Result<PathBuf> {
         self.changed = true;
         self.tape.keep(folder, &self.stage.name)
+    }
+
+    /// Has the plots of this robot in each frame from now on, or none.
+    pub fn plot(&mut self, robot: Option<RobotId>) -> Result<()> {
+        let plotted = robot.map(|robot| self.find(robot)).transpose()?;
+        self.changed |= plotted != self.plotted;
+        self.plotted = plotted;
+        Ok(())
     }
 
     /// Runs the run so far once more from its log, beside this one and without
@@ -401,10 +416,18 @@ impl Live {
                 facts: fact::reading(&reading.value),
             })
         });
+        let clock = simulation.clock();
+        let plotted = self.plotted.map(|robot| {
+            let sensors = self.stage.sensors.iter().zip(&watch.sensors);
+            let sensors = sensors.filter(|(about, _)| about.robot == robot);
+            let sensors = sensors.map(|(about, sensor)| (&*about.name, sensor));
+            plot::plots(&watch.robots[robot], sensors, clock.step(), clock.now())
+        });
+        let (plots, lines) = plotted.unwrap_or_default();
         let values = Values {
             number,
-            step: simulation.clock().steps().unsigned_abs(),
-            time: fact::seconds(simulation.clock().now()),
+            step: clock.steps().unsigned_abs(),
+            time: fact::seconds(clock.now()),
             speed: self.pacer.speed(),
             state: self.state(),
             robots: self.robots(),
@@ -413,6 +436,7 @@ impl Live {
             given: self.lines_gone(),
             events: watch.events.iter().cloned().collect(),
             recording: self.tape.kept_in().map(|path| path.display().to_string()),
+            plots,
             compared: self.again.as_ref().map(|again| again.found().clone()),
             problem: self.problem(),
         };
@@ -426,6 +450,7 @@ impl Live {
             scans: (watch.sensors.iter())
                 .filter_map(|sensor| sensor.seen.as_ref())
                 .collect(),
+            lines,
         }
     }
 
