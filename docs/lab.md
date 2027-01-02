@@ -36,8 +36,8 @@ search/          Search and Hunt traits, for a search of your own
 ├── bayes.rs     Gaussian-process Bayesian optimisation (0.4.0)
 ├── halving.rs   successive halving: drops weak settings early across seeds (0.7.0)
 └── pareto.rs    Pareto multi-objective search (0.9.0)
-scenario.rs      behind the sim feature: a scenario file as an objective, scored by its pass conditions and logged values
-bin/lab.rs       behind the sim feature: tunes or accepts a scenario from the command line
+scenario.rs      behind the sim feature: a scenario file as an objective, scored by its pass conditions and logged values (0.4.0)
+bin/lab.rs       behind the sim feature: tunes or accepts a scenario from the command line (0.4.0)
 ```
 
 From 0.6.0 the crate is bound into `thunderjaw.lab`, where an objective can also be a Python function. It runs in that Python process, on one thread unless asked for more. A process protocol for programs in any language follows after 1.0.0.
