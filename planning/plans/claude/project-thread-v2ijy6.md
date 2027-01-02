@@ -56,7 +56,7 @@ The window plays only the one file that it was started with. This branch adds th
 
 ## Next step
 
-Refine the plan with the developer.
+The plan waits for the developer's agreement. Then the first commit point.
 
 ## In progress
 
