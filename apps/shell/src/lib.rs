@@ -5,6 +5,7 @@
 //!   takes [`Command`](thunderjaw_core::Command)s for the clock and for the
 //!   robots that a person drives, and gives a [`Frame`]. The simulator makes
 //!   the steps and says how many are due.
+//! - [`Change`] is what a person sets while it goes.
 //! - [`Tape`] holds the log of the run, and makes a recording of it.
 //! - [`Stage`] is what stands still meanwhile, and goes to the window first.
 //!   It goes once more when something of it is new.
@@ -21,6 +22,7 @@ mod frame;
 mod hand;
 mod keys;
 mod live;
+mod setting;
 mod stage;
 mod tape;
 mod watch;
@@ -30,6 +32,7 @@ pub use feed::{Feed, Message};
 pub use frame::{Frame, Judged, Moving, Read, State, Values};
 pub use keys::Keys;
 pub use live::Live;
+pub use setting::{Change, Range};
 pub use stage::{Condition, Driver, Line, Part, Robot, Sensor, Stage};
 pub use tape::Tape;
 pub use watch::{Event, Scan};

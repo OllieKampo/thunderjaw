@@ -11,7 +11,10 @@ export interface Stage {
   seed: string;
   /** In seconds, like every time. */
   step: number;
-  duration: number;
+  /** How long the run takes. */
+  length: Fact;
+  /** Whether nobody set anything to other than the scenario's file has. */
+  asInTheFile: boolean;
   /** The speeds to pick from, as seconds of the run in one real second. */
   speeds: number[];
   /** The place in the world that everything drawn is measured from. */
@@ -87,6 +90,8 @@ export interface Fact {
   name: string;
   value: number[];
   unit: string;
+  /** How far the person can change it, if at all. */
+  range?: { from: number; to: number; step: number };
 }
 
 /** A line of the script. */

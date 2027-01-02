@@ -187,7 +187,7 @@ test("the gate: the window's log of the route is the runner's", async () => {
   expect(compared).toMatchObject({ status: 0 });
 });
 
-test("a person takes the robot over, and drives it by the arrow keys", async () => {
+test("a person takes the robot over, drives it by the arrow keys, and sets it", async () => {
   const folder = join(pictures, "by-hand");
   rmSync(folder, { recursive: true, force: true });
   const file = join(pictures, "long.toml");
@@ -224,16 +224,33 @@ test("a person takes the robot over, and drives it by the arrow keys", async () 
     await goes("0.50");
     await other.page('window.dispatchEvent(new Event("blur"))');
     await goes("0.00");
+
+    // At its fastest it is now half as fast, and the run goes on.
+    await other.put("Max speed", "0.5");
+    await other.hold("Shift");
+    await other.hold("ArrowUp");
+    await goes("0.50");
+    await other.letGo("ArrowUp");
+    await other.letGo("Shift");
+    await other.press("Next seed");
+    await other.until("it has the next seed", async () =>
+      (await other.text(".top")).includes("seed 21"),
+    );
     const picture = await other.picture();
     writeFileSync(join(pictures, `${process.platform}-by-hand.png`), picture);
+    await other.press("Settings as in the file");
+    await other.until("it has the seed of the file", async () =>
+      (await other.text(".top")).includes("seed 20"),
+    );
     await other.close();
   } finally {
     await other.stop();
   }
-  // The first has the run up to where the person took over.
-  for (const name of ["long-1.tjlog", "long-2.tjlog"]) {
-    const again = runner("--again", join(folder, name));
-    expect(again, name).toMatchObject({ status: 0 });
+  // The first has the run up to where the person took over, and each of the
+  // next up to where something was set.
+  for (const number of [1, 2, 3, 4, 5]) {
+    const again = runner("--again", join(folder, `long-${number}.tjlog`));
+    expect(again, `${number}`).toMatchObject({ status: 0 });
   }
 });
 

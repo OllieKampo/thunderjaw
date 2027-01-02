@@ -30,7 +30,7 @@ A person takes part in the run that the World view shows. They drive a robot wit
 
 1. **Orders by hand,** in `apps/shell`. `hand.rs` keeps each order with its step. `Live` gives them out as the run comes to that step, so a live run and one that catches up go the same way. `Live::hand_over` takes a robot from the script: the orders that the script still had for it leave the scenario, it is told to stop, and the run starts again. Given back, it gets the later ones again.
 2. **Catching up,** in `live.rs`: the last frame stays until the run is there. After 300 ms the window says that it catches up. If the run before was being recorded, the new one is too, in a file of its own.
-3. **The keys,** in `apps/ui/src/keys.ts`. The stage has, for each robot, the `Command` for every combination of arrows, with and without Shift, worked out in Rust: half of its top speed, or all of it. The window sends it by `tell`, as now. A car's wheels point where the arrow does, in reverse too. The keys drive the selected robot, if the person has it.
+3. **The keys,** in `apps/ui/src/keys.ts`. The stage has, for each robot, the `Command` for every combination of arrows, with and without Shift, worked out in Rust: half of its top speed, or all of it. The window sends it by `tell`. A car's wheels point where the arrow does, in reverse too. The keys drive the selected robot, if the person has it.
 4. **Settings,** in `apps/shell/src/setting.rs`: one table for each kind of robot and sensor has a setting's name, unit, range and place in the scenario. The panels' facts come from it too. `Live::set` changes one, and `Live::as_in_the_file` all of them back. Sliders act when they are let go.
 5. **Comparing,** in `check.rs`: `Replay::rerun` of the log so far, on a thread of its own.
 6. **Plots,** in `apps/shell/src/plot.rs` and `apps/ui/src/Plots.tsx`: speed and turn, ordered and true, and how far the wheel odometry and the GPS are off. They go as `f32` with the frame, for the selected robot and only while the tab is open. Drawn as SVG.
@@ -39,7 +39,7 @@ A person takes part in the run that the World view shows. They drive a robot wit
 
 - [x] `feat(shell): take a robot over from the script, and catch up`: steps 1 and 2
 - [x] `feat(app): drive a robot by the arrow keys`: step 3
-- [ ] `feat(app): change settings while a run goes`: step 4
+- [x] `feat(app): change settings while a run goes`: step 4
 - [ ] `feat(app): run again without the window, and compare`: step 5
 - [ ] `feat(app): plot how a robot drives and how far its sensors are off`: step 6
 - [ ] `docs: show how to take part in a run`: the app's page, the roadmap, the milestone, the changelog and the `run-app` skill
@@ -49,11 +49,11 @@ A person takes part in the run that the World view shows. They drive a robot wit
 - Errors of sensors are in metres in the world's frame. Odometry counts from where the robot started.
 - In `just check`: criteria 1, 2, 4, 5 and 6, each on `route.toml` and `everything.toml`, at moments from a fixed seed. Every setting of the table is set to both ends of its range, and the scenario still builds.
 - In `just check-app`: criteria 3 and 7, and each new button once.
-- Measured and written down: the time to catch up, and the bytes of a frame with plots.
+- Measured: the time to catch up, and the bytes of a frame with plots.
 
 ## Next step
 
-Step 4: `setting.rs` with its table, `Live::set` and `Live::as_in_the_file`, then the sliders in `Details.tsx`.
+Step 5: `check.rs`, with the command `compare` of the window, its button under **Run** and its answer.
 
 ## In progress
 
@@ -68,6 +68,8 @@ Nothing.
 - 2027-01-02, proposed: a run that is taken over while it is recorded goes on in a second recording. Otherwise a person who pressed **Record** first would lose what they then drove.
 - 2027-01-02: orders stay `core`'s `Command`, as G10 asks. Sending the keys themselves, for Rust to turn into orders, was the alternative and would be a second kind of order.
 - 2027-01-02: the window passes on one order at a time. Tauri works on several at once, so a release could overtake the press before it, and the robot would drive on.
+- 2027-01-02: the dice take the next seed. Any two seeds give errors that have nothing in common, and nothing here draws from a global generator.
+- 2027-01-02: **Run** stays in sight at the bottom of the side, as in the drawing, while what is above it scrolls. A setting refuses what its slider has no place for, and the length none that ends before the script.
 - 2027-01-02, tried outside the repository with the code on `main`: a minute by hand with 240 orders, much of it against walls, catches up in 0.40 s on `route.toml` and 0.41 s on `everything.toml`. Running its log again takes 0.41 s and 0.45 s, and finds it the same. A log is written once a second, so a run that still goes is compared up to its last whole second.
 - 2027-01-02: the drawing of 28 December names the plots and does not show them. A drawing of them from a real run was made for the developer.
 

@@ -33,6 +33,28 @@ export function Icon({ label, main, small, on, off, press, children }: IconProps
   );
 }
 
+interface WideProps {
+  /** What it does, in words. */
+  label: string;
+  off?: boolean;
+  press: () => void;
+}
+
+/** A button with words on it, as wide as what it is in. */
+export function Wide({ label, off, press }: WideProps) {
+  return (
+    <button
+      type="button"
+      className="wide"
+      aria-label={label}
+      disabled={off}
+      onClick={press}
+    >
+      {label}
+    </button>
+  );
+}
+
 /** A part of a side panel, with its heading. */
 export function Section({
   title,

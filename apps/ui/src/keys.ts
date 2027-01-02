@@ -15,7 +15,7 @@ export class Keys {
   #session: Session;
   #robot: number;
   #held = new Set<string>();
-  /** The last order, as its place among the robot's. */
+  /** The last order, as text. Empty if that was to stop. */
   #told = "";
   #starts: number;
 
@@ -90,8 +90,9 @@ export class Keys {
     const along = 1 + is("ArrowUp") - is("ArrowDown");
     const round = 1 + is("ArrowLeft") - is("ArrowRight");
     const isStill = along === 1 && round === 1;
-    const told = isStill ? "" : `${is("Shift")} ${along} ${round}`;
     const action = robot.keys[is("Shift")]?.[along]?.[round];
+    // The same keys are another order once the robot has another top speed.
+    const told = isStill ? "" : JSON.stringify(action);
     if (told !== this.#told && action) {
       this.#told = told;
       this.#session.tell({ robot: { robot: this.#robot, action } });

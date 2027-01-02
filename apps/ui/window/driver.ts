@@ -149,6 +149,20 @@ export class Driver {
     );
   }
 
+  /** Moves the slider with this label. No driver can, so the page is told. */
+  async put(label: string, value: string): Promise<void> {
+    await this.page(
+      `const slider = document.querySelector(\`input[aria-label="\${arguments[0]}"]\`);
+       const { prototype } = HTMLInputElement;
+       Object.getOwnPropertyDescriptor(prototype, "value").set.call(slider, arguments[1]);
+       for (const what of ["input", "change"]) {
+         slider.dispatchEvent(new Event(what, { bubbles: true }));
+       }`,
+      label,
+      value,
+    );
+  }
+
   /** Presses a key down, and holds it until it is let go. */
   hold(key: keyof typeof KEYS): Promise<void> {
     return this.#key("keyDown", key);

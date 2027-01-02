@@ -61,6 +61,7 @@ beforeEach(async () => {
       told.push(command);
     },
     async handOver() {},
+    async change() {},
     async startAgain() {},
     async keep() {},
   });
@@ -201,6 +202,25 @@ test("a key that is held already drives the robot that the person gets", async (
   expect(await orders()).toEqual([]);
   drive("person");
   expect(await orders()).toEqual([[0, 0.5, 0]]);
+});
+
+test("keys that are held are another order once the robot can go faster", async () => {
+  drive("person");
+  hold("ArrowUp");
+  const stage = storedStage();
+  for (const robot of stage.robots) {
+    robot.driver = "person";
+    const velocity = { forward: 0.8, sideways: 0, up: 0, turn: 0 };
+    robot.keys = robot.keys.map((ways) =>
+      ways.map((way) => way.map(() => ({ velocity }))),
+    );
+  }
+  send({ again: stage });
+  send({ again: stage });
+  expect(await orders()).toEqual([
+    [0, 0.5, 0],
+    [0, 0.8, 0],
+  ]);
 });
 
 test("an order waits for the one before it, which may take longer", async () => {

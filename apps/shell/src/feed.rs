@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use crate::flow::Flow;
-use crate::{Driver, Live};
+use crate::{Change, Driver, Live};
 use serde::Serialize;
 use thunderjaw_core::{Command, Duration, RobotId};
 use thunderjaw_sim::Result;
@@ -93,6 +93,12 @@ impl Feed {
     pub fn hand_over(&mut self, robot: RobotId, to: Driver) -> Result<(), String> {
         let run = self.run.as_mut().map_err(|why| why.clone())?;
         run.hand_over(robot, to).map_err(|why| why.to_string())
+    }
+
+    /// Sets something of the run or of what is in it.
+    pub fn change(&mut self, change: &Change) -> Result<(), String> {
+        let run = self.run.as_mut().map_err(|why| why.clone())?;
+        run.change(change).map_err(|why| why.to_string())
     }
 
     /// Makes up to so many steps of a run that was started again and is still

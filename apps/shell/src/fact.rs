@@ -1,8 +1,8 @@
 //! What is set and what is read, by its name and with its unit, for a panel.
 
+use crate::Range;
 use serde::Serialize;
-use thunderjaw_core::{Action, Float, ImuNoise, Reading, Time, VelocityCommand};
-use thunderjaw_sim::{Limits, RobotModel, SensorModel, SensorSpec};
+use thunderjaw_core::{Action, Float, Reading, Time, VelocityCommand};
 
 /// One number that a panel shows, or a few that belong together.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -13,109 +13,17 @@ pub struct Fact {
     pub value: Vec<f64>,
     /// In what. Empty for a count or a share.
     pub unit: &'static str,
+    /// How far a person can change it, if they can.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub range: Option<Range>,
 }
 
 fn fact<const N: usize>(name: &'static str, value: [f64; N], unit: &'static str) -> Fact {
-    let value = value.to_vec();
-    Fact { name, value, unit }
-}
-
-/// What a robot of this kind is called, and its settings.
-pub(crate) fn robot(model: &RobotModel) -> (&'static str, Vec<Fact>) {
-    let wheel_base = |far| fact("Wheel base", [far], "m");
-    let limits = |limits: &Limits| {
-        vec![
-            fact("Max speed", [limits.speed], "m/s"),
-            fact("Max acceleration", [limits.acceleration], "m/s²"),
-            fact("Max turn", [limits.turn], "rad/s"),
-            fact("Turn acceleration", [limits.turn_acceleration], "rad/s²"),
-        ]
-    };
-    match model {
-        RobotModel::DiffDrive(drive) => {
-            let mut facts = vec![wheel_base(drive.wheel_base)];
-            facts.extend(limits(&drive.limits));
-            ("Differential drive", facts)
-        }
-        RobotModel::Ackermann(car) => {
-            let facts = vec![
-                wheel_base(car.wheel_base),
-                fact("Max speed", [car.speed], "m/s"),
-                fact("Max acceleration", [car.acceleration], "m/s²"),
-                fact("Max steering angle", [car.max_steer], "rad"),
-                fact("Steering rate", [car.steer_rate], "rad/s"),
-            ];
-            ("Ackermann steering", facts)
-        }
-        RobotModel::Omni(omni) => ("Omnidirectional", limits(&omni.limits)),
-        // The simulator may come to have more kinds than this knows.
-        _ => ("Robot", Vec::new()),
-    }
-}
-
-/// What a sensor of this kind is called, and its settings, with the faults
-/// that it has.
-pub(crate) fn sensor(spec: &SensorSpec) -> (&'static str, Vec<Fact>) {
-    let (kind, mut facts) = model(&spec.sensor);
-    let faults = [
-        fact("Delay", [spec.faults.delay.as_secs()], "s"),
-        fact("Jitter", [spec.faults.jitter.as_secs()], "s"),
-        fact("Chance of a loss", [spec.faults.loss], ""),
-    ];
-    facts.extend(faults.into_iter().filter(|fault| fault.value != [0.0]));
-    (kind, facts)
-}
-
-fn model(model: &SensorModel) -> (&'static str, Vec<Fact>) {
-    match model {
-        SensorModel::WheelOdometry(wheels) => {
-            let noise = &wheels.noise;
-            let facts = vec![
-                fact("Distance, per metre", [noise.distance_per_metre], "m"),
-                fact("Distance, per radian", [noise.distance_per_radian], "m"),
-                fact("Turn, per metre", [noise.turn_per_metre], "rad"),
-                fact("Turn, per radian", [noise.turn_per_radian], "rad"),
-                fact("Wheels too large by", [wheels.radius_error], ""),
-                fact("Wheels too far apart by", [wheels.base_error], ""),
-            ];
-            ("Wheel odometry", facts)
-        }
-        SensorModel::Imu(imu) => {
-            let noise = |names: [&'static str; 3], noise: &ImuNoise, units: [&'static str; 3]| {
-                let numbers = [noise.density, noise.bias_walk, noise.start_bias];
-                [0, 1, 2].map(|at| fact(names[at], [numbers[at]], units[at]))
-            };
-            let turns = ["Gyroscope noise", "Gyroscope bias walk", "Gyroscope bias"];
-            let pushes = [
-                "Accelerometer noise",
-                "Accelerometer bias walk",
-                "Accelerometer bias",
-            ];
-            let units = ["rad/s/√Hz", "rad/s/√s", "rad/s"];
-            let mut facts = noise(turns, &imu.gyroscope, units).to_vec();
-            let units = ["m/s²/√Hz", "m/s²/√s", "m/s²"];
-            facts.extend(noise(pushes, &imu.accelerometer, units));
-            ("IMU", facts)
-        }
-        SensorModel::Gps(gps) => {
-            let facts = vec![
-                fact("Level deviation", [gps.level_noise], "m"),
-                fact("Height deviation", [gps.height_noise], "m"),
-                fact("Outages", [gps.outages.len() as f64], ""),
-            ];
-            ("GPS", facts)
-        }
-        SensorModel::Lidar2(lidar) => {
-            let facts = vec![
-                fact("Beams", [f64::from(lidar.beams)], ""),
-                fact("Field of view", [lidar.field_of_view], "rad"),
-                fact("Min range", [lidar.min_range], "m"),
-                fact("Max range", [lidar.max_range], "m"),
-                fact("Range deviation", [lidar.range_noise], "m"),
-            ];
-            ("Lidar 2D", facts)
-        }
-        _ => ("Sensor", Vec::new()),
+    Fact {
+        name,
+        value: value.to_vec(),
+        unit,
+        range: None,
     }
 }
 
@@ -151,6 +59,7 @@ pub(crate) fn reading(reading: &Reading) -> Vec<Fact> {
             name: "Numbers",
             value: numbers.clone(),
             unit: "",
+            range: None,
         }],
         _ => Vec::new(),
     }

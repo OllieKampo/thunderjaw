@@ -13,7 +13,7 @@ use std::time::Instant;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, RunEvent, State};
 use thunderjaw_core::{Command, Duration, RobotId};
-use thunderjaw_shell::{Driver, Feed, Live, Message};
+use thunderjaw_shell::{Change, Driver, Feed, Live, Message};
 
 /// How long the loop rests before it looks at the clock again. Shorter than
 /// any screen's picture, so that one is ready whenever the window asks.
@@ -65,6 +65,12 @@ fn tell(command: Command, link: State<'_, Shared>) -> Result<(), String> {
 #[tauri::command(async)]
 fn hand_over(robot: RobotId, to: Driver, link: State<'_, Shared>) -> Result<(), String> {
     link.lock().feed.hand_over(robot, to)
+}
+
+/// The person sets something of the run or of what is in it.
+#[tauri::command(async)]
+fn change(change: Change, link: State<'_, Shared>) -> Result<(), String> {
+    link.lock().feed.change(&change)
 }
 
 /// Plays the scenario from its start again.
@@ -133,6 +139,7 @@ fn main() {
         drawn,
         tell,
         hand_over,
+        change,
         start_again,
         keep
     ]);

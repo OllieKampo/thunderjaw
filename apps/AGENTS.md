@@ -27,7 +27,9 @@ for every change that can be seen.
   is `f64`, as JSON.
 - An order to a robot or to the clock is a `Command` of `core`, as JSON.
   The app has none of its own. What is no order has a command of the
-  window each: a new start, a recording, and who drives a robot.
+  window each: a new start, a recording, who drives, and a setting.
+- A setting is one line of a table in `shell/src/setting.rs`, which gives
+  its value, its slider and its place in the scenario.
 - React draws the panels. The view is drawn outside React, and only when
   something changed.
 - Colours come from `ui/src/palette.css`, each in the one role that

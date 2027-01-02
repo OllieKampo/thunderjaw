@@ -1,4 +1,5 @@
 {
+  "asInTheFile": true,
   "bounds": [
     [
       -1.8999999999996362,
@@ -48,7 +49,18 @@
       "when": "at_end"
     }
   ],
-  "duration": 4.0,
+  "length": {
+    "name": "Length",
+    "range": {
+      "from": 4.0,
+      "step": 1.0,
+      "to": 300.0
+    },
+    "unit": "s",
+    "value": [
+      4.0
+    ]
+  },
   "middle": [
     5000.6,
     -3999.895
@@ -91,6 +103,11 @@
         },
         {
           "name": "Max speed",
+          "range": {
+            "from": 0.1,
+            "step": 0.05,
+            "to": 2.0
+          },
           "unit": "m/s",
           "value": [
             1.0
@@ -105,6 +122,11 @@
         },
         {
           "name": "Max turn",
+          "range": {
+            "from": 0.1,
+            "step": 0.1,
+            "to": 4.0
+          },
           "unit": "rad/s",
           "value": [
             2.0
@@ -602,6 +624,11 @@
         },
         {
           "name": "Max speed",
+          "range": {
+            "from": 0.1,
+            "step": 0.05,
+            "to": 2.0
+          },
           "unit": "m/s",
           "value": [
             1.0
@@ -616,6 +643,11 @@
         },
         {
           "name": "Max steering angle",
+          "range": {
+            "from": 0.05,
+            "step": 0.05,
+            "to": 1.2
+          },
           "unit": "rad",
           "value": [
             0.6
@@ -930,6 +962,11 @@
       "facts": [
         {
           "name": "Max speed",
+          "range": {
+            "from": 0.1,
+            "step": 0.05,
+            "to": 2.0
+          },
           "unit": "m/s",
           "value": [
             1.0
@@ -944,6 +981,11 @@
         },
         {
           "name": "Max turn",
+          "range": {
+            "from": 0.1,
+            "step": 0.1,
+            "to": 4.0
+          },
           "unit": "rad/s",
           "value": [
             2.0
@@ -1307,6 +1349,11 @@
         },
         {
           "name": "Wheels too large by",
+          "range": {
+            "from": -0.1,
+            "step": 0.005,
+            "to": 0.1
+          },
           "unit": "",
           "value": [
             0.0
@@ -1314,6 +1361,30 @@
         },
         {
           "name": "Wheels too far apart by",
+          "unit": "",
+          "value": [
+            0.0
+          ]
+        },
+        {
+          "name": "Delay",
+          "range": {
+            "from": 0.0,
+            "step": 0.01,
+            "to": 1.0
+          },
+          "unit": "s",
+          "value": [
+            0.0
+          ]
+        },
+        {
+          "name": "Chance of a loss",
+          "range": {
+            "from": 0.0,
+            "step": 0.05,
+            "to": 1.0
+          },
           "unit": "",
           "value": [
             0.0
@@ -1338,6 +1409,11 @@
       "facts": [
         {
           "name": "Beams",
+          "range": {
+            "from": 10.0,
+            "step": 10.0,
+            "to": 720.0
+          },
           "unit": "",
           "value": [
             24.0
@@ -1359,6 +1435,11 @@
         },
         {
           "name": "Max range",
+          "range": {
+            "from": 1.0,
+            "step": 0.5,
+            "to": 20.0
+          },
           "unit": "m",
           "value": [
             4.0
@@ -1366,6 +1447,11 @@
         },
         {
           "name": "Range deviation",
+          "range": {
+            "from": 0.0,
+            "step": 0.005,
+            "to": 0.1
+          },
           "unit": "m",
           "value": [
             0.0
@@ -1373,6 +1459,11 @@
         },
         {
           "name": "Delay",
+          "range": {
+            "from": 0.0,
+            "step": 0.01,
+            "to": 1.0
+          },
           "unit": "s",
           "value": [
             0.13
@@ -1380,6 +1471,11 @@
         },
         {
           "name": "Chance of a loss",
+          "range": {
+            "from": 0.0,
+            "step": 0.05,
+            "to": 1.0
+          },
           "unit": "",
           "value": [
             0.1
@@ -1443,6 +1539,30 @@
           "value": [
             0.196
           ]
+        },
+        {
+          "name": "Delay",
+          "range": {
+            "from": 0.0,
+            "step": 0.01,
+            "to": 1.0
+          },
+          "unit": "s",
+          "value": [
+            0.0
+          ]
+        },
+        {
+          "name": "Chance of a loss",
+          "range": {
+            "from": 0.0,
+            "step": 0.05,
+            "to": 1.0
+          },
+          "unit": "",
+          "value": [
+            0.0
+          ]
         }
       ],
       "hz": 100.0,
@@ -1463,6 +1583,11 @@
       "facts": [
         {
           "name": "Level deviation",
+          "range": {
+            "from": 0.0,
+            "step": 0.1,
+            "to": 5.0
+          },
           "unit": "m",
           "value": [
             1.5
@@ -1477,6 +1602,30 @@
         },
         {
           "name": "Outages",
+          "unit": "",
+          "value": [
+            0.0
+          ]
+        },
+        {
+          "name": "Delay",
+          "range": {
+            "from": 0.0,
+            "step": 0.01,
+            "to": 1.0
+          },
+          "unit": "s",
+          "value": [
+            0.0
+          ]
+        },
+        {
+          "name": "Chance of a loss",
+          "range": {
+            "from": 0.0,
+            "step": 0.05,
+            "to": 1.0
+          },
           "unit": "",
           "value": [
             0.0

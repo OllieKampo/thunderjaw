@@ -7,6 +7,19 @@ export type Command =
   | { robot: { robot: number; action: Action } }
   | { clock: "pause" | "resume" | { advance: number } | { speed: number } };
 
+/**
+ * What the person sets while a run goes: `Change` in `apps/shell`. A robot and
+ * a sensor go by their places in the stage's lists, and what is set there by
+ * the name of its fact.
+ */
+export type Change =
+  | { robot: [number, string, number] }
+  | { sensor: [number, string, number] }
+  | { length: number }
+  | { seed: string }
+  | "nextSeed"
+  | "asInTheFile";
+
 /** The way to Rust. The window goes through Tauri, and a test has its own. */
 export interface Link {
   /**
@@ -20,6 +33,8 @@ export interface Link {
   tell(command: Command): Promise<void>;
   /** Lets the person drive this robot from now on, or the script. */
   handOver(robot: number, to: Driver): Promise<void>;
+  /** Sets something. Fails with the reason if it is refused. */
+  change(change: Change): Promise<void>;
   /** Plays the scenario from its start again. */
   startAgain(): Promise<void>;
   /** Keeps a recording of this run, from its start to its end. */
@@ -41,7 +56,7 @@ export class Session {
   #broken: string | undefined;
   #starts = 0;
   /** The last that was passed on, until Rust has dealt with it. */
-  #passing: Promise<void> = Promise.resolve();
+  #passing: Promise<unknown> = Promise.resolve();
   #waiting: ArrayBuffer | undefined;
   #listeners = new Set<() => void>();
 
@@ -90,12 +105,17 @@ export class Session {
     await this.#link.open((message) => this.#receive(message)).catch(this.#break);
   }
 
-  tell(command: Command): Promise<void> {
+  /** Each of these says whether Rust did it. If not, `problem` says why. */
+  tell(command: Command): Promise<boolean> {
     return this.#order(() => this.#link.tell(command));
   }
 
-  handOver(robot: number, to: Driver): Promise<void> {
+  handOver(robot: number, to: Driver): Promise<boolean> {
     return this.#order(() => this.#link.handOver(robot, to));
+  }
+
+  change(change: Change): Promise<boolean> {
+    return this.#order(() => this.#link.change(change));
   }
 
   /** How often the run was started again. */
@@ -103,12 +123,12 @@ export class Session {
     return this.#starts;
   }
 
-  startAgain(): Promise<void> {
+  startAgain(): Promise<boolean> {
     this.#starts += 1;
     return this.#order(() => this.#link.startAgain());
   }
 
-  keep(): Promise<void> {
+  keep(): Promise<boolean> {
     return this.#order(() => this.#link.keep());
   }
 
@@ -155,8 +175,8 @@ export class Session {
    * several at once, and a robot that is told to stop before it is told to
    * drive would not stop.
    */
-  #order(pass: () => Promise<void>): Promise<void> {
-    this.#passing = this.#passing.then(async () => {
+  #order(pass: () => Promise<void>): Promise<boolean> {
+    const passed = this.#passing.then(async () => {
       let refusal: string | undefined;
       try {
         await pass();
@@ -167,8 +187,10 @@ export class Session {
         this.#refusal = refusal;
         this.#changed();
       }
+      return refusal === undefined;
     });
-    return this.#passing;
+    this.#passing = passed;
+    return passed;
   }
 
   readonly #break = (problem: unknown): void => {

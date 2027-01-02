@@ -3,9 +3,10 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::ahead::{Ahead, Ways};
 use crate::frame::{Judged, Moving, Read, State, Values};
 use crate::watch::{self, Watch};
-use crate::{Driver, Frame, Stage, Tape, ahead::Ahead, fact, hand::Hands};
+use crate::{Change, Driver, Frame, Stage, Tape, fact, hand::Hands};
 use thunderjaw_core::{ClockCommand, Command, Duration, RobotId};
 use thunderjaw_sim::{BodyState, Error, Keep, Pacer, Result, Run, Scenario};
 
@@ -16,17 +17,22 @@ use thunderjaw_sim::{BodyState, Error, Keep, Pacer, Result, Run, Scenario};
 /// [`keep`](Self::keep) makes a recording of it at any time.
 ///
 /// What is on the screen always follows from one scenario and the orders that
-/// were given by hand. So whatever changes the scenario on the way, such as a
-/// person who [takes a robot over](Self::hand_over) from the script, starts
-/// the run again. It then [catches up](Self::catch_up) to the same moment.
+/// were given by hand. So whatever changes the scenario on the way starts the
+/// run again: a person who [takes a robot over](Self::hand_over) from the
+/// script, or [sets something](Self::change). It then
+/// [catches up](Self::catch_up) to the same moment.
 pub struct Live {
     stage: Stage,
     /// Whether the stage is another one than the window last got.
     is_new_stage: bool,
     pub(crate) ahead: Ahead,
+    /// Where the script takes the robots, as it was last found.
+    ways: Option<Ways>,
     /// What is played, with all of its script. That of the run has only the
     /// lines that count.
     scenario: Scenario,
+    /// The same as it was in its file, before anybody set anything.
+    file: Scenario,
     hands: Hands,
     run: Run,
     watch: Watch,
@@ -58,10 +64,12 @@ impl Live {
         let (run, tape) = start(scenario.clone())?;
         let hands = Hands::default();
         Ok(Self {
-            stage: Stage::new(name, &scenario, &hands, &run)?,
+            stage: Stage::new(name, [&scenario; 2], &hands, &run)?,
             is_new_stage: false,
             ahead: Ahead::start(&scenario)?,
+            ways: None,
             watch: Watch::new(&run)?,
+            file: scenario.clone(),
             scenario,
             hands,
             run,
@@ -192,6 +200,14 @@ impl Live {
         self.play_on(self.scenario.clone(), hands)
     }
 
+    /// Sets something from now on, as if it had been so from the start, with
+    /// the same orders by hand. A run that is over goes on if it is made
+    /// longer.
+    pub fn change(&mut self, change: &Change) -> Result<()> {
+        let scenario = change.make(&self.scenario, &self.file)?;
+        self.play_on(scenario, self.hands.clone())
+    }
+
     fn no_such(&self, robot: RobotId) -> Error {
         let count = self.scenario.robots.len();
         Error::NoSuchRobot { robot, count }
@@ -205,6 +221,9 @@ impl Live {
     /// that.
     fn play_on(&mut self, scenario: Scenario, hands: Hands) -> Result<()> {
         let cut = hands.cut(&scenario);
+        let goes_another_way = self.ahead.is_of_another(&scenario);
+        let ahead = goes_another_way.then(|| Ahead::start(&scenario));
+        let ahead = ahead.transpose()?;
         if cut != *self.run.scenario() {
             let (run, tape) = start(cut)?;
             if let Some(folder) = self.tape.kept_in().as_deref().and_then(Path::parent) {
@@ -212,6 +231,10 @@ impl Live {
                 kept.map_err(Error::outside)?;
             }
             self.change_to(run, tape)?;
+        }
+        if let Some(ahead) = ahead {
+            // The way that was found last stays in the picture until then.
+            self.ahead = ahead;
         }
         (self.scenario, self.hands) = (scenario, hands);
         self.renew_stage()
@@ -246,8 +269,11 @@ impl Live {
 
     /// Looks again at what stands still, after something of it was changed.
     fn renew_stage(&mut self) -> Result<()> {
-        let mut stage = Stage::new(&self.stage.name, &self.scenario, &self.hands, &self.run)?;
-        stage.take_route_of(&self.stage);
+        let scenarios = [&self.scenario, &self.file];
+        let mut stage = Stage::new(&self.stage.name, scenarios, &self.hands, &self.run)?;
+        if let Some(ways) = &self.ways {
+            stage.goes(ways);
+        }
         self.is_new_stage |= stage != self.stage;
         self.stage = stage;
         Ok(())
@@ -321,12 +347,13 @@ impl Live {
     }
 
     fn take_route(&mut self, wait: bool) -> bool {
-        let found = self.ahead.take(wait);
-        if let Some(ways) = &found {
-            self.stage.goes(ways);
-            self.is_new_stage = true;
-        }
-        found.is_some()
+        let Some(ways) = self.ahead.take(wait) else {
+            return false;
+        };
+        self.stage.goes(&ways);
+        self.ways = Some(ways);
+        self.is_new_stage = true;
+        true
     }
 
     /// What stands still, for a window that has not seen it.

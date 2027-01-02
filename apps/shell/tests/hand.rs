@@ -1,82 +1,15 @@
 //! Runs that a person takes part in, held to runs of the simulator alone.
 
-use std::fs::{self, File};
-use std::io::{Cursor, Write};
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+mod common;
 
+use std::fs::{self, File};
+use std::io::Cursor;
+use std::path::{Path, PathBuf};
+
+use common::{ROVER, advance, arrive, go, log, open, scenario, steps, tell};
 use thunderjaw_core::{Action, ClockCommand, Command, Duration, Rng, RobotId, VelocityCommand};
 use thunderjaw_shell::{Driver, Live, State};
-use thunderjaw_sim::{Keep, Replay, Run, Scenario};
-
-const ROVER: RobotId = RobotId(0);
-
-fn scenario(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../scenarios")
-        .join(name)
-}
-
-fn open(name: &str) -> Live {
-    Live::open(&scenario(name)).unwrap()
-}
-
-fn steps(live: &Live) -> i64 {
-    live.run().simulation().clock().steps()
-}
-
-/// Goes ahead by this many steps, as somebody who presses pause would.
-fn advance(live: &mut Live, steps: u64) {
-    let by = Duration::from_millis(2 * steps as i64);
-    live.tell(&Command::Clock(ClockCommand::Advance(by)))
-        .unwrap();
-    live.pass(Duration::ZERO);
-}
-
-fn arrive(live: &mut Live) {
-    while live.catch_up(1_000) {}
-}
-
-fn go(forward: f64, turn: f64) -> Action {
-    Action::Velocity(VelocityCommand {
-        forward,
-        turn,
-        ..VelocityCommand::default()
-    })
-}
-
-fn tell(live: &mut Live, robot: RobotId, action: Action) {
-    live.tell(&Command::Robot { robot, action }).unwrap();
-}
-
-/// A log in memory.
-#[derive(Clone, Default)]
-struct Log(Arc<Mutex<Vec<u8>>>);
-
-impl Write for Log {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().write(bytes)
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-/// The log of a run without the shell, with these orders at these steps.
-fn log(scenario: Scenario, orders: &[(i64, RobotId, Action)]) -> Vec<u8> {
-    let (mut run, log) = (Run::new(scenario).unwrap(), Log::default());
-    run.record(log.clone(), Keep::default()).unwrap();
-    while !run.is_over() {
-        let now = run.simulation().clock().steps();
-        for (_, robot, action) in orders.iter().filter(|(step, ..)| *step == now) {
-            run.send(*robot, *action).unwrap();
-        }
-        run.step().unwrap();
-    }
-    run.close_log().unwrap();
-    log.0.lock().unwrap().clone()
-}
+use thunderjaw_sim::{Replay, Scenario};
 
 #[test]
 fn the_route_by_hand_is_what_its_scenario_and_orders_give() {
