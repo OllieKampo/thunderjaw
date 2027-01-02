@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use common::{ROVER, advance, arrive, go, log, open, scenario, steps, tell};
 use thunderjaw_core::{Action, ClockCommand, Command, Duration, Rng, RobotId, VelocityCommand};
-use thunderjaw_shell::{Driver, Live, State};
+use thunderjaw_shell::{Change, Driver, Live, Outcome, State};
 use thunderjaw_sim::{Replay, Scenario};
 
 #[test]
@@ -184,6 +184,39 @@ fn a_run_that_was_recorded_still_is_once_somebody_drives() {
         log.ends().as_nanos() / 1_000_000
     };
     assert_eq!((ends(first), ends(second)), (2_000, 16_000));
+}
+
+/// The comparison of the run so far with the same one without the window.
+fn compared(live: &mut Live) -> (Outcome, f64) {
+    live.compare();
+    assert!(live.changed());
+    let busy = live.frame(1).values.compared.unwrap();
+    assert_eq!(busy.is, Outcome::Busy);
+    assert!(live.wait_for_comparison() && live.changed());
+    let found = live.frame(2).values.compared.unwrap();
+    (found.is, found.time)
+}
+
+#[test]
+fn a_run_by_hand_is_the_same_without_the_window() {
+    let mut live = open("everything.toml");
+    advance(&mut live, 2_000);
+    live.hand_over(ROVER, Driver::Person).unwrap();
+    tell(&mut live, ROVER, go(0.5, 0.3));
+    arrive(&mut live);
+    advance(&mut live, 700);
+    assert_eq!(compared(&mut live), (Outcome::Same, 5.0));
+    // What was found stays true as the run goes on, and is no more once it is
+    // another one.
+    advance(&mut live, 300);
+    assert!(live.frame(3).values.compared.is_some());
+    live.change(&Change::NextSeed).unwrap();
+    arrive(&mut live);
+    assert_eq!(live.frame(4).values.compared, None);
+    while !live.has_ended() {
+        advance(&mut live, 1_000);
+    }
+    assert_eq!(compared(&mut live), (Outcome::Whole, 12.0));
 }
 
 #[test]

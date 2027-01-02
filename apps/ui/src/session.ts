@@ -37,6 +37,8 @@ export interface Link {
   change(change: Change): Promise<void>;
   /** Plays the scenario from its start again. */
   startAgain(): Promise<void>;
+  /** Runs it again without the window. The frames say what comes of it. */
+  compare(): Promise<void>;
   /** Keeps a recording of this run, from its start to its end. */
   keep(): Promise<void>;
 }
@@ -126,6 +128,10 @@ export class Session {
   startAgain(): Promise<boolean> {
     this.#starts += 1;
     return this.#order(() => this.#link.startAgain());
+  }
+
+  compare(): Promise<boolean> {
+    return this.#order(() => this.#link.compare());
   }
 
   keep(): Promise<boolean> {

@@ -9,6 +9,7 @@
     "allow-hand-over",
     "allow-change",
     "allow-start-again",
+    "allow-compare",
     "allow-keep"
   ]
 }

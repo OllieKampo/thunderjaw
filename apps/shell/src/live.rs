@@ -4,6 +4,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::ahead::{Ahead, Ways};
+use crate::compare::Again;
 use crate::frame::{Judged, Moving, Read, State, Values};
 use crate::watch::{self, Watch};
 use crate::{Change, Driver, Frame, Stage, Tape, fact, hand::Hands};
@@ -37,6 +38,8 @@ pub struct Live {
     run: Run,
     watch: Watch,
     tape: Tape,
+    /// The same run without the window, if the person asked for it.
+    again: Option<Again>,
     pacer: Pacer,
     /// How many steps the person has seen, which is where a run that was
     /// started again has to come to.
@@ -74,6 +77,7 @@ impl Live {
             hands,
             run,
             tape,
+            again: None,
             pacer: Pacer::new(),
             seen: 0,
             behind_for: Duration::ZERO,
@@ -104,6 +108,7 @@ impl Live {
     /// Notes that this much real time has gone, and makes the steps that are
     /// due. None are while the run [catches up](Self::catch_up).
     pub fn pass(&mut self, gone: Duration) {
+        self.look_again(false);
         if self.has_ended() {
             return;
         }
@@ -263,6 +268,8 @@ impl Live {
         self.close();
         (self.run, self.watch, self.tape) = (run, watch, tape);
         (self.problem, self.behind_for) = (None, Duration::ZERO);
+        // It would be about another run.
+        self.again = None;
         self.changed = true;
         Ok(())
     }
@@ -284,6 +291,27 @@ impl Live {
     pub fn keep(&mut self, folder: &Path) -> io::Result<PathBuf> {
         self.changed = true;
         self.tape.keep(folder, &self.stage.name)
+    }
+
+    /// Runs the run so far once more from its log, beside this one and without
+    /// the window, and compares every step. The frames say what comes of it.
+    /// Nothing happens if that is still going on.
+    pub fn compare(&mut self) {
+        if !self.again.as_ref().is_some_and(Again::is_busy) {
+            self.again = Some(Again::start(&self.tape));
+            self.changed = true;
+        }
+    }
+
+    /// Waits until that is done. Says whether it was still to come.
+    pub fn wait_for_comparison(&mut self) -> bool {
+        self.look_again(true)
+    }
+
+    fn look_again(&mut self, wait: bool) -> bool {
+        let is_news = self.again.as_mut().is_some_and(|again| again.look(wait));
+        self.changed |= is_news;
+        is_news
     }
 
     /// Ends the log where the run is now. The app does so before it ends, or
@@ -385,6 +413,7 @@ impl Live {
             given: self.lines_gone(),
             events: watch.events.iter().cloned().collect(),
             recording: self.tape.kept_in().map(|path| path.display().to_string()),
+            compared: self.again.as_ref().map(|again| again.found().clone()),
             problem: self.problem(),
         };
         Frame {

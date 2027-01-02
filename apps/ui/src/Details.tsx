@@ -1,17 +1,11 @@
 import type { ReactNode } from "react";
-import { Choice, Row, Section, Wide } from "./parts";
+import { Row, Section } from "./parts";
+import { type RobotProps, Run } from "./Run";
 import type { Selection } from "./SceneTree";
 import { type Session, useSession } from "./session";
-import { Seed, Slider } from "./settings";
-import type { Driver, Fact, Stage } from "./stage";
-import {
-  formatFact,
-  formatLive,
-  formatPlace,
-  formatSetting,
-  formatTime,
-  formatTurn,
-} from "./text";
+import { Facts } from "./settings";
+import type { Stage } from "./stage";
+import { formatLive, formatPlace, formatSetting, formatTime, formatTurn } from "./text";
 
 interface Props {
   session: Session;
@@ -23,7 +17,6 @@ interface Props {
 /** The side at the right: the values of what is selected, and the run. */
 export function Details({ session, selected, fold }: Props) {
   const stage = useSession(session, ({ stage }) => stage);
-  const recording = useSession(session, ({ frame }) => frame?.recording);
   if (!stage) {
     return <Section title="Selected" aside={fold} />;
   }
@@ -50,46 +43,8 @@ export function Details({ session, selected, fold }: Props) {
               ),
           )}
       </div>
-      <Section title="Run">
-        <Seed session={session} />
-        <Facts facts={[stage.length]} set={(_, to) => session.change({ length: to })} />
-        {recording && <Row name="Recording">{recording}</Row>}
-        <WhoDrives session={session} stage={stage} robot={robot} />
-        <Wide
-          label="Settings as in the file"
-          off={stage.asInTheFile}
-          press={() => session.change("asInTheFile")}
-        />
-      </Section>
+      <Run session={session} stage={stage} robot={robot} />
     </>
-  );
-}
-
-const DRIVERS: [Driver, string, string][] = [
-  ["script", "Script", "The orders of the scenario's script"],
-  ["person", "You, by the arrow keys", "The script's orders are left out"],
-];
-
-/** Hands the selected robot to the person, or back to the script. */
-function WhoDrives({ session, stage, robot }: RobotProps) {
-  const about = stage.robots[robot];
-  return (
-    about && (
-      <>
-        <h3>Who drives the {about.name}</h3>
-        <Choice
-          label="Who drives"
-          options={DRIVERS}
-          chosen={about.driver}
-          choose={(to) => session.handOver(robot, to)}
-        />
-        {about.driver === "person" && (
-          <p className="note">
-            It goes while you hold an arrow, and at full speed with Shift.
-          </p>
-        )}
-      </>
-    )
   );
 }
 
@@ -102,34 +57,6 @@ function World({ stage }: { stage: Stage }) {
       <Row name="Middle">{formatPlace(...stage.middle)}</Row>
     </>
   );
-}
-
-interface FactsProps {
-  facts: Fact[];
-  /** Whether they change all the while. */
-  isLive?: boolean;
-  /** Sets the one of this name, and says whether that was done. */
-  set?: (name: string, to: number) => Promise<boolean>;
-}
-
-/** What there is to know, with a slider for what can be set. */
-function Facts({ facts, isLive, set }: FactsProps) {
-  return facts.map((fact) => {
-    const { name, range } = fact;
-    return set && range ? (
-      <Slider key={name} {...{ fact, range }} set={(to) => set(name, to)} />
-    ) : (
-      <Row key={name} name={name}>
-        {formatFact(fact, isLive)}
-      </Row>
-    );
-  });
-}
-
-interface RobotProps {
-  session: Session;
-  stage: Stage;
-  robot: number;
 }
 
 function Robot({ session, stage, robot }: RobotProps) {

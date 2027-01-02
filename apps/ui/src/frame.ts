@@ -38,6 +38,8 @@ interface Values {
   events: { time: number; robot: number; what: string }[];
   /** The file that this run is recorded in. */
   recording: string | null;
+  /** What came of running it again without the window, if anybody asked. */
+  compared: Compared | null;
   problem: string | null;
 }
 
@@ -51,6 +53,16 @@ export interface Moving {
   order: string | null;
   since: number;
   collisions: number;
+}
+
+/** What came of running the run again from its log, without the window. */
+export interface Compared {
+  /** `whole` is the same to the end, and `same` as far as the log went. */
+  is: "busy" | "same" | "whole" | "different" | "failed";
+  /** Up to when they are the same, or when they part. */
+  time: number;
+  /** What is different then, or why they cannot be compared. */
+  why: string | null;
 }
 
 /** How a condition of the scenario stands. */

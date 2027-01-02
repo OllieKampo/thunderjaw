@@ -13,7 +13,8 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 /** Rust's end of the link: what it was told, and a way to send a frame. */
 class Rust implements Link {
   drawnFrames: number[] = [];
-  told: (Command | Change | "start again" | "keep" | [number, Driver])[] = [];
+  told: (Command | Change | "start again" | "compare" | "keep" | [number, Driver])[] =
+    [];
   refuse: string | undefined;
   #send: Parameters<Link["open"]>[0] = () => {};
 
@@ -39,6 +40,9 @@ class Rust implements Link {
   }
   startAgain() {
     return this.tell("start again");
+  }
+  compare() {
+    return this.tell("compare");
   }
   keep() {
     return this.tell("keep");
@@ -449,6 +453,34 @@ test("a seed is typed, or the next one is taken", async () => {
   rust.refuse = undefined;
   await act(async () => button("Next seed").click());
   expect(rust.told).toEqual(["nextSeed"]);
+});
+
+test("the run is compared with one without the window, and the window says how", async () => {
+  const again = "Run headless and compare";
+  const says = async (number: number, compared: Partial<Frame>["compared"]) => {
+    rust.send(number, 6200, "running", { compared });
+    await screen();
+    return text(".side.right output.note");
+  };
+  expect(await says(1, null)).toBe("");
+  await press(again);
+  expect(rust.told).toEqual(["compare"]);
+  expect(await says(2, { is: "busy", time: 0, why: null })).toContain("run again");
+  expect(button(again).disabled).toBe(true);
+  expect(await says(3, { is: "same", time: 12, why: null })).toBe(
+    "The same up to 00:12.000, run again without the window.",
+  );
+  expect(button(again).disabled).toBe(false);
+  expect(await says(4, { is: "whole", time: 16, why: null })).toBe(
+    "The same to its end, run again without the window.",
+  );
+  const why = "the robots move in another way";
+  expect(await says(5, { is: "different", time: 3.214, why })).toBe(
+    "Another run from 00:03.214 on: the robots move in another way.",
+  );
+  expect(await says(6, { is: "failed", time: 0, why: "its log is empty" })).toBe(
+    "It can't be compared: its log is empty.",
+  );
 });
 
 test("all settings go back to those of the file", async () => {

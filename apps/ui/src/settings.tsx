@@ -63,6 +63,28 @@ export function Slider({ fact, range, set }: SliderProps) {
   );
 }
 
+interface FactsProps {
+  facts: Fact[];
+  /** Whether they change all the while. */
+  isLive?: boolean;
+  /** Sets the one of this name, and says whether that was done. */
+  set?: (name: string, to: number) => Promise<boolean>;
+}
+
+/** What there is to know, with a slider for what can be set. */
+export function Facts({ facts, isLive, set }: FactsProps) {
+  return facts.map((fact) => {
+    const { name, range } = fact;
+    return set && range ? (
+      <Slider key={name} {...{ fact, range }} set={(to) => set(name, to)} />
+    ) : (
+      <Row key={name} name={name}>
+        {formatFact(fact, isLive)}
+      </Row>
+    );
+  });
+}
+
 /** The seed of the run, to type or to take another one. */
 export function Seed({ session }: { session: Session }) {
   const seed = useSession(session, ({ stage }) => stage?.seed ?? "");

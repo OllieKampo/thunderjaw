@@ -8,6 +8,7 @@ fn main() {
         "hand_over",
         "change",
         "start_again",
+        "compare",
         "keep",
     ];
     let commands = tauri_build::AppManifest::new().commands(COMMANDS);

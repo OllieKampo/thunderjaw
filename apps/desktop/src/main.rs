@@ -79,6 +79,12 @@ fn start_again(link: State<'_, Shared>) -> Result<(), String> {
     link.lock().feed.start_again()
 }
 
+/// Runs the run so far again without the window, and compares the two.
+#[tauri::command(async)]
+fn compare(link: State<'_, Shared>) -> Result<(), String> {
+    link.lock().feed.compare()
+}
+
 /// Keeps the recording of this run.
 #[tauri::command(async)]
 fn keep(app: AppHandle, link: State<'_, Shared>) -> Result<(), String> {
@@ -141,6 +147,7 @@ fn main() {
         hand_over,
         change,
         start_again,
+        compare,
         keep
     ]);
     app.setup(move |_| {

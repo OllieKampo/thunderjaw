@@ -40,7 +40,7 @@ A person takes part in the run that the World view shows. They drive a robot wit
 - [x] `feat(shell): take a robot over from the script, and catch up`: steps 1 and 2
 - [x] `feat(app): drive a robot by the arrow keys`: step 3
 - [x] `feat(app): change settings while a run goes`: step 4
-- [ ] `feat(app): run again without the window, and compare`: step 5
+- [x] `feat(app): run again without the window, and compare`: step 5
 - [ ] `feat(app): plot how a robot drives and how far its sensors are off`: step 6
 - [ ] `docs: show how to take part in a run`: the app's page, the roadmap, the milestone, the changelog and the `run-app` skill
 
@@ -53,7 +53,7 @@ A person takes part in the run that the World view shows. They drive a robot wit
 
 ## Next step
 
-Step 5: `check.rs`, with the command `compare` of the window, its button under **Run** and its answer.
+Step 6: `plot.rs`, whose lines go with the frame (raise `Frame::VERSION` on both sides), then `Plots.tsx` and its tab.
 
 ## In progress
 

@@ -15,6 +15,7 @@
 //!   pile up in front of a slow one.
 
 mod ahead;
+mod compare;
 mod fact;
 mod feed;
 mod flow;
@@ -27,6 +28,7 @@ mod stage;
 mod tape;
 mod watch;
 
+pub use compare::{Compared, Outcome};
 pub use fact::Fact;
 pub use feed::{Feed, Message};
 pub use frame::{Frame, Judged, Moving, Read, State, Values};

@@ -24,6 +24,9 @@ export const tauri: Link = {
   async startAgain() {
     await invoke("start_again");
   },
+  async compare() {
+    await invoke("compare");
+  },
   async keep() {
     await invoke("keep");
   },

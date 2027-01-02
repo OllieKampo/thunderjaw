@@ -113,6 +113,13 @@ impl Feed {
         run.start_again().map_err(|why| why.to_string())
     }
 
+    /// Runs the run so far again without the window, and compares the two.
+    pub fn compare(&mut self) -> Result<(), String> {
+        let run = self.run.as_mut().map_err(|why| why.clone())?;
+        run.compare();
+        Ok(())
+    }
+
     /// Keeps the recording of this run in this folder.
     pub fn keep(&mut self, folder: &Path) -> Result<(), String> {
         let run = self.run.as_mut().map_err(|why| why.clone())?;

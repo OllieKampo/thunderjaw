@@ -63,6 +63,7 @@ beforeEach(async () => {
     async handOver() {},
     async change() {},
     async startAgain() {},
+    async compare() {},
     async keep() {},
   });
   await session.start();

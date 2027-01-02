@@ -197,8 +197,8 @@ test("a person takes the robot over, drives it by the arrow keys, and sets it", 
       (await other.text(".side.right")).includes(`Speed${speed} m/s`),
     );
   try {
-    await other.press("Record this run, from its start");
     await goes("0.50");
+    await other.press("Record this run, from its start");
     await other.press("You, by the arrow keys");
     await goes("0.00");
     await other.hold("ArrowUp");
@@ -235,6 +235,13 @@ test("a person takes the robot over, drives it by the arrow keys, and sets it", 
     await other.press("Next seed");
     await other.until("it has the next seed", async () =>
       (await other.text(".top")).includes("seed 21"),
+    );
+    await other.until("its log has a second", async () =>
+      /0[3-9]\.\d{3}/.test(await other.text(".top")),
+    );
+    await other.press("Run headless and compare");
+    await other.until("it is the same without the window", async () =>
+      (await other.text(".side.right")).includes("The same up to 00:0"),
     );
     const picture = await other.picture();
     writeFileSync(join(pictures, `${process.platform}-by-hand.png`), picture);

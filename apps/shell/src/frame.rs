@@ -1,9 +1,9 @@
 //! What the window shows at one moment, packed into bytes.
 
-use crate::Event;
 use crate::fact::Fact;
 use crate::stage::placed;
 use crate::watch::Scan;
+use crate::{Compared, Event};
 use serde::Serialize;
 use thunderjaw_core::{Point3, Transform3};
 use thunderjaw_sim::Standing;
@@ -67,6 +67,8 @@ pub struct Values {
     pub events: Vec<Event>,
     /// Where the recording of this run is kept, if it is.
     pub recording: Option<String>,
+    /// What came of running it again without the window, if the person asked.
+    pub compared: Option<Compared>,
     /// What went wrong, for the person to read.
     pub problem: Option<String>,
 }
