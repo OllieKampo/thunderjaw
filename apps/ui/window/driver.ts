@@ -132,10 +132,12 @@ export class Driver {
     return this.page(script, selector);
   }
 
-  /** Presses the button with this label, with the mouse. */
+  /** Presses the button with this label, with the mouse, once it is there. */
   async press(label: string): Promise<void> {
     const asked = { using: "css selector", value: `button[aria-label="${label}"]` };
-    const found = await this.#ask("POST", `${this.#session}/element`, asked);
+    const found = await this.until(`there is a button ${label}`, () =>
+      this.#ask("POST", `${this.#session}/element`, asked),
+    );
     const element = (found as Record<string, string>)[ELEMENT];
     await this.#ask("POST", `${this.#session}/element/${element}/click`, {});
   }
