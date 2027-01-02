@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-v2ijy6`
 
-**Status:** Draft
+**Status:** Agreed 2027-01-02
 
 **Part of:** G10 and G15 of [0.2.0](../../milestones/0.2.md), phase 3 of the [app's roadmap](../../roadmaps/app.md)
 
@@ -53,7 +53,7 @@ A person takes part in the run that the World view shows. They drive a robot wit
 
 ## Next step
 
-Refine the plan with the developer: the two open questions. No code before it is agreed.
+The first commit point: `hand.rs`, and the catching up in `live.rs`.
 
 ## In progress
 
@@ -61,7 +61,7 @@ Nothing.
 
 ## Decisions
 
-- 2027-01-02, by the developer: phase 2 is merged. This phase is next in the roadmap's order.
+- 2027-01-02, by the developer: the plan is agreed, with the three plots that it names. The scenario's length also ends a run that is driven by hand, and becomes a setting. The pass conditions then mean what they did, and a run that is over goes on once it is made longer. A run without an end, whose conditions are never decided, was the alternative.
 - 2027-01-02, proposed: no key held means stop. A robot that kept its last order would drive on while the person looks elsewhere.
 - 2027-01-02, proposed: these can be set, each by a slider. A robot's top speed and its fastest turn, or a car's steering angle. A lidar's beams, range and deviation, and a GPS's deviation. By how much the wheels are taken for too large. For every sensor, its delay and its share of lost readings. For the run, its seed and its length. The drawing of 28 December has the first four and the seed.
 - 2027-01-02, proposed: **Start again** keeps the settings and who drives, and forgets the orders given by hand.
@@ -76,5 +76,4 @@ Nothing.
 
 ## Open questions
 
-- Whether the scenario's length also ends a run that is driven by hand. Recommended: yes, and the length becomes a setting. The pass conditions then mean what they did, and "get there in 16 s" can be tried by hand. A run that is over goes on once it is made longer. The alternative is a run without an end, whose conditions are never decided.
-- Whether the three plots are the right ones. Recommended: speed, turn and the sensors' errors. They show what an order does, and why 0.3.0 needs filters.
+None.
