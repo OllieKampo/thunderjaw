@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { Choice, Row, Section, Wide } from "./parts";
 import { type Session, useSession } from "./session";
 import { Facts, Seed } from "./settings";
 import type { Driver, Stage } from "./stage";
-import { formatComparison } from "./text";
+import { formatComparison, formatFile } from "./text";
 
 export interface RobotProps {
   session: Session;
@@ -14,6 +15,7 @@ export interface RobotProps {
 /** The run as a whole: what it is set to, who drives in it, and whether it repeats. */
 export function Run({ session, stage, robot }: RobotProps) {
   const recording = useSession(session, ({ frame }) => frame?.recording);
+  const openings = useSession(session, ({ openings }) => openings);
   return (
     <Section title="Run">
       <Seed session={session} />
@@ -21,6 +23,7 @@ export function Run({ session, stage, robot }: RobotProps) {
       {recording && <Row name="Recording">{recording}</Row>}
       <WhoDrives {...{ session, stage, robot }} />
       <Compare session={session} />
+      <Save key={openings} session={session} />
       <Wide
         label="Settings as in the file"
         off={stage.asInTheFile}
@@ -74,6 +77,22 @@ function Compare({ session }: { session: Session }) {
       />
       {/* It is there from the start, or no screen reader would hear of it. */}
       <output className="note">{says}</output>
+    </>
+  );
+}
+
+/** Saves what is on screen as a file that gives the same run by itself. */
+function Save({ session }: { session: Session }) {
+  const [file, note] = useState<string>();
+  return (
+    <>
+      <Wide
+        label="Save as a scenario…"
+        press={async () => note((await session.save()) ?? file)}
+      />
+      <output className="note" title={file}>
+        {file && `Saved as ${formatFile(file)}.`}
+      </output>
     </>
   );
 }

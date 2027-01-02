@@ -191,7 +191,11 @@ test("a person takes the robot over, drives it by the arrow keys, and sets it", 
   const folder = join(pictures, "by-hand");
   rmSync(folder, { recursive: true, force: true });
   const file = join(pictures, "long.toml");
-  const other = await Driver.start(file, { THUNDERJAW_DATA: folder });
+  mkdirSync(folder);
+  const other = await Driver.start(file, {
+    THUNDERJAW_DATA: folder,
+    THUNDERJAW_ANSWERS: folder,
+  });
   const goes = (speed: string) =>
     other.until(`it goes at ${speed}`, async () =>
       (await other.text(".side.right")).includes(`Speed${speed} m/s`),
@@ -258,6 +262,10 @@ test("a person takes the robot over, drives it by the arrow keys, and sets it", 
     expect(await other.text(".plots")).toContain("Turn, rad/s");
     const picture = await other.picture();
     writeFileSync(join(pictures, `${process.platform}-by-hand.png`), picture);
+    await other.press("Save as a scenario…");
+    await other.until("it is saved", async () =>
+      (await other.text('[aria-label="Run"]')).includes("Saved as long-2.toml."),
+    );
     await other.press("Settings as in the file");
     await other.until("it has the seed of the file", async () =>
       (await other.text(".top")).includes("seed 20"),
@@ -266,6 +274,10 @@ test("a person takes the robot over, drives it by the arrow keys, and sets it", 
   } finally {
     await other.stop();
   }
+  // That it gives the same run by itself is checked in `apps/shell`.
+  const saved = readFileSync(join(folder, "long-2.toml"), "utf8");
+  expect(saved).toContain("# `long` as it was set and driven by hand in the app.");
+  expect(saved).toContain("seed = 21");
   // The first has the run up to where the person took over, and each of the
   // next up to where something was set.
   for (const number of [1, 2, 3, 4, 5]) {

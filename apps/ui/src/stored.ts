@@ -55,6 +55,9 @@ export const quiet: Link = {
   async choose() {
     return false;
   },
+  async save() {
+    return null;
+  },
 };
 
 /** The bytes of the stored frame with other values in its text. */

@@ -70,6 +70,11 @@ export interface Link extends Source {
   pick(): Promise<boolean | null>;
   /** Lets the person choose the folder that is listed, and says if they did. */
   choose(): Promise<boolean>;
+  /**
+   * Lets the person say where to save what is on screen as a scenario. Gives
+   * the file, or null if they did not.
+   */
+  save(): Promise<string | null>;
 }
 
 /**
@@ -312,6 +317,11 @@ export class Session extends Watched {
     if (await this.#ask(() => this.#link.choose())) {
       await this.list();
     }
+  }
+
+  /** Lets the person save what is on screen as a scenario, and gives the file. */
+  async save(): Promise<string | undefined> {
+    return (await this.#ask(() => this.#link.save())) ?? undefined;
   }
 
   /**

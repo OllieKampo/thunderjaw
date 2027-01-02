@@ -32,4 +32,5 @@ export const tauri: Link = {
   play: (file) => invoke("play", { file }),
   pick: () => invoke("pick"),
   choose: () => invoke("choose"),
+  save: () => invoke("save"),
 };

@@ -43,7 +43,7 @@ The window plays only the one file that it was started with. This branch adds th
 - [x] `feat(sim): add a late lidar and a parking car to the scenarios`: step 7
 - [x] `feat(shell): list the scenarios and the recordings`: step 1
 - [x] `feat(app): open a scenario from a list`: steps 2, 3, 5 and 6, and step 4 behind the window
-- [ ] `feat(app): save a run as a scenario`: step 4
+- [x] `feat(app): save a run as a scenario`: the rest of step 4
 - [ ] `docs: show how to open and save scenarios`
 
 ## Checks
@@ -54,7 +54,7 @@ The window plays only the one file that it was started with. This branch adds th
 
 ## Next step
 
-**Save as a scenario…** in `Run.tsx`, with its tests. The window's command `save` and `Ask::Save` are there.
+The guide: `docs/app.md`, `docs/views.md`, `planning/decisions/app.md` and `apps/AGENTS.md`. Then all checks, the two measurements, and the `finish-branch` skill.
 
 ## In progress
 

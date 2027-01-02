@@ -26,6 +26,7 @@ class Rust implements Link {
   play = quiet.play;
   pick = quiet.pick;
   choose = quiet.choose;
+  save: Link["save"] = quiet.save;
   #send: Parameters<Link["open"]>[0] = () => {};
 
   async open(message: Parameters<Link["open"]>[0]) {
@@ -569,6 +570,20 @@ test("the plots are those of the selected robot, while they are looked at", asyn
 
   await press("Log");
   expect(rust.plotted).toEqual([0, 2, null]);
+});
+
+test("what is on screen is saved as a scenario, and the window says where", async () => {
+  const save = "Save as a scenario…";
+  const says = () => texts("output.note").at(-1);
+  // The person closes the dialog.
+  await press(save);
+  expect(says()).toBe("");
+  rust.save = async () => "/home/a/route-2.toml";
+  await press(save);
+  expect(says()).toBe("Saved as route-2.toml.");
+  rust.save = () => Promise.reject("/a/b.toml: the disk is full");
+  await press(save);
+  expect(text('.status [role="alert"]')).toBe("/a/b.toml: the disk is full");
 });
 
 test("a scenario without a robot has no plots, and nothing goes wrong", async () => {
