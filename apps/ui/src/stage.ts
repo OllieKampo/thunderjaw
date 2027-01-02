@@ -1,7 +1,7 @@
 /**
- * What stands still while a scenario is played, as Rust sends it once. The
- * fields are those of `Stage` in `apps/shell/src/stage.rs`, which says more of
- * each.
+ * What stands still while a scenario is played, as Rust sends it at the start
+ * and after each change of it. The fields are those of `Stage` in
+ * `apps/shell/src/stage.rs`, which says more of each.
  *
  * Places are in metres from `origin`.
  */
@@ -11,7 +11,10 @@ export interface Stage {
   seed: string;
   /** In seconds, like every time. */
   step: number;
-  duration: number;
+  /** How long the run takes. */
+  length: Fact;
+  /** Whether nobody set anything to other than the scenario's file has. */
+  asInTheFile: boolean;
   /** The speeds to pick from, as seconds of the run in one real second. */
   speeds: number[];
   /** The place in the world that everything drawn is measured from. */
@@ -49,6 +52,14 @@ export type Shape =
 export interface Robot {
   name: string;
   kind: string;
+  driver: Driver;
+  /** When the person took it over from the script, in seconds. */
+  takenOver: number[];
+  /**
+   * What the arrow keys tell it: with Shift or without, then back, neither or
+   * ahead, then right, neither or left.
+   */
+  keys: Action[][][];
   body: Part[];
   facts: Fact[];
   /** The way that the script takes it, once Rust has found it. */
@@ -56,6 +67,14 @@ export interface Robot {
   /** Where it is on that way as each of its orders comes. */
   marks: Triple[];
 }
+
+/** Who drives a robot: the scenario's script, or the person at the window. */
+export type Driver = "script" | "person";
+
+/** What a robot can be told: `Action` in `core`. */
+export type Action =
+  | "stop"
+  | { velocity: { forward: number; sideways: number; up: number; turn: number } };
 
 export interface Sensor {
   name: string;
@@ -73,6 +92,8 @@ export interface Fact {
   name: string;
   value: number[];
   unit: string;
+  /** How far the person can change it, if at all. */
+  range?: { from: number; to: number; step: number };
 }
 
 /** A line of the script. */
@@ -80,6 +101,8 @@ export interface Line {
   time: number;
   robot: number;
   order: string;
+  /** Whether it does not count, because a person drives the robot then. */
+  leftOut: boolean;
 }
 
 /** Something that has to be true for the run to pass. */
@@ -92,7 +115,7 @@ export interface Condition {
 }
 
 /**
- * What the window looks at, the same once more with more in it, or why there
- * is nothing to see.
+ * What the window looks at, the same once more with something changed in it,
+ * or why there is nothing to see.
  */
 export type Looks = { stage: Stage } | { again: Stage } | { refused: string };

@@ -16,7 +16,7 @@ export function Controls({ session }: { session: Session }) {
       <Icon
         label="Start again"
         // Once the run has ended, there is nothing else to press.
-        main={!goes}
+        main={!goes && state !== "behind"}
         off={!state}
         press={() => session.startAgain()}
       >

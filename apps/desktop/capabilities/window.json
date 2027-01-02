@@ -6,7 +6,11 @@
     "allow-open",
     "allow-drawn",
     "allow-tell",
+    "allow-hand-over",
+    "allow-change",
     "allow-start-again",
+    "allow-compare",
+    "allow-plot",
     "allow-keep"
   ]
 }

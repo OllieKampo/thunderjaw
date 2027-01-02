@@ -1,4 +1,5 @@
 {
+  "asInTheFile": true,
   "bounds": [
     [
       -1.8999999999996362,
@@ -48,7 +49,18 @@
       "when": "at_end"
     }
   ],
-  "duration": 4.0,
+  "length": {
+    "name": "Length",
+    "range": {
+      "from": 4.0,
+      "step": 1.0,
+      "to": 300.0
+    },
+    "unit": "s",
+    "value": [
+      4.0
+    ]
+  },
   "middle": [
     5000.6,
     -3999.895
@@ -80,6 +92,7 @@
           }
         }
       ],
+      "driver": "script",
       "facts": [
         {
           "name": "Wheel base",
@@ -90,6 +103,11 @@
         },
         {
           "name": "Max speed",
+          "range": {
+            "from": 0.1,
+            "step": 0.05,
+            "to": 2.0
+          },
           "unit": "m/s",
           "value": [
             1.0
@@ -104,6 +122,11 @@
         },
         {
           "name": "Max turn",
+          "range": {
+            "from": 0.1,
+            "step": 0.1,
+            "to": 4.0
+          },
           "unit": "rad/s",
           "value": [
             2.0
@@ -116,6 +139,154 @@
             8.0
           ]
         }
+      ],
+      "keys": [
+        [
+          [
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": -1.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": 1.0,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 0.0,
+                "sideways": 0.0,
+                "turn": -1.0,
+                "up": 0.0
+              }
+            },
+            "stop",
+            {
+              "velocity": {
+                "forward": 0.0,
+                "sideways": 0.0,
+                "turn": 1.0,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": -1.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": 1.0,
+                "up": 0.0
+              }
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": -2.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": 2.0,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 0.0,
+                "sideways": 0.0,
+                "turn": -2.0,
+                "up": 0.0
+              }
+            },
+            "stop",
+            {
+              "velocity": {
+                "forward": 0.0,
+                "sideways": 0.0,
+                "turn": 2.0,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": -2.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": 2.0,
+                "up": 0.0
+              }
+            }
+          ]
+        ]
       ],
       "kind": "Differential drive",
       "marks": [
@@ -417,7 +588,8 @@
           1.1217750801597504,
           0.0
         ]
-      ]
+      ],
+      "takenOver": []
     },
     {
       "body": [
@@ -442,6 +614,7 @@
           }
         }
       ],
+      "driver": "script",
       "facts": [
         {
           "name": "Wheel base",
@@ -452,6 +625,11 @@
         },
         {
           "name": "Max speed",
+          "range": {
+            "from": 0.1,
+            "step": 0.05,
+            "to": 2.0
+          },
           "unit": "m/s",
           "value": [
             1.0
@@ -466,6 +644,11 @@
         },
         {
           "name": "Max steering angle",
+          "range": {
+            "from": 0.05,
+            "step": 0.05,
+            "to": 1.2
+          },
           "unit": "rad",
           "value": [
             0.6
@@ -478,6 +661,126 @@
             1.5
           ]
         }
+      ],
+      "keys": [
+        [
+          [
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": 0.684,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": -0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": -0.684,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            "stop",
+            "stop",
+            "stop"
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": -0.684,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": 0.684,
+                "up": 0.0
+              }
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": 1.37,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": -0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": -1.37,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            "stop",
+            "stop",
+            "stop"
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": -1.37,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": 1.37,
+                "up": 0.0
+              }
+            }
+          ]
+        ]
       ],
       "kind": "Ackermann steering",
       "marks": [
@@ -634,7 +937,8 @@
           -1.8808916220345964,
           0.0
         ]
-      ]
+      ],
+      "takenOver": []
     },
     {
       "body": [
@@ -656,9 +960,15 @@
           }
         }
       ],
+      "driver": "script",
       "facts": [
         {
           "name": "Max speed",
+          "range": {
+            "from": 0.1,
+            "step": 0.05,
+            "to": 2.0
+          },
           "unit": "m/s",
           "value": [
             1.0
@@ -673,6 +983,11 @@
         },
         {
           "name": "Max turn",
+          "range": {
+            "from": 0.1,
+            "step": 0.1,
+            "to": 4.0
+          },
           "unit": "rad/s",
           "value": [
             2.0
@@ -685,6 +1000,154 @@
             8.0
           ]
         }
+      ],
+      "keys": [
+        [
+          [
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": -1.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": 1.0,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 0.0,
+                "sideways": 0.0,
+                "turn": -1.0,
+                "up": 0.0
+              }
+            },
+            "stop",
+            {
+              "velocity": {
+                "forward": 0.0,
+                "sideways": 0.0,
+                "turn": 1.0,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": -1.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": 1.0,
+                "up": 0.0
+              }
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": -2.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": 2.0,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 0.0,
+                "sideways": 0.0,
+                "turn": -2.0,
+                "up": 0.0
+              }
+            },
+            "stop",
+            {
+              "velocity": {
+                "forward": 0.0,
+                "sideways": 0.0,
+                "turn": 2.0,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": -2.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": 2.0,
+                "up": 0.0
+              }
+            }
+          ]
+        ]
       ],
       "kind": "Omnidirectional",
       "marks": [
@@ -816,26 +1279,31 @@
           2.5779336204141146,
           0.0
         ]
-      ]
+      ],
+      "takenOver": []
     }
   ],
   "script": [
     {
+      "leftOut": false,
       "order": "1 m/s, turn 0.1 rad/s",
       "robot": 0,
       "time": 0.0
     },
     {
+      "leftOut": false,
       "order": "0.2 m/s, sideways 0.4 m/s",
       "robot": 2,
       "time": 0.5
     },
     {
+      "leftOut": false,
       "order": "0.5 m/s, turn 0.3 rad/s",
       "robot": 1,
       "time": 1.0
     },
     {
+      "leftOut": false,
       "order": "stop",
       "robot": 2,
       "time": 3.0
@@ -884,6 +1352,11 @@
         },
         {
           "name": "Wheels too large by",
+          "range": {
+            "from": -0.1,
+            "step": 0.005,
+            "to": 0.1
+          },
           "unit": "",
           "value": [
             0.0
@@ -891,6 +1364,30 @@
         },
         {
           "name": "Wheels too far apart by",
+          "unit": "",
+          "value": [
+            0.0
+          ]
+        },
+        {
+          "name": "Delay",
+          "range": {
+            "from": 0.0,
+            "step": 0.01,
+            "to": 1.0
+          },
+          "unit": "s",
+          "value": [
+            0.0
+          ]
+        },
+        {
+          "name": "Chance of a loss",
+          "range": {
+            "from": 0.0,
+            "step": 0.05,
+            "to": 1.0
+          },
           "unit": "",
           "value": [
             0.0
@@ -915,6 +1412,11 @@
       "facts": [
         {
           "name": "Beams",
+          "range": {
+            "from": 10.0,
+            "step": 10.0,
+            "to": 720.0
+          },
           "unit": "",
           "value": [
             24.0
@@ -936,6 +1438,11 @@
         },
         {
           "name": "Max range",
+          "range": {
+            "from": 1.0,
+            "step": 0.5,
+            "to": 20.0
+          },
           "unit": "m",
           "value": [
             4.0
@@ -943,6 +1450,11 @@
         },
         {
           "name": "Range deviation",
+          "range": {
+            "from": 0.0,
+            "step": 0.005,
+            "to": 0.1
+          },
           "unit": "m",
           "value": [
             0.0
@@ -950,6 +1462,11 @@
         },
         {
           "name": "Delay",
+          "range": {
+            "from": 0.0,
+            "step": 0.01,
+            "to": 1.0
+          },
           "unit": "s",
           "value": [
             0.13
@@ -957,6 +1474,11 @@
         },
         {
           "name": "Chance of a loss",
+          "range": {
+            "from": 0.0,
+            "step": 0.05,
+            "to": 1.0
+          },
           "unit": "",
           "value": [
             0.1
@@ -1020,6 +1542,30 @@
           "value": [
             0.196
           ]
+        },
+        {
+          "name": "Delay",
+          "range": {
+            "from": 0.0,
+            "step": 0.01,
+            "to": 1.0
+          },
+          "unit": "s",
+          "value": [
+            0.0
+          ]
+        },
+        {
+          "name": "Chance of a loss",
+          "range": {
+            "from": 0.0,
+            "step": 0.05,
+            "to": 1.0
+          },
+          "unit": "",
+          "value": [
+            0.0
+          ]
         }
       ],
       "hz": 100.0,
@@ -1040,6 +1586,11 @@
       "facts": [
         {
           "name": "Level deviation",
+          "range": {
+            "from": 0.0,
+            "step": 0.1,
+            "to": 5.0
+          },
           "unit": "m",
           "value": [
             1.5
@@ -1054,6 +1605,30 @@
         },
         {
           "name": "Outages",
+          "unit": "",
+          "value": [
+            0.0
+          ]
+        },
+        {
+          "name": "Delay",
+          "range": {
+            "from": 0.0,
+            "step": 0.01,
+            "to": 1.0
+          },
+          "unit": "s",
+          "value": [
+            0.0
+          ]
+        },
+        {
+          "name": "Chance of a loss",
+          "range": {
+            "from": 0.0,
+            "step": 0.05,
+            "to": 1.0
+          },
           "unit": "",
           "value": [
             0.0

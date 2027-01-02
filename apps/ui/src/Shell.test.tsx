@@ -4,7 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Frame } from "./frame";
 import { Shell } from "./Shell";
-import { type Command, type Link, Session } from "./session";
+import { type Change, type Command, type Link, Session } from "./session";
+import type { Driver, Stage } from "./stage";
 import { bytesWith, storedStage } from "./stored";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -12,7 +13,9 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 /** Rust's end of the link: what it was told, and a way to send a frame. */
 class Rust implements Link {
   drawnFrames: number[] = [];
-  told: (Command | "start again" | "keep")[] = [];
+  plotted: (number | null)[] = [];
+  told: (Command | Change | "start again" | "compare" | "keep" | [number, Driver])[] =
+    [];
   refuse: string | undefined;
   #send: Parameters<Link["open"]>[0] = () => {};
 
@@ -30,8 +33,20 @@ class Rust implements Link {
       throw this.refuse;
     }
   }
+  handOver(robot: number, to: Driver) {
+    return this.tell([robot, to]);
+  }
+  change(change: Change) {
+    return this.tell(change);
+  }
   startAgain() {
     return this.tell("start again");
+  }
+  async plot(robot: number | null) {
+    this.plotted.push(robot);
+  }
+  compare() {
+    return this.tell("compare");
   }
   keep() {
     return this.tell("keep");
@@ -45,6 +60,13 @@ class Rust implements Link {
     changed: Partial<Frame> = {},
   ) {
     this.#send(bytesWith({ number, step, time: step * 0.002, state, ...changed }));
+  }
+
+  /** Sends the stage once more, after this was done to it. */
+  again(change: (stage: Stage) => void) {
+    const again = storedStage();
+    change(again);
+    this.#send({ again });
   }
 
   sendBytes(bytes: ArrayBuffer) {
@@ -83,6 +105,25 @@ const pick = (says: string) =>
       .find(({ textContent }) => textContent === says)
       ?.click(),
   );
+const input = (label: string) => {
+  const found = document.querySelector<HTMLInputElement>(
+    `input[aria-label="${label}"]`,
+  );
+  if (!found) {
+    throw new Error(`there is nothing to put ${label} in`);
+  }
+  return found;
+};
+/** Types or moves it to this, as far as the page can tell. */
+const enter = (label: string, value: string) =>
+  act(async () => {
+    // React looks out for who sets it in any other way.
+    const { prototype } = HTMLInputElement;
+    Object.getOwnPropertyDescriptor(prototype, "value")?.set?.call(input(label), value);
+    input(label).dispatchEvent(new Event("input", { bubbles: true }));
+  });
+const letGo = (label: string) =>
+  act(async () => input(label).dispatchEvent(new Event("change", { bubbles: true })));
 /** The values at the right, by name. */
 const values = () =>
   Object.fromEntries(
@@ -259,7 +300,8 @@ test("the values are those of what is selected", async () => {
     Middle: "5000.60, -3999.89 m",
   });
   // The run is there whatever is selected.
-  expect(values()).toMatchObject({ Seed: "18446744073709551615", Length: "4 s" });
+  expect(values()).toMatchObject({ Length: "4 s" });
+  expect(input("Seed").value).toBe("18446744073709551615");
 });
 
 test("what goes wrong in the run is told, and what was refused before it", async () => {
@@ -298,6 +340,165 @@ test("the script shows the order that was given last", async () => {
   expect(given()).toEqual(["0.2 m/s, sideways 0.4 m/s"]);
 });
 
+test("the person takes over the robot that is selected, and gives it back", async () => {
+  await pick("car Ackermann steering");
+  expect(texts(".side.right h3")).toEqual(["Who drives the car"]);
+  const driver = () => text('[aria-label="Who drives"] [aria-pressed="true"]');
+  expect(driver()).toBe("Script");
+  expect(text(".status")).toContain("Orders from the script");
+  await press("You, by the arrow keys");
+  expect(rust.told).toEqual([[1, "person"]]);
+  // Nobody else drives until Rust says so.
+  expect(driver()).toBe("Script");
+  await act(async () =>
+    rust.again(({ robots, script }) => {
+      for (const robot of robots.slice(1, 2)) {
+        robot.driver = "person";
+      }
+      for (const line of script) {
+        line.leftOut = line.robot === 1;
+      }
+    }),
+  );
+  expect(driver()).toBe("You, by the arrow keys");
+  expect(text(".status")).toContain("Orders from you");
+  expect(text(".note")).toContain("Shift");
+  expect(texts(".left-out .order")).toEqual(["0.5 m/s, turn 0.3 rad/s"]);
+
+  const arrow = new KeyboardEvent("keydown", { key: "ArrowUp" });
+  await act(async () => window.dispatchEvent(arrow));
+  await pick("rover Differential drive");
+  expect(text(".status")).toContain("Orders from the script");
+  await pick("car Ackermann steering");
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('[aria-label="Who drives"] button')
+      ?.click(),
+  );
+  const order = (action: unknown) => ({ robot: { robot: 1, action } });
+  const velocity = { forward: 0.5, sideways: 0, up: 0, turn: 0 };
+  expect(rust.told.slice(1)).toEqual([
+    order({ velocity }),
+    order("stop"),
+    [1, "script"],
+  ]);
+});
+
+test("a slider sets what it says once it is let go", async () => {
+  expect(input("Max speed")).toMatchObject({ min: "0.1", max: "2", step: "0.05" });
+  await enter("Max speed", "1.2");
+  await enter("Max speed", "1.5");
+  expect(values()).toMatchObject({ "Max speed": "1.5 m/s" });
+  expect(rust.told).toEqual([]);
+  await letGo("Max speed");
+  expect(rust.told).toEqual([{ robot: [0, "Max speed", 1.5] }]);
+  // It is there before Rust says so, and is Rust's from then on.
+  expect(values()).toMatchObject({ "Max speed": "1.5 m/s" });
+  const speed = (stage: Stage, to: number) => {
+    const fact = stage.robots[0]?.facts.find(({ name }) => name === "Max speed");
+    fact?.value.splice(0, 1, to);
+  };
+  await act(async () => rust.again((stage) => speed(stage, 1.5)));
+  expect(input("Max speed").value).toBe("1.5");
+  await act(async () => rust.again((stage) => speed(stage, 1)));
+  expect(input("Max speed").value).toBe("1");
+
+  rust.refuse = "it goes too far";
+  await enter("Max speed", "2");
+  await letGo("Max speed");
+  expect(text(".problem")).toBe("it goes too far");
+  expect(values()).toMatchObject({ "Max speed": "1 m/s" });
+});
+
+test("a sensor and the run have sliders too", async () => {
+  await pick("lidar Lidar 2D, 10 Hz");
+  await enter("Beams", "90");
+  await letGo("Beams");
+  await enter("Length", "20");
+  await letGo("Length");
+  expect(rust.told).toEqual([{ sensor: [1, "Beams", 90] }, { length: 20 }]);
+  // What nobody can change has none.
+  expect(() => input("Min range")).toThrow();
+});
+
+test("a seed is typed, or the next one is taken", async () => {
+  const leave = () => act(async () => input("Seed").blur());
+  const press = (key: string) =>
+    act(async () =>
+      input("Seed").dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })),
+    );
+  input("Seed").focus();
+  await enter("Seed", "12");
+  await press("Escape");
+  expect(input("Seed").value).toBe("18446744073709551615");
+  await enter("Seed", " 007 ");
+  await press("Enter");
+  expect(rust.told.splice(0)).toEqual([{ seed: "7" }]);
+  await act(async () =>
+    rust.again((stage) => {
+      stage.seed = "7";
+    }),
+  );
+  expect(input("Seed").value).toBe("7");
+  // The same one is nothing new.
+  input("Seed").focus();
+  await enter("Seed", "07");
+  await leave();
+  expect(input("Seed").value).toBe("7");
+  expect(rust.told).toEqual([]);
+
+  rust.refuse = "a seed is a whole number";
+  input("Seed").focus();
+  await enter("Seed", "x");
+  await leave();
+  expect(rust.told.splice(0)).toEqual([{ seed: "x" }]);
+  expect(input("Seed").value).toBe("7");
+  expect(text(".problem")).toBe("a seed is a whole number");
+  rust.refuse = undefined;
+  await act(async () => button("Next seed").click());
+  expect(rust.told).toEqual(["nextSeed"]);
+});
+
+test("the run is compared with one without the window, and the window says how", async () => {
+  const again = "Run headless and compare";
+  const says = async (number: number, compared: Partial<Frame>["compared"]) => {
+    rust.send(number, 6200, "running", { compared });
+    await screen();
+    return text(".side.right output.note");
+  };
+  expect(await says(1, null)).toBe("");
+  await press(again);
+  expect(rust.told).toEqual(["compare"]);
+  expect(await says(2, { is: "busy", time: 0, why: null })).toContain("run again");
+  expect(button(again).disabled).toBe(true);
+  expect(await says(3, { is: "same", time: 12, why: null })).toBe(
+    "The same up to 00:12.000, run again without the window.",
+  );
+  expect(button(again).disabled).toBe(false);
+  expect(await says(4, { is: "whole", time: 16, why: null })).toBe(
+    "The same to its end, run again without the window.",
+  );
+  const why = "the robots move in another way";
+  expect(await says(5, { is: "different", time: 3.214, why })).toBe(
+    "Another run from 00:03.214 on: the robots move in another way.",
+  );
+  expect(await says(6, { is: "failed", time: 0, why: "its log is empty" })).toBe(
+    "It can't be compared: its log is empty.",
+  );
+});
+
+test("all settings go back to those of the file", async () => {
+  const back = "Settings as in the file";
+  expect(button(back).disabled).toBe(true);
+  await act(async () =>
+    rust.again((stage) => {
+      stage.asInTheFile = false;
+    }),
+  );
+  await press(back);
+  expect(rust.told).toEqual(["asInTheFile"]);
+});
+
 test("each condition shows how it stands, and at the end the runner's words", async () => {
   expect(new Set(texts(".check .badge"))).toEqual(new Set(["Open"]));
   rust.send(1, 1000, "running");
@@ -315,6 +516,60 @@ test("each condition shows how it stands, and at the end the runner's words", as
     "0.573 at 4 s, with 2.43 to spare; at most 3 at the end",
   );
   expect(text(".top .badge")).toBe("Failed");
+});
+
+test("the plots are those of the selected robot, while they are looked at", async () => {
+  await press("Plots");
+  expect(rust.plotted).toEqual([0]);
+  await pick("platform Omnidirectional");
+  expect(rust.plotted).toEqual([0, 2]);
+  rust.send(1, 1200, "running");
+  await act(async () =>
+    rust.again((stage) => {
+      for (const robot of stage.robots) {
+        robot.takenOver = [0.6];
+      }
+    }),
+  );
+  await screen();
+  expect(texts(".plot h3")).toEqual([
+    "Speed, m/s",
+    "Turn, rad/s",
+    "Off the true place, m",
+  ]);
+  expect(texts(".plot:first-child figcaption > span")).toEqual(["true", "ordered"]);
+  expect(texts(".plot:first-child .height")).toEqual(["0", "0.2", "0.4", "0.6"]);
+  expect(texts(".plot:first-child .time")).toEqual(["0", "1", "2 s"]);
+  const way = (selector: string) =>
+    document.querySelector(`.plot path${selector}`)?.getAttribute("d") ?? "";
+  // The stored frame shows 2.4 s, and its first point is after a step of 2 ms.
+  expect(way(".true")).toMatch(/^M0\.08 100\.00L0\.67 100\.00L/);
+  // It stays at one height until it is told something else.
+  expect(way(".ordered")).toMatch(/^M0\.08 100\.00H0\.67V100\.00H/);
+  expect(document.querySelectorAll(".plot circle").length).toBe(4);
+  expect(way(".taken")).toBe("M25 0V100");
+
+  // The dots move on with the time, and none is made anew.
+  const dots = [...document.querySelectorAll(".plot circle")];
+  const at = dots.map((dot) => dot.getAttribute("cx"));
+  rust.send(2, 2400, "running");
+  await screen();
+  expect([...document.querySelectorAll(".plot circle")]).toEqual(dots);
+  expect(dots.every((dot) => dot.isConnected)).toBe(true);
+  expect(dots.map((dot) => dot.getAttribute("cx"))).not.toEqual(at);
+
+  await press("Log");
+  expect(rust.plotted).toEqual([0, 2, null]);
+});
+
+test("a scenario without a robot has no plots, and nothing goes wrong", async () => {
+  await act(async () =>
+    rust.again((stage) => {
+      stage.robots = [];
+    }),
+  );
+  await press("Plots");
+  expect(rust.plotted).toEqual([null]);
 });
 
 test("the log has what happened and the last reading of each sensor", async () => {

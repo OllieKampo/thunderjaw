@@ -184,6 +184,19 @@ pub struct Cue<T: Float = f64> {
     pub order: Action<T>,
 }
 
+impl<T: Float> Cue<T> {
+    /// How many steps of this length are made before the one it acts on.
+    ///
+    /// # Panics
+    ///
+    /// If `step` is not longer than zero.
+    pub fn steps_before(&self, step: Duration) -> i64 {
+        let begun = self.time.div_steps(step);
+        // One that began earlier is no longer to be had.
+        begun + i64::from(step * begun < self.time)
+    }
+}
+
 impl<T: Float> RobotSpec<T> {
     /// Puts a sensor on it, without faults, and gives it back for more.
     pub fn mount(

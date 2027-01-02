@@ -187,6 +187,93 @@ test("the gate: the window's log of the route is the runner's", async () => {
   expect(compared).toMatchObject({ status: 0 });
 });
 
+test("a person takes the robot over, drives it by the arrow keys, and sets it", async () => {
+  const folder = join(pictures, "by-hand");
+  rmSync(folder, { recursive: true, force: true });
+  const file = join(pictures, "long.toml");
+  const other = await Driver.start(file, { THUNDERJAW_RECORDINGS: folder });
+  const goes = (speed: string) =>
+    other.until(`it goes at ${speed}`, async () =>
+      (await other.text(".side.right")).includes(`Speed${speed} m/s`),
+    );
+  try {
+    await goes("0.50");
+    await other.press("Record this run, from its start");
+    await other.press("You, by the arrow keys");
+    await goes("0.00");
+    await other.hold("ArrowUp");
+    await goes("0.50");
+    await other.hold("Shift");
+    await goes("1.00");
+    await other.letGo("Shift");
+    await other.letGo("ArrowUp");
+    await goes("0.00");
+    // Back the way it came, where no wall is near.
+    await other.hold("ArrowDown");
+    await goes("0.50");
+    await other.letGo("ArrowDown");
+    await goes("0.00");
+
+    // A list takes the arrows for itself.
+    const focus = "document.querySelector(arguments[0]).focus()";
+    await other.page(focus, 'select[aria-label="Speed"]');
+    await other.hold("ArrowUp");
+    await sleep(300);
+    await other.letGo("ArrowUp");
+    await goes("0.00");
+    await other.page("document.activeElement.blur()");
+
+    // Whoever goes to another window leaves no robot on its way.
+    await other.hold("ArrowLeft");
+    await other.hold("ArrowUp");
+    await goes("0.50");
+    await other.page('window.dispatchEvent(new Event("blur"))');
+    await goes("0.00");
+
+    // At its fastest it is now half as fast, and the run goes on.
+    await other.put("Max speed", "0.5");
+    await other.hold("Shift");
+    await other.hold("ArrowUp");
+    await goes("0.50");
+    await other.letGo("ArrowUp");
+    await other.letGo("Shift");
+    await other.press("Next seed");
+    await other.until("it has the next seed", async () =>
+      (await other.text(".top")).includes("seed 21"),
+    );
+    await other.until("its log has a second", async () =>
+      /0[3-9]\.\d{3}/.test(await other.text(".top")),
+    );
+    await other.press("Run headless and compare");
+    const found = await other.until("it was run again", async () => {
+      const says = await other.text("output.note");
+      return says !== "It is run again without the window." && says;
+    });
+    expect(found).toContain("The same up to 00:0");
+    await other.press("Plots");
+    await other.until("it plots how the robot went", async () => {
+      const way = "return document.querySelector('.plot path.true')?.getAttribute('d')";
+      return String(await other.page(way)).length > 1_000;
+    });
+    expect(await other.text(".plots")).toContain("Turn, rad/s");
+    const picture = await other.picture();
+    writeFileSync(join(pictures, `${process.platform}-by-hand.png`), picture);
+    await other.press("Settings as in the file");
+    await other.until("it has the seed of the file", async () =>
+      (await other.text(".top")).includes("seed 20"),
+    );
+    await other.close();
+  } finally {
+    await other.stop();
+  }
+  // The first has the run up to where the person took over, and each of the
+  // next up to where something was set.
+  for (const number of [1, 2, 3, 4, 5]) {
+    const again = runner("--again", join(folder, `long-${number}.tjlog`));
+    expect(again, `${number}`).toMatchObject({ status: 0 });
+  }
+});
+
 test("a recording is whole when the window is closed in the middle of it", async () => {
   const folder = join(pictures, "closed");
   rmSync(folder, { recursive: true, force: true });
@@ -211,8 +298,10 @@ test("a mistake in the file is shown with its line", async () => {
   writeFileSync(file, "format = 1\nseed = 2\nduraton = 3.0\n");
   const other = await Driver.start(file);
   try {
+    await other.until("it says what is wrong", async () =>
+      (await other.text("main")).includes("can't be played"),
+    );
     const said = await other.text("main");
-    expect(said).toContain("can't be played");
     expect(said).toContain("mistake.toml");
     expect(said).toContain("line 3");
     expect(said).toContain("duraton");

@@ -4,11 +4,12 @@ import { storedBytes, storedNumbers } from "./stored";
 
 describe("a frame", () => {
   test("reads as the numbers that Rust packed, to the last bit", () => {
-    const { poses, paths, scans, ...values } = readFrame(storedBytes().buffer);
+    const { poses, paths, scans, lines, ...values } = readFrame(storedBytes().buffer);
     expect({
       ...values,
       poses: [...poses],
       paths: paths.map((path) => [...path]),
+      lines: lines.map((line) => [...line]),
       scans: scans.map(({ points, ...scan }) => ({ ...scan, points: [...points] })),
     }).toStrictEqual(storedNumbers());
   });

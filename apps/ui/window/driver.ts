@@ -37,6 +37,15 @@ const PATIENCE = 30_000;
 /** By which WebDriver names an element in its answers. */
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
 
+/** What WebDriver calls these keys. */
+const KEYS = {
+  ArrowLeft: "\uE012",
+  ArrowUp: "\uE013",
+  ArrowRight: "\uE014",
+  ArrowDown: "\uE015",
+  Shift: "\uE008",
+};
+
 export class Driver {
   #app: ChildProcess;
   #address: string;
@@ -123,10 +132,12 @@ export class Driver {
     return this.page(script, selector);
   }
 
-  /** Presses the button with this label, with the mouse. */
+  /** Presses the button with this label, with the mouse, once it is there. */
   async press(label: string): Promise<void> {
     const asked = { using: "css selector", value: `button[aria-label="${label}"]` };
-    const found = await this.#ask("POST", `${this.#session}/element`, asked);
+    const found = await this.until(`there is a button ${label}`, () =>
+      this.#ask("POST", `${this.#session}/element`, asked),
+    );
     const element = (found as Record<string, string>)[ELEMENT];
     await this.#ask("POST", `${this.#session}/element/${element}/click`, {});
   }
@@ -144,6 +155,35 @@ export class Driver {
       label,
       says,
     );
+  }
+
+  /** Moves the slider with this label. No driver can, so the page is told. */
+  async put(label: string, value: string): Promise<void> {
+    await this.page(
+      `const slider = document.querySelector(\`input[aria-label="\${arguments[0]}"]\`);
+       const { prototype } = HTMLInputElement;
+       Object.getOwnPropertyDescriptor(prototype, "value").set.call(slider, arguments[1]);
+       for (const what of ["input", "change"]) {
+         slider.dispatchEvent(new Event(what, { bubbles: true }));
+       }`,
+      label,
+      value,
+    );
+  }
+
+  /** Presses a key down, and holds it until it is let go. */
+  hold(key: keyof typeof KEYS): Promise<void> {
+    return this.#key("keyDown", key);
+  }
+
+  letGo(key: keyof typeof KEYS): Promise<void> {
+    return this.#key("keyUp", key);
+  }
+
+  async #key(type: "keyDown" | "keyUp", key: keyof typeof KEYS): Promise<void> {
+    const actions = [{ type, value: KEYS[key] }];
+    const keyboard = { type: "key", id: "keyboard", actions };
+    await this.#ask("POST", `${this.#session}/actions`, { actions: [keyboard] });
   }
 
   /** A picture of what the window shows, as a PNG. */

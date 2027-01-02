@@ -70,7 +70,11 @@ beforeEach(async () => {
     },
     async drawn() {},
     async tell() {},
+    async handOver() {},
+    async change() {},
     async startAgain() {},
+    async plot() {},
+    async compare() {},
     async keep() {},
   });
   await session.start();

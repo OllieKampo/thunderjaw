@@ -1,4 +1,4 @@
-import type { Moving, Standing } from "./frame";
+import type { Compared, Moving, Standing } from "./frame";
 import type { Condition, Fact } from "./stage";
 
 /** A time as minutes, seconds and milliseconds: `00:12.400`. */
@@ -63,6 +63,22 @@ export function formatFact({ value, unit }: Fact, isLive = false): string {
   return unit === "rad" && !isLive && angle !== undefined
     ? `${text} (${Number(degrees(angle).toPrecision(3))}°)`
     : text;
+}
+
+/** What came of running the run again without the window. */
+export function formatComparison({ is, time, why }: Compared): string {
+  switch (is) {
+    case "busy":
+      return "It is run again without the window.";
+    case "same":
+      return `The same up to ${formatTime(time)}, run again without the window.`;
+    case "whole":
+      return "The same to its end, run again without the window.";
+    case "different":
+      return `Another run from ${formatTime(time)} on: ${why}.`;
+    case "failed":
+      return `It can't be compared: ${why}.`;
+  }
 }
 
 /** The name of a file, from a path as Windows or any other system has it. */

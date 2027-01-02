@@ -5,7 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
-use thunderjaw_core::{Duration, LaserScan, Point3, Time, Transform3, Vector3};
+use thunderjaw_core::{Duration, LaserScan, Point3, RobotId, Time, Transform3, Vector3};
 use thunderjaw_shell::{Frame, Live, State};
 use thunderjaw_sim::{Run, Scenario, Standing};
 
@@ -374,16 +374,22 @@ fn named(frame: &Frame) -> Value {
             "points": points.flat_map(drawn).collect::<Vec<_>>(),
         })
     });
+    let lines = frame.lines.iter().map(|line| -> Vec<_> {
+        let numbers = line.iter().flatten();
+        numbers.map(|number| f64::from(*number as f32)).collect()
+    });
     let mut named = serde_json::to_value(&frame.values).unwrap();
     named["poses"] = json!(frame.robots.iter().flat_map(robot).collect::<Vec<_>>());
     named["paths"] = json!(paths.collect::<Vec<_>>());
     named["scans"] = json!(scans.collect::<Vec<_>>());
+    named["lines"] = json!(lines.collect::<Vec<_>>());
     named
 }
 
-/// The run that is stored, after 2.4 s.
+/// The run that is stored, after 2.4 s, with the plots of the last robot.
 fn to_store() -> Live {
     let mut live = example();
+    live.plot(Some(RobotId(2))).unwrap();
     pass(&mut live, 2.4);
     live
 }

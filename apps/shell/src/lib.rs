@@ -2,30 +2,41 @@
 //! all of it is tested without one.
 //!
 //! - [`Live`] plays a scenario by the real time that it is told has gone,
-//!   takes [`Command`](thunderjaw_core::Command)s for the clock and gives a
-//!   [`Frame`]. The simulator makes the steps and says how many are due.
+//!   takes [`Command`](thunderjaw_core::Command)s for the clock and for the
+//!   robots that a person drives, and gives a [`Frame`]. The simulator makes
+//!   the steps and says how many are due.
+//! - [`Change`] is what a person sets while it goes.
 //! - [`Tape`] holds the log of the run, and makes a recording of it.
 //! - [`Stage`] is what stands still meanwhile, and goes to the window first.
-//!   It goes once more if the scripted route is found only later.
+//!   It goes once more when something of it is new.
 //! - [`Frame`] packs what is drawn and what is read at one moment into bytes,
 //!   and the front end in `apps/ui` takes them apart again.
 //! - [`Feed`] says which [`Message`] goes to the window and when, so that none
 //!   pile up in front of a slow one.
 
 mod ahead;
+mod compare;
 mod fact;
 mod feed;
 mod flow;
 mod frame;
+mod hand;
+mod keys;
 mod live;
+mod plot;
+mod setting;
 mod stage;
 mod tape;
 mod watch;
 
+pub use compare::{Compared, Outcome};
 pub use fact::Fact;
 pub use feed::{Feed, Message};
 pub use frame::{Frame, Judged, Moving, Read, State, Values};
+pub use keys::Keys;
 pub use live::Live;
-pub use stage::{Condition, Line, Part, Robot, Sensor, Stage};
+pub use plot::{Kind, Plot, Plotted, Spot};
+pub use setting::{Change, Range};
+pub use stage::{Condition, Driver, Line, Part, Robot, Sensor, Stage};
 pub use tape::Tape;
 pub use watch::{Event, Scan};

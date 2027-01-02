@@ -25,6 +25,8 @@ pub(crate) struct Ways {
 /// program drives, and take most of the time. When it is done says nothing
 /// about the run that is watched, and changes nothing in it.
 pub(crate) struct Ahead {
+    /// What is played there.
+    scenario: Scenario,
     work: Option<JoinHandle<Ways>>,
     /// Once this is gone, nobody asks for the work any more, and it stops.
     _wanted: Arc<()>,
@@ -32,20 +34,22 @@ pub(crate) struct Ahead {
 
 impl Ahead {
     pub(crate) fn start(scenario: &Scenario) -> Result<Self> {
-        let mut scenario = scenario.clone();
-        scenario.pass.clear();
-        for robot in &mut scenario.robots {
-            robot.sensors.clear();
-        }
-        let run = Run::new(scenario)?;
+        let scenario = without_sensors(scenario);
+        let run = Run::new(scenario.clone())?;
         let watch = Watch::new(&run)?;
         let wanted = Arc::new(());
         let is_wanted = Arc::downgrade(&wanted);
         let work = thread::spawn(move || go(run, watch, || is_wanted.strong_count() > 0));
         Ok(Self {
+            scenario,
             work: Some(work),
             _wanted: wanted,
         })
+    }
+
+    /// Whether the robots go another way in this scenario, or may do.
+    pub(crate) fn is_of_another(&self, scenario: &Scenario) -> bool {
+        self.scenario != without_sensors(scenario)
     }
 
     /// What was found, once: as soon as it is there, or after a wait for it.
@@ -60,10 +64,23 @@ impl Ahead {
     /// One that is done when this is given to it.
     pub(crate) fn of(ways: std::sync::mpsc::Receiver<Ways>) -> Self {
         Self {
+            scenario: Scenario::default(),
             work: Some(thread::spawn(move || ways.recv().unwrap())),
             _wanted: Arc::new(()),
         }
     }
+}
+
+/// What counts for where the robots go.
+fn without_sensors(scenario: &Scenario) -> Scenario {
+    let mut scenario = scenario.clone();
+    scenario.pass.clear();
+    // Only the errors of the sensors are drawn by it.
+    scenario.seed = 0;
+    for robot in &mut scenario.robots {
+        robot.sensors.clear();
+    }
+    scenario
 }
 
 fn go(mut run: Run, mut watch: Watch, is_wanted: impl Fn() -> bool) -> Ways {

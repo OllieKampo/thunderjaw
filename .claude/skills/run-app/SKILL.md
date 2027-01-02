@@ -9,8 +9,7 @@ description: Open the desktop app's window, look at it and press its buttons, on
 
 `just app` builds the app and opens its window, which plays the scenario
 of the gate of 0.2.0. `just app scenarios/route.toml` plays a file. It
-says what is missing, if anything is, and how to get it. The first build
-takes a few minutes.
+says what is missing and how to get it. The first build takes minutes.
 
 ## Without a screen, as in a cloud session
 
@@ -21,8 +20,8 @@ takes a few minutes.
    ```
 
 2. `just check-app` builds the app with the driver that lets a program
-   work its window, and runs the window's test. Its pictures are in
-   `target/window/`. Look at them.
+   work its window, and runs the window's test. Look at its pictures in
+   `target/window/`.
 
 3. To look at something the test does not, write a script outside the
    repository, such as `/tmp/look.mts`. Put the repository's path in:
@@ -49,10 +48,11 @@ takes a few minutes.
 
    `Driver.start` takes a scenario's file, if it should play another.
    `press` takes a button's label, `pick` that of a list and what to pick,
-   `text` a CSS selector, `page` the body of a function to run in the
-   page, and `until` waits for something. Recordings go among a person's
-   own, unless `{ THUNDERJAW_RECORDINGS: "/tmp/recordings" }` comes after
-   the file.
+   `put` that of a slider or a field and its value, `hold` and `letGo` an
+   arrow key or Shift, `text` a CSS selector, `page` the body of a
+   function to run in the page, and `until` waits for something.
+   Recordings go among a person's own, unless
+   `{ THUNDERJAW_RECORDINGS: "/tmp/recordings" }` comes after the file.
 
 After a change, build again first: `npm run build` in `apps/ui` for the
 front end, then
@@ -65,10 +65,9 @@ runs the window's test alone, under `xvfb-run` if there is no screen.
 
 - The window has both themes. It starts in the system's.
 - If something went wrong, the status bar says so.
-- Without a graphics card the processor draws, which is slower and gives
-  the same picture.
-- To see much at once, play a scenario whose lidars have many beams.
-- To see the window without WebGL on Linux, start it with
+- Without a graphics card it is slower and looks the same.
+- To drive a robot, pick "You, by the arrow keys" in "Who drives".
+- On Linux, this shows the window without WebGL:
   `Driver.start(undefined, { MESA_GLES_VERSION_OVERRIDE: "2.0" })`.
 
 ## When it does not work

@@ -1,17 +1,11 @@
 import type { ReactNode } from "react";
 import { Row, Section } from "./parts";
+import { type RobotProps, Run } from "./Run";
 import type { Selection } from "./SceneTree";
 import { type Session, useSession } from "./session";
-import type { Fact, Stage } from "./stage";
-import {
-  formatFact,
-  formatLength,
-  formatLive,
-  formatPlace,
-  formatSetting,
-  formatTime,
-  formatTurn,
-} from "./text";
+import { Facts } from "./settings";
+import type { Stage } from "./stage";
+import { formatLive, formatPlace, formatSetting, formatTime, formatTurn } from "./text";
 
 interface Props {
   session: Session;
@@ -23,38 +17,33 @@ interface Props {
 /** The side at the right: the values of what is selected, and the run. */
 export function Details({ session, selected, fold }: Props) {
   const stage = useSession(session, ({ stage }) => stage);
-  const recording = useSession(session, ({ frame }) => frame?.recording);
   if (!stage) {
     return <Section title="Selected" aside={fold} />;
   }
   const { what, robot, sensor } = selected;
   return (
     <>
-      <Section title="Selected" aside={fold}>
-        {what === "world" ? (
-          <World stage={stage} />
-        ) : what === "robot" ? (
-          <Robot session={session} stage={stage} robot={robot} />
-        ) : (
-          <Sensor session={session} stage={stage} sensor={sensor} />
-        )}
-      </Section>
-      {what === "robot" &&
-        stage.sensors.map(
-          (on, index) =>
-            on.robot === robot && (
-              <Section key={on.name} title={on.name}>
-                <LastReading session={session} sensor={index} />
-              </Section>
-            ),
-        )}
-      <Section title="Run">
-        <Row name="Scenario">{stage.name}</Row>
-        <Row name="Seed">{stage.seed}</Row>
-        <Row name="Fixed step">{formatLength(stage.step)}</Row>
-        <Row name="Length">{formatSetting(stage.duration)} s</Row>
-        {recording && <Row name="Recording">{recording}</Row>}
-      </Section>
+      <div className="what">
+        <Section title="Selected" aside={fold}>
+          {what === "world" ? (
+            <World stage={stage} />
+          ) : what === "robot" ? (
+            <Robot session={session} stage={stage} robot={robot} />
+          ) : (
+            <Sensor session={session} stage={stage} sensor={sensor} />
+          )}
+        </Section>
+        {what === "robot" &&
+          stage.sensors.map(
+            (on, index) =>
+              on.robot === robot && (
+                <Section key={on.name} title={on.name}>
+                  <LastReading session={session} sensor={index} />
+                </Section>
+              ),
+          )}
+      </div>
+      <Run session={session} stage={stage} robot={robot} />
     </>
   );
 }
@@ -70,20 +59,6 @@ function World({ stage }: { stage: Stage }) {
   );
 }
 
-function Facts({ facts, isLive }: { facts: Fact[]; isLive?: boolean }) {
-  return facts.map((fact) => (
-    <Row name={fact.name} key={fact.name}>
-      {formatFact(fact, isLive)}
-    </Row>
-  ));
-}
-
-interface RobotProps {
-  session: Session;
-  stage: Stage;
-  robot: number;
-}
-
 function Robot({ session, stage, robot }: RobotProps) {
   const moving = useSession(session, ({ frame }) => frame?.robots[robot]);
   const about = stage.robots[robot];
@@ -92,7 +67,10 @@ function Robot({ session, stage, robot }: RobotProps) {
       <>
         <Row name="Robot">{about.name}</Row>
         <Row name="Motion model">{about.kind}</Row>
-        <Facts facts={about.facts} />
+        <Facts
+          facts={about.facts}
+          set={(name, to) => session.change({ robot: [robot, name, to] })}
+        />
         {moving && (
           <>
             <hr />
@@ -125,7 +103,10 @@ function Sensor({ session, stage, sensor }: SensorProps & { stage: Stage }) {
         <Row name="On">{stage.robots[about.robot]?.name}</Row>
         <Row name="At">{about.at.slice(0, 3).map(formatSetting).join(", ")} m</Row>
         <Row name="Rate">{formatSetting(about.hz)} Hz</Row>
-        <Facts facts={about.facts} />
+        <Facts
+          facts={about.facts}
+          set={(name, to) => session.change({ sensor: [sensor, name, to] })}
+        />
         <hr />
         <LastReading session={session} sensor={sensor} />
       </>

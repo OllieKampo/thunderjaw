@@ -26,8 +26,10 @@ for every change that can be seen.
 - What is drawn is `f32`, measured from the stage's origin. What is read
   is `f64`, as JSON.
 - An order to a robot or to the clock is a `Command` of `core`, as JSON.
-  The app has none of its own. A new start and a recording are no orders,
-  and have a command of the window each.
+  The app has none of its own. What is no order has a command of the
+  window each, such as a recording, a setting and who drives.
+- A setting is one line of a table in `shell/src/setting.rs`, which gives
+  its value, its slider and its place in the scenario.
 - React draws the panels. The view is drawn outside React, and only when
   something changed.
 - Colours come from `ui/src/palette.css`, each in the one role that

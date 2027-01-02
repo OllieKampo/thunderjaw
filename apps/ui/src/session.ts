@@ -1,11 +1,24 @@
 import { useSyncExternalStore } from "react";
 import { type Frame, readFrame } from "./frame";
-import type { Looks, Stage } from "./stage";
+import type { Action, Driver, Looks, Stage } from "./stage";
 
 /** How something is told to a robot or to the clock: `Command` in `core`. */
-export type Command = {
-  clock: "pause" | "resume" | { advance: number } | { speed: number };
-};
+export type Command =
+  | { robot: { robot: number; action: Action } }
+  | { clock: "pause" | "resume" | { advance: number } | { speed: number } };
+
+/**
+ * What the person sets while a run goes: `Change` in `apps/shell`. A robot and
+ * a sensor go by their places in the stage's lists, and what is set there by
+ * the name of its fact.
+ */
+export type Change =
+  | { robot: [number, string, number] }
+  | { sensor: [number, string, number] }
+  | { length: number }
+  | { seed: string }
+  | "nextSeed"
+  | "asInTheFile";
 
 /** The way to Rust. The window goes through Tauri, and a test has its own. */
 export interface Link {
@@ -18,8 +31,16 @@ export interface Link {
   drawn(number: number): Promise<void>;
   /** Passes an order on. Fails with the reason if it is refused. */
   tell(command: Command): Promise<void>;
+  /** Lets the person drive this robot from now on, or the script. */
+  handOver(robot: number, to: Driver): Promise<void>;
+  /** Sets something. Fails with the reason if it is refused. */
+  change(change: Change): Promise<void>;
   /** Plays the scenario from its start again. */
   startAgain(): Promise<void>;
+  /** Has the plots of this robot in each frame from now on, or none. */
+  plot(robot: number | null): Promise<void>;
+  /** Runs it again without the window. The frames say what comes of it. */
+  compare(): Promise<void>;
   /** Keeps a recording of this run, from its start to its end. */
   keep(): Promise<void>;
 }
@@ -37,6 +58,9 @@ export class Session {
   #frame: Frame | undefined;
   #refusal: string | undefined;
   #broken: string | undefined;
+  #starts = 0;
+  /** The last that was passed on, until Rust has dealt with it. */
+  #passing: Promise<unknown> = Promise.resolve();
   #waiting: ArrayBuffer | undefined;
   #listeners = new Set<() => void>();
 
@@ -85,16 +109,39 @@ export class Session {
     await this.#link.open((message) => this.#receive(message)).catch(this.#break);
   }
 
-  tell(command: Command): Promise<void> {
-    return this.#order(this.#link.tell(command));
+  /** Each of these says whether Rust did it. If not, `problem` says why. */
+  tell(command: Command): Promise<boolean> {
+    return this.#order(() => this.#link.tell(command));
   }
 
-  startAgain(): Promise<void> {
-    return this.#order(this.#link.startAgain());
+  handOver(robot: number, to: Driver): Promise<boolean> {
+    return this.#order(() => this.#link.handOver(robot, to));
   }
 
-  keep(): Promise<void> {
-    return this.#order(this.#link.keep());
+  change(change: Change): Promise<boolean> {
+    return this.#order(() => this.#link.change(change));
+  }
+
+  /** How often the run was started again. */
+  get starts(): number {
+    return this.#starts;
+  }
+
+  startAgain(): Promise<boolean> {
+    this.#starts += 1;
+    return this.#order(() => this.#link.startAgain());
+  }
+
+  plot(robot: number | null): Promise<boolean> {
+    return this.#order(() => this.#link.plot(robot));
+  }
+
+  compare(): Promise<boolean> {
+    return this.#order(() => this.#link.compare());
+  }
+
+  keep(): Promise<boolean> {
+    return this.#order(() => this.#link.keep());
   }
 
   #receive(message: Looks | ArrayBuffer): void {
@@ -135,17 +182,27 @@ export class Session {
     this.#link.drawn(this.#frame.number).catch(this.#break);
   }
 
-  async #order(given: Promise<void>): Promise<void> {
-    let refusal: string | undefined;
-    try {
-      await given;
-    } catch (problem) {
-      refusal = inWords(problem);
-    }
-    if (refusal !== this.#refusal) {
-      this.#refusal = refusal;
-      this.#changed();
-    }
+  /**
+   * Passes this on once Rust has dealt with what came before. It works on
+   * several at once, and a robot that is told to stop before it is told to
+   * drive would not stop.
+   */
+  #order(pass: () => Promise<void>): Promise<boolean> {
+    const passed = this.#passing.then(async () => {
+      let refusal: string | undefined;
+      try {
+        await pass();
+      } catch (problem) {
+        refusal = inWords(problem);
+      }
+      if (refusal !== this.#refusal) {
+        this.#refusal = refusal;
+        this.#changed();
+      }
+      return refusal === undefined;
+    });
+    this.#passing = passed;
+    return passed;
   }
 
   readonly #break = (problem: unknown): void => {

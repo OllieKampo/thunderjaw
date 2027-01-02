@@ -3,13 +3,17 @@
 use crate::Live;
 use crate::ahead::Ways;
 use crate::fact::{self, Fact};
-use crate::watch::{self, Trail};
-use serde::Serialize;
+use crate::hand::Hands;
+use crate::keys::{self, Keys};
+use crate::setting;
+use crate::watch::Trail;
+use serde::{Deserialize, Serialize};
 use thunderjaw_core::{Float, Point3, Shape, Solid, Transform3, Vector3, nalgebra};
-use thunderjaw_sim::{Measure, Result, Run, SolidSpec, When};
+use thunderjaw_sim::{Measure, Result, Run, Scenario, SolidSpec, When};
 
-/// Everything about a scenario that does not change while it is played. The
-/// window gets it once, as JSON, before the first [`Frame`](crate::Frame).
+/// Everything about a scenario that does not change while it is played, unless
+/// the person changes it. The window gets it as JSON before the first
+/// [`Frame`](crate::Frame), and once more after each change.
 ///
 /// `apps/ui/src/stage.ts` has the same fields. Places are measured from the
 /// [`origin`](Self::origin), as they are in a frame, and have seven numbers:
@@ -23,8 +27,10 @@ pub struct Stage {
     pub seed: String,
     /// The length of a step, in seconds.
     pub step: f64,
-    /// How long the run takes, in seconds.
-    pub duration: f64,
+    /// How long the run takes.
+    pub length: Fact,
+    /// Whether it is all as in the scenario's file, and nobody set anything.
+    pub as_in_the_file: bool,
     /// The speeds to pick from: [`Live::SPEEDS`](crate::Live::SPEEDS).
     pub speeds: [f64; 7],
     /// The place in the world that what is drawn is measured from. An `f32`
@@ -33,6 +39,9 @@ pub struct Stage {
     pub origin: [f64; 3],
     /// The corners of the box that holds all there is to see.
     pub bounds: [[f64; 3]; 2],
+    /// The same without the scripted route.
+    #[serde(skip)]
+    start: [Point3<f64>; 2],
     /// How long, wide and high that box is.
     pub size: [f64; 3],
     /// The middle of its floor, in the world and not from the origin.
@@ -60,11 +69,18 @@ pub struct Part {
 
 /// A robot.
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Robot {
     /// Its name.
     pub name: String,
     /// What moves it, in words.
     pub kind: &'static str,
+    /// Who drives it.
+    pub driver: Driver,
+    /// When the person took it over from the script, in seconds.
+    pub taken_over: Vec<f64>,
+    /// What the arrow keys tell it.
+    pub keys: Keys,
     /// What it runs into things with.
     pub body: Vec<Part>,
     /// Its settings.
@@ -74,6 +90,16 @@ pub struct Robot {
     pub route: Vec<[f64; 3]>,
     /// Where it is on that way as each of its orders comes.
     pub marks: Vec<[f64; 3]>,
+}
+
+/// Who drives a robot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Driver {
+    /// The script of the scenario.
+    Script,
+    /// The person at the window.
+    Person,
 }
 
 /// A sensor.
@@ -96,6 +122,7 @@ pub struct Sensor {
 
 /// A line of the script.
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Line {
     /// When, in seconds since the start.
     pub time: f64,
@@ -103,6 +130,8 @@ pub struct Line {
     pub robot: usize,
     /// What it is told, in words.
     pub order: String,
+    /// Whether it does not count, because a person drives the robot then.
+    pub left_out: bool,
 }
 
 /// Something that has to be true for the run to pass.
@@ -122,13 +151,18 @@ pub struct Condition {
 }
 
 impl Stage {
-    /// What stands still in this run, which has made no step yet. The scripted
-    /// route is not in it before [`goes`](Self::goes).
-    pub(crate) fn new(name: &str, run: &Run) -> Result<Self> {
-        let scenario = run.scenario();
+    /// What stands still in this scenario, which was the other one in its
+    /// file, while these hands are in the run of it. The scripted route is not
+    /// in it before [`goes`](Self::goes).
+    pub(crate) fn new(
+        name: &str,
+        [scenario, file]: [&Scenario; 2],
+        hands: &Hands,
+        run: &Run,
+    ) -> Result<Self> {
         let clock = run.simulation().clock();
-        let bounds = reach(run);
-        let origin = origin_near(&nalgebra::center(&bounds[0], &bounds[1]));
+        let start = reach(scenario);
+        let origin = origin_near(&nalgebra::center(&start[0], &start[1]));
         let place = |at: Transform3| placed(&at, &origin);
         let fixed = |at: Transform3| placed(&at, &Point3::origin());
         let part = |spec: &SolidSpec, place: &dyn Fn(Transform3) -> [f64; 7]| Part {
@@ -137,20 +171,31 @@ impl Stage {
         };
 
         let specs = &scenario.robots;
-        let robots = specs.iter().map(|spec| {
-            let (kind, facts) = fact::robot(&spec.model);
+        let both = || specs.iter().zip(&file.robots).enumerate();
+        let robots = both().map(|(robot, (spec, in_the_file))| {
+            let (kind, facts) = setting::robot(spec, in_the_file);
             Robot {
                 name: spec.name.clone(),
                 kind,
+                driver: match hands.drive(robot) {
+                    true => Driver::Person,
+                    false => Driver::Script,
+                },
+                taken_over: hands
+                    .taken_over(robot)
+                    .map(|steps| (clock.step() * steps).as_secs())
+                    .collect(),
+                keys: keys::keys(&spec.model),
                 body: vec![part(&spec.body, &fixed)],
                 facts,
                 route: Vec::new(),
                 marks: Vec::new(),
             }
         });
-        let sensors = specs.iter().enumerate().flat_map(|(robot, spec)| {
-            spec.sensors.iter().map(move |sensor| {
-                let (kind, facts) = fact::sensor(sensor);
+        let sensors = both().flat_map(|(robot, (spec, in_the_file))| {
+            let both = spec.sensors.iter().zip(&in_the_file.sensors);
+            both.map(move |(sensor, in_the_file)| {
+                let (kind, facts) = setting::sensor(sensor, in_the_file);
                 let every = clock.step() * clock.steps_between(sensor.hz)?;
                 Ok(Sensor {
                     name: sensor.name.clone(),
@@ -170,6 +215,7 @@ impl Stage {
                     .position(|spec| spec.name == cue.robot)
                     .expect("a run refuses a script with an unknown robot"),
                 order: fact::order(&cue.order),
+                left_out: hands.leave_out(cue, scenario),
             })
             .collect();
         script.sort_by(|one, other| one.time.total_cmp(&other.time));
@@ -190,10 +236,12 @@ impl Stage {
             name: name.to_owned(),
             seed: scenario.seed.to_string(),
             step: clock.step().as_secs(),
-            duration: scenario.duration.as_secs(),
+            length: setting::length(scenario, file),
+            as_in_the_file: scenario == file,
             speeds: Live::SPEEDS,
             origin: origin.coords.into(),
             bounds: Default::default(),
+            start,
             size: Default::default(),
             middle: Default::default(),
             solids: (scenario.world.solids.iter())
@@ -204,7 +252,7 @@ impl Stage {
             script,
             checks: checks.collect(),
         };
-        stage.holds(bounds);
+        stage.holds(start);
         Ok(stage)
     }
 
@@ -218,9 +266,8 @@ impl Stage {
         for (robot, (trail, marks)) in self.robots.iter_mut().zip(ways_of_robots) {
             (robot.route, robot.marks) = (near(trail.points()), near(marks));
         }
-        let bounds = (self.bounds).map(|corner| origin + Vector3::from(corner));
         let points = ways.trails.iter().flat_map(Trail::points);
-        self.holds(points.fold(bounds, |bounds, point| around(bounds, [*point; 2])));
+        self.holds(points.fold(self.start, |bounds, point| around(bounds, [*point; 2])));
     }
 
     /// Notes how far all reaches, by its corners in the world.
@@ -247,15 +294,13 @@ pub(crate) fn placed(at: &Transform3, origin: &Point3<f64>) -> [f64; 7] {
     [x, y, z, i, j, k, w]
 }
 
-/// The corners of the box that holds every solid, and every robot where it is.
-fn reach(run: &Run) -> [Point3<f64>; 2] {
-    let scenario = run.scenario();
-    let bodies = watch::poses(run)
-        .zip(&scenario.robots)
-        .map(|(pose, spec)| Solid {
-            shape: spec.body.shape,
-            at: pose * spec.body.at.transform(),
-        });
+/// The corners of the box that holds every solid, and every robot where it
+/// starts.
+fn reach(scenario: &Scenario) -> [Point3<f64>; 2] {
+    let bodies = scenario.robots.iter().map(|spec| Solid {
+        shape: spec.body.shape,
+        at: spec.start.transform() * spec.body.at.transform(),
+    });
     let solids = scenario.world.solids.iter().map(SolidSpec::solid);
     let boxes = solids.chain(bodies).map(|solid| {
         let axes = [Vector3::x(), Vector3::y(), Vector3::z()];

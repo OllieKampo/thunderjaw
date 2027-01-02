@@ -12,12 +12,16 @@ use std::time::Instant;
 
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, RunEvent, State};
-use thunderjaw_core::{Command, Duration};
-use thunderjaw_shell::{Feed, Live, Message};
+use thunderjaw_core::{Command, Duration, RobotId};
+use thunderjaw_shell::{Change, Driver, Feed, Live, Message};
 
 /// How long the loop rests before it looks at the clock again. Shorter than
 /// any screen's picture, so that one is ready whenever the window asks.
 const REST: std::time::Duration = std::time::Duration::from_millis(4);
+
+/// For how long at a time a run catches up that was started again. Nothing that
+/// the person does gets an answer meanwhile.
+const SLICE: std::time::Duration = std::time::Duration::from_millis(10);
 
 /// What the loop and the window's commands share.
 struct Link {
@@ -57,10 +61,34 @@ fn tell(command: Command, link: State<'_, Shared>) -> Result<(), String> {
     link.lock().feed.tell(&command)
 }
 
+/// The person takes a robot over from the script, or gives it back.
+#[tauri::command(async)]
+fn hand_over(robot: RobotId, to: Driver, link: State<'_, Shared>) -> Result<(), String> {
+    link.lock().feed.hand_over(robot, to)
+}
+
+/// The person sets something of the run or of what is in it.
+#[tauri::command(async)]
+fn change(change: Change, link: State<'_, Shared>) -> Result<(), String> {
+    link.lock().feed.change(&change)
+}
+
 /// Plays the scenario from its start again.
 #[tauri::command(async)]
 fn start_again(link: State<'_, Shared>) -> Result<(), String> {
     link.lock().feed.start_again()
+}
+
+/// Has the plots of this robot in each frame from now on, or none.
+#[tauri::command(async)]
+fn plot(robot: Option<RobotId>, link: State<'_, Shared>) -> Result<(), String> {
+    link.lock().feed.plot(robot)
+}
+
+/// Runs the run so far again without the window, and compares the two.
+#[tauri::command(async)]
+fn compare(link: State<'_, Shared>) -> Result<(), String> {
+    link.lock().feed.compare()
 }
 
 /// Keeps the recording of this run.
@@ -91,6 +119,7 @@ fn keep_time(link: &Shared) {
         let gone = i64::try_from((now - before).as_nanos()).unwrap_or(i64::MAX);
         before = now;
         let mut link = link.lock();
+        while now.elapsed() < SLICE && link.feed.catch_up(50) {}
         // Both go through the one channel, which keeps their order.
         let message = match link.feed.pass(Duration::from_nanos(gone)) {
             Some(Message::Stage(text)) => InvokeResponseBody::Json(text),
@@ -121,7 +150,11 @@ fn main() {
         open,
         drawn,
         tell,
+        hand_over,
+        change,
         start_again,
+        compare,
+        plot,
         keep
     ]);
     app.setup(move |_| {
@@ -135,7 +168,7 @@ fn main() {
         if let RunEvent::Exit = event
             && let Some(run) = last.lock().feed.run()
         {
-            run.close();
+            run.end();
         }
     });
 }

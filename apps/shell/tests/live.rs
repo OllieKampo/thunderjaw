@@ -5,7 +5,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use thunderjaw_core::{Action, ClockCommand, Command, Duration, Rng, RobotId};
+use thunderjaw_core::{ClockCommand, Command, Duration, Rng};
 use thunderjaw_shell::{Live, State};
 use thunderjaw_sim::{Keep, Replay, Run, Scenario};
 
@@ -165,7 +165,7 @@ fn a_recording_of_a_run_that_was_stopped_is_whole_as_far_as_it_goes() {
     let ahead = clock(ClockCommand::Advance(Duration::from_millis(5_500)));
     for stop in [
         |live: &mut Live| live.start_again().unwrap(),
-        |live: &mut Live| live.close(),
+        |live: &mut Live| live.end(),
     ] {
         live.tell(&ahead).unwrap();
         live.pass(Duration::ZERO);
@@ -219,23 +219,13 @@ fn what_is_wrong_with_a_file_is_told_with_its_path() {
 }
 
 #[test]
-fn what_it_cannot_do_is_refused_and_changes_nothing() {
+fn a_command_that_makes_no_sense_is_refused_and_changes_nothing() {
     let mut live = route();
     live.frame(1);
-    let (robot, action) = (RobotId(0), Action::Stop);
-    for (command, why) in [
-        (
-            clock(ClockCommand::Speed(0.0)),
-            "number 1 of `speed` is 0, and must be above zero",
-        ),
-        (
-            Command::Robot { robot, action },
-            "the window cannot drive a robot yet",
-        ),
-    ] {
-        assert_eq!(live.tell(&command).unwrap_err().to_string(), why);
-        assert!(!live.changed());
-    }
+    let refused = live.tell(&clock(ClockCommand::Speed(0.0))).unwrap_err();
+    let why = "number 1 of `speed` is 0, and must be above zero";
+    assert_eq!(refused.to_string(), why);
+    assert!(!live.changed());
 }
 
 #[test]
