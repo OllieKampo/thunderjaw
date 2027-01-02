@@ -82,9 +82,12 @@ class Drawn extends Group {
     for (const part of robot.body) {
       this.body.add(outline(part, paint.body));
     }
-    this.size = new Box3().setFromObject(this.body).getSize(new Vector3());
+    const box = new Box3().setFromObject(this.body);
+    this.size = box.getSize(new Vector3());
     this.arrow = new Mesh(arrowhead(), paint.others);
     this.arrow.scale.copy(this.size);
+    // A car's own frame is at its rear axle, and not in its middle.
+    box.getCenter(this.arrow.position).setZ(0);
     this.frames.add(new Axes(0.9 * this.size.x, paint.frame));
     for (const { at } of sensors) {
       const frame = new Group().add(new Axes(0.3 * this.size.x, paint.frame));

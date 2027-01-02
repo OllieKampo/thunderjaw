@@ -70,7 +70,7 @@ test("a solid that is turned is drawn turned", () => {
   expect(tip[1]).toBeCloseTo(2);
 });
 
-test("a robot is an arrowhead of its size, at its place, that points ahead", () => {
+test("a robot is an arrowhead as large as its body, where that is", () => {
   const scene = world();
   const { poses } = storedFrame();
   const arrows = [...seen(scene)].filter(
@@ -80,8 +80,13 @@ test("a robot is an arrowhead of its size, at its place, that points ahead", () 
   for (const [index, { body }] of storedStage().robots.entries()) {
     const arrow = arrows[index] as Mesh;
     const [x = 0, y = 0] = poses.slice(7 * index);
+    const yaw = storedFrame().robots[index]?.yaw ?? Number.NaN;
+    // The middle of a car is ahead of its frame.
+    const ahead = body[0]?.at[0] ?? Number.NaN;
+    expect(ahead).toBe(index === 1 ? 0.25 : 0);
     const at = arrow.localToWorld(new Vector3());
-    expect(Math.hypot(at.x - x, at.y - y)).toBeLessThan(1e-6);
+    expect(at.x).toBeCloseTo(x + ahead * Math.cos(yaw), 5);
+    expect(at.y).toBeCloseTo(y + ahead * Math.sin(yaw), 5);
 
     const shape = body[0]?.shape ?? { sphere: { radius: 0 } };
     const long =
@@ -93,7 +98,6 @@ test("a robot is an arrowhead of its size, at its place, that points ahead", () 
     const tip = arrow.localToWorld(new Vector3(0.5, 0, 0)).sub(at);
     expect(tip.length()).toBeCloseTo(long / 2);
     // Ahead is the way of its yaw, anticlockwise from x.
-    const yaw = storedFrame().robots[index]?.yaw ?? Number.NaN;
     expect(Math.atan2(tip.y, tip.x)).toBeCloseTo(yaw, 5);
   }
 });
