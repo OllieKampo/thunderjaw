@@ -40,7 +40,7 @@ Phases 2 to 5 left the sketches in four places without saying so. Phase 7 settle
 | 5. Faults: late and lost readings | Readings come as late as was set, never overtake each other, and go missing at the rate that was set. Switched off, a run is the same as one without faults. | `claude/project-thread-wxeo5x` | [#26](https://github.com/OllieKampo/thunderjaw/pull/26) | Done |
 | 6. Scenario files, scripts and pass conditions | A scenario comes back unchanged from its file. Each mistake that the sim page lists is refused with its place. The gate's scenario passes, and fails once a wall stands across its route. | `claude/project-thread-wxeo5x` | [#29](https://github.com/OllieKampo/thunderjaw/pull/29) | Done |
 | 7. Logs and the runner | One command runs a scenario, writes its log and answers pass or fail. The log runs again to the same end. A log that was cut off is said to be one. Two logs that differ are told apart at the right step. | `claude/project-thread-wxeo5x` | [#32](https://github.com/OllieKampo/thunderjaw/pull/32) | Done |
-| 8. The cross-platform check | G5's check holds in CI. | `claude/project-thread-wxeo5x` | | Done |
+| 8. The cross-platform check | G5's check holds in CI. | `claude/project-thread-wxeo5x` | [#33](https://github.com/OllieKampo/thunderjaw/pull/33) | Done |
 
 Two parts were less certain than the rest. Every sensor and collision rests on `parry3d`, which had never been tried on Windows or macOS: since phase 2 its answers are the same there to the last bit. And the order in which the parts of a step act decides what a log means, so changing what phase 3 settled would change every stored number.
 
