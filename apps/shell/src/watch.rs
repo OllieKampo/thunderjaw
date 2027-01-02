@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 
 use crate::fact;
 use serde::Serialize;
-use thunderjaw_core::{Point3, Reading, Stamped, Time, Transform3, Vector3};
+use thunderjaw_core::{Point3, Reading, RobotId, Stamped, Time, Transform3, Vector3};
 use thunderjaw_sim::{Result, Run, Scenario, SolidId};
 
 /// The way that something went, as points that lie apart.
@@ -59,7 +59,7 @@ pub(crate) struct Driven {
 /// A sensor and the last that came from it.
 #[derive(Clone, Debug)]
 pub(crate) struct Heard {
-    robot: usize,
+    robot: RobotId,
     /// Where it is on its robot.
     at: Transform3,
     /// It measures every so many steps.
@@ -68,6 +68,10 @@ pub(crate) struct Heard {
     places: VecDeque<(Time, Transform3)>,
     /// Its newest reading, and where it was then.
     pub(crate) last: Option<(Transform3, Stamped<Reading>)>,
+    /// The same as it is drawn, if it is a scan. It is worked out when it is
+    /// first asked for: in slow motion there are many frames for each scan,
+    /// and in fast motion many scans for each frame.
+    pub(crate) seen: Option<Scan>,
 }
 
 /// Something that happened to a robot.
@@ -103,8 +107,9 @@ impl Watch {
             collisions: 0,
         });
         // The simulation counts its sensors in this order.
-        let specs = (run.scenario().robots.iter().enumerate())
-            .flat_map(|(robot, spec)| spec.sensors.iter().map(move |sensor| (robot, sensor)));
+        let robots_by_id = run.simulation().robots().zip(&run.scenario().robots);
+        let specs = robots_by_id
+            .flat_map(|((robot, _), spec)| spec.sensors.iter().map(move |sensor| (robot, sensor)));
         let sensors = specs.map(|(robot, spec)| {
             Ok(Heard {
                 robot,
@@ -112,6 +117,7 @@ impl Watch {
                 every: clock.steps_between(spec.hz)?,
                 places: VecDeque::new(),
                 last: None,
+                seen: None,
             })
         });
         Ok(Self {
@@ -143,13 +149,14 @@ impl Watch {
             self.robots[robot].collisions += 1;
         }
 
-        let now: Vec<_> = poses(run).collect();
-        for (driven, pose) in self.robots.iter_mut().zip(&now) {
+        for (driven, pose) in self.robots.iter_mut().zip(poses(run)) {
             driven.trail.goes_to(pose.translation.into());
         }
         for sensor in &mut self.sensors {
-            if clock.steps() % sensor.every == 0 {
-                let place = now[sensor.robot] * sensor.at;
+            if clock.steps() % sensor.every == 0
+                && let Some(robot) = simulation.robot(sensor.robot)
+            {
+                let place = robot.state().pose * sensor.at;
                 sensor.places.push_back((clock.now(), place));
             }
         }
@@ -159,8 +166,18 @@ impl Watch {
             while let Some((time, place)) = sensor.places.pop_front() {
                 if time == reading.time {
                     sensor.last = Some((place, reading.clone()));
+                    sensor.seen = None;
                     break;
                 }
+            }
+        }
+    }
+
+    /// Makes the last scan of each lidar ready to be drawn.
+    pub(crate) fn see(&mut self) {
+        for (at, sensor) in self.sensors.iter_mut().enumerate() {
+            if sensor.seen.is_none() {
+                sensor.seen = sensor.scan(at);
             }
         }
     }
@@ -217,7 +234,7 @@ pub struct Scan {
 
 impl Heard {
     /// Where the beams of its last reading went, if that is a scan.
-    pub(crate) fn scan(&self, sensor: usize) -> Option<Scan> {
+    fn scan(&self, sensor: usize) -> Option<Scan> {
         let (place, reading) = self.last.as_ref()?;
         let Reading::Scan(scan) = &reading.value else {
             return None;

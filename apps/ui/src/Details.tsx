@@ -60,16 +60,12 @@ export function Details({ session, selected, fold }: Props) {
 }
 
 function World({ stage }: { stage: Stage }) {
-  const [from, to] = stage.bounds;
-  const size = to.map((end, axis) => formatSetting(end - (from[axis] ?? 0)));
-  const [x, y] = [0, 1].map((axis) => stage.origin[axis] ?? 0) as [number, number];
-  const middle = [0, 1].map((axis) => ((from[axis] ?? 0) + (to[axis] ?? 0)) / 2);
   return (
     <>
       <Row name="Shapes">{stage.solids.length}</Row>
       <Row name="Robots">{stage.robots.length}</Row>
-      <Row name="Size">{size.join(" × ")} m</Row>
-      <Row name="Middle">{formatPlace(x + (middle[0] ?? 0), y + (middle[1] ?? 0))}</Row>
+      <Row name="Size">{stage.size.map(formatSetting).join(" × ")} m</Row>
+      <Row name="Middle">{formatPlace(...stage.middle)}</Row>
     </>
   );
 }
@@ -102,7 +98,7 @@ function Robot({ session, stage, robot }: RobotProps) {
             <hr />
             <Row name="Place">{formatPlace(moving.place[0], moving.place[1])}</Row>
             <Row name="Heading">{formatTurn(moving.yaw)}</Row>
-            <Row name="Speed">{formatLive(Math.hypot(...moving.velocity))} m/s</Row>
+            <Row name="Speed">{formatLive(moving.speed)} m/s</Row>
             <Row name="Turn">{formatLive(moving.turn)} rad/s</Row>
             <Row name="Order">{moving.order ?? "none yet"}</Row>
             {moving.order && <Row name="Since">{formatTime(moving.since)}</Row>}

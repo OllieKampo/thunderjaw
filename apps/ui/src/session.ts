@@ -105,6 +105,11 @@ export class Session {
       this.#waiting = message;
       return;
     }
+    if ("again" in message) {
+      this.#stage = message.again;
+      this.#changed();
+      return;
+    }
     // A frame from before belongs to another stage.
     this.#frame = undefined;
     this.#waiting = undefined;
@@ -163,7 +168,8 @@ function inWords(problem: unknown): string {
 /**
  * One value of the newest frame, or of the session. Whoever calls this is
  * drawn again only when that value changes, so one that changes with every
- * frame belongs in a component of its own.
+ * frame belongs in a component of its own. A list or an object of a frame is
+ * another one each time.
  */
 export function useSession<T>(session: Session, pick: (session: Session) => T): T {
   return useSyncExternalStore(session.subscribe, () => pick(session));

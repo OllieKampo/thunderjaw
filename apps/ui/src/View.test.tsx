@@ -131,6 +131,21 @@ test("the robots are there from the first frame on", async () => {
   );
 });
 
+test("the route can come later, and the robots stay where they are", async () => {
+  const whole = storedStage();
+  const robots = whole.robots.map((robot) => ({ ...robot, route: [], marks: [] }));
+  await act(async () => send({ stage: { ...whole, robots } }));
+  send(storedBytes().buffer);
+  await screen();
+  const without = drawn.at(-1)?.things ?? 0;
+  const pose = () => document.querySelector("output")?.textContent;
+  const before = pose();
+  await act(async () => send({ again: whole }));
+  await screen();
+  expect(drawn.at(-1)?.things).toBeGreaterThan(without);
+  expect(pose()).toBe(before);
+});
+
 test("a layer that is off is neither drawn nor explained", async () => {
   send(storedBytes().buffer);
   await screen();

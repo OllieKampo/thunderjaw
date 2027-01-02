@@ -26,12 +26,28 @@ pub struct Feed {
 /// before it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Message {
-    /// What stands still, or why there is nothing to see, as JSON:
-    /// `{"stage": ...}` with a [`Stage`](crate::Stage), or
+    /// What stands still, or why there is nothing to see, as JSON. It is
+    /// `{"stage": ...}` with a [`Stage`](crate::Stage) at first, `{"again":
+    /// ...}` with all of the same one when its route is found only later, or
     /// `{"refused": "..."}`.
     Stage(String),
     /// A packed [`Frame`](crate::Frame).
     Frame(Vec<u8>),
+}
+
+/// What the window looks at.
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Looks<'a> {
+    Stage(&'a crate::Stage),
+    Again(&'a crate::Stage),
+    Refused(&'a str),
+}
+
+impl Looks<'_> {
+    fn message(&self) -> Message {
+        Message::Stage(serde_json::to_string(self).expect("it is plain data"))
+    }
 }
 
 impl Feed {
@@ -95,26 +111,24 @@ impl Feed {
     /// if there is something new and the window can take it. No time passes
     /// before the window knows what it looks at.
     pub fn pass(&mut self, gone: Duration) -> Option<Message> {
-        #[derive(Serialize)]
-        #[serde(rename_all = "snake_case")]
-        enum Looks<'a> {
-            Stage(&'a crate::Stage),
-            Refused(&'a str),
-        }
         if !self.open {
             return None;
         }
-        if !self.is_set {
-            self.is_set = true;
-            let looks = match &self.run {
-                Ok(run) => Looks::Stage(run.stage()),
-                Err(why) => Looks::Refused(why),
-            };
-            let text = serde_json::to_string(&looks).expect("it is plain data");
-            return Some(Message::Stage(text));
+        let is_first = !self.is_set;
+        self.is_set = true;
+        let run = match &mut self.run {
+            Ok(run) => run,
+            Err(why) => return is_first.then(|| Looks::Refused(why).message()),
+        };
+        if !is_first {
+            run.pass(gone);
         }
-        let run = self.run.as_mut().ok()?;
-        run.pass(gone);
+        let is_found = run.find_route();
+        if is_first {
+            return Some(Looks::Stage(run.stage()).message());
+        } else if is_found {
+            return Some(Looks::Again(run.stage()).message());
+        }
         if run.changed() && self.flow.may_send() {
             let number = self.flow.send();
             Some(Message::Frame(run.frame(number).pack()))
@@ -127,14 +141,22 @@ impl Feed {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ahead::{Ahead, Ways};
     use thunderjaw_core::ClockCommand;
     use thunderjaw_sim::Scenario;
 
     const STEP: Duration = Duration::from_millis(2);
 
     /// Ten seconds on an empty floor.
+    fn live() -> Live {
+        let mut live = Live::new("empty", Scenario::default()).unwrap();
+        // It would come whenever it is found.
+        live.wait_for_route();
+        live
+    }
+
     fn feed() -> Feed {
-        Feed::new(Ok(Live::new("empty", Scenario::default()).unwrap()))
+        Feed::new(Ok(live()))
     }
 
     /// Opens the window and takes the stage, which comes first.
@@ -171,6 +193,31 @@ mod tests {
         // Time went on all the while, and the frame shows where it is now.
         assert_eq!(read(feed.pass(STEP)), (3, 13));
         assert_eq!(feed.pass(STEP), None);
+    }
+
+    #[test]
+    fn a_route_that_is_found_late_comes_once_and_stops_nothing() {
+        let (found, ways) = std::sync::mpsc::channel();
+        let mut live = live();
+        live.ahead = Ahead::of(ways);
+        let mut feed = Feed::new(Ok(live));
+        open(&mut feed);
+        assert_eq!(read(feed.pass(STEP)), (1, 1));
+        let (trails, marks) = (Vec::new(), Vec::new());
+        found.send(Ways { trails, marks }).unwrap();
+        feed.drawn(1);
+        let mut came = Vec::new();
+        while came.is_empty() {
+            match feed.pass(Duration::ZERO) {
+                Some(Message::Stage(text)) => came.push(text),
+                _ => std::thread::yield_now(),
+            }
+        }
+        assert!(
+            came[0].starts_with(r#"{"again":{"name":"empty""#),
+            "{came:?}"
+        );
+        assert_eq!(read(feed.pass(STEP)), (2, 2));
     }
 
     #[test]

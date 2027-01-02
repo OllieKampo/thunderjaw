@@ -18,6 +18,10 @@ export interface Stage {
   origin: Triple;
   /** The corners of the box that holds all there is to see. */
   bounds: [Triple, Triple];
+  /** How long, wide and high that box is. */
+  size: Triple;
+  /** The middle of its floor, in the world and not from `origin`. */
+  middle: [number, number];
   solids: Part[];
   robots: Robot[];
   sensors: Sensor[];
@@ -47,7 +51,7 @@ export interface Robot {
   kind: string;
   body: Part[];
   facts: Fact[];
-  /** The way that the script takes it. */
+  /** The way that the script takes it, once Rust has found it. */
   route: Triple[];
   /** Where it is on that way as each of its orders comes. */
   marks: Triple[];
@@ -58,6 +62,7 @@ export interface Sensor {
   /** The robot that it is on, by its place in the list. */
   robot: number;
   kind: string;
+  /** How many readings it gives a second. */
   hz: number;
   at: Place;
   facts: Fact[];
@@ -86,5 +91,8 @@ export interface Condition {
   when: "at_end" | "always" | "once";
 }
 
-/** What the window looks at, or why there is nothing to see. */
-export type Looks = { stage: Stage } | { refused: string };
+/**
+ * What the window looks at, the same once more with more in it, or why there
+ * is nothing to see.
+ */
+export type Looks = { stage: Stage } | { again: Stage } | { refused: string };

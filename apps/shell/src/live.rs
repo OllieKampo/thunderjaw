@@ -3,12 +3,11 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::frame::{Decided, Moving, Read, Standing, State, Values};
+use crate::frame::{Judged, Moving, Read, State, Values};
 use crate::watch::{self, Watch};
-use crate::{Frame, Stage, Tape, fact};
+use crate::{Frame, Stage, Tape, ahead::Ahead, fact};
 use thunderjaw_core::{ClockCommand, Command, Duration};
-use thunderjaw_sim::{BodyState, Check, CheckResult, Measure, Measured, When};
-use thunderjaw_sim::{Error, Keep, Pacer, Result, Run, Scenario};
+use thunderjaw_sim::{BodyState, Error, Keep, Pacer, Result, Run, Scenario};
 
 /// A run of a scenario, at the pace of whoever watches it.
 ///
@@ -17,6 +16,7 @@ use thunderjaw_sim::{Error, Keep, Pacer, Result, Run, Scenario};
 /// [`keep`](Self::keep) makes a recording of it at any time.
 pub struct Live {
     stage: Stage,
+    pub(crate) ahead: Ahead,
     run: Run,
     watch: Watch,
     tape: Tape,
@@ -38,6 +38,7 @@ impl Live {
         let (run, tape) = start(scenario)?;
         Ok(Self {
             stage: Stage::new(name, &run)?,
+            ahead: Ahead::start(run.scenario())?,
             watch: Watch::new(&run)?,
             run,
             tape,
@@ -47,10 +48,23 @@ impl Live {
         })
     }
 
-    /// The scenario in this file, by the file's name.
+    /// The scenario in this file, by the file's name. What is wrong with it is
+    /// told with its path.
     pub fn open(path: &Path) -> Result<Self> {
         let name = path.file_stem().unwrap_or_default().to_string_lossy();
-        Self::new(&name, Scenario::load(path)?)
+        // What this refuses has the path already.
+        let scenario = Scenario::load(path)?;
+        Self::new(&name, scenario).map_err(|error| Error::In {
+            place: path.display().to_string(),
+            error: Box::new(error),
+        })
+    }
+
+    /// The scenario behind the gate of release 0.2.0, for a window that was
+    /// given no file, until it can open one.
+    pub fn built_in() -> Result<Self> {
+        let text = include_str!("../../../scenarios/route.toml");
+        Self::new("route", Scenario::from_toml(text)?)
     }
 
     /// Notes that this much real time has gone, and makes the steps that are
@@ -163,6 +177,26 @@ impl Live {
         self.changed
     }
 
+    /// Puts the scripted route into the [`stage`](Self::stage) as soon as it is
+    /// found, and then says once that the stage is another one. It is looked
+    /// for beside the run, for with many robots it can take a while.
+    pub fn find_route(&mut self) -> bool {
+        self.take_route(false)
+    }
+
+    /// The same, but waits until the route is found.
+    pub fn wait_for_route(&mut self) -> bool {
+        self.take_route(true)
+    }
+
+    fn take_route(&mut self, wait: bool) -> bool {
+        let found = self.ahead.take(wait);
+        if let Some(ways) = &found {
+            self.stage.goes(ways);
+        }
+        found.is_some()
+    }
+
     /// What stands still, for a window that has not seen it.
     pub fn stage(&self) -> &Stage {
         &self.stage
@@ -171,6 +205,7 @@ impl Live {
     /// What there is to see now, as the frame of this number.
     pub fn frame(&mut self, number: u64) -> Frame<'_> {
         self.changed = false;
+        self.watch.see();
         let (simulation, watch) = (self.run.simulation(), &self.watch);
         let sensors = watch.sensors.iter().map(|sensor| {
             let (_, reading) = sensor.last.as_ref()?;
@@ -188,11 +223,11 @@ impl Live {
             robots: self.robots(),
             sensors: sensors.collect(),
             checks: self.checks(),
+            given: self.run.orders_given(),
             events: watch.events.iter().cloned().collect(),
             recording: self.tape.kept_in().map(|path| path.display().to_string()),
             problem: self.problem(),
         };
-        let scans = watch.sensors.iter().enumerate();
         Frame {
             values,
             origin: self.stage.origin.into(),
@@ -200,7 +235,9 @@ impl Live {
             paths: (watch.robots.iter())
                 .map(|robot| robot.trail.points())
                 .collect(),
-            scans: scans.filter_map(|(at, sensor)| sensor.scan(at)).collect(),
+            scans: (watch.sensors.iter())
+                .filter_map(|sensor| sensor.seen.as_ref())
+                .collect(),
         }
     }
 
@@ -231,7 +268,7 @@ impl Live {
             Some(Moving {
                 place: pose.translation.into(),
                 yaw: pose.to_planar().angle,
-                velocity: [twist.linear.x, twist.linear.y],
+                speed: twist.linear.norm(),
                 turn: twist.angular.z,
                 order,
                 since: since.map_or(0.0, fact::seconds),
@@ -241,47 +278,15 @@ impl Live {
         robots.collect()
     }
 
-    fn checks(&self) -> Vec<Standing> {
-        let (checks, results) = (&self.run.scenario().pass, self.run.verdict().results);
-        let standing = |(check, result): (&Check, CheckResult)| Standing {
-            is: decided(check, &result, self.run.is_over()),
+    fn checks(&self) -> Vec<Judged> {
+        let results = self.run.verdict().results.into_iter();
+        let standings = self.run.standings();
+        let judged = results.zip(standings).map(|(result, is)| Judged {
+            is,
             value: result.decided_by.map(|measured| measured.value),
-            // The words of the runner's own answer, after the name.
-            answer: self.run.is_over().then(|| {
-                let line = result.to_string();
-                let name = format!("{}: ", result.name);
-                line.split_once(&name)
-                    .map_or(line.clone(), |(_, answer)| answer.to_owned())
-            }),
-        };
-        checks.iter().zip(results).map(standing).collect()
-    }
-}
-
-/// Whether a condition can still turn out the other way.
-fn decided(check: &Check, result: &CheckResult, is_over: bool) -> Decided {
-    let Some(Measured { value, .. }) = result.decided_by else {
-        return if is_over {
-            Decided::Failed
-        } else {
-            Decided::Open
-        };
-    };
-    // Collisions are counted, and a count only goes up.
-    let is_count = matches!(check.measure, Measure::Collisions { .. });
-    let is_too_low = check.at_least.is_some_and(|least| value < least);
-    match (result.passed, check.when) {
-        (true, _) if is_over => Decided::Passed,
-        (false, _) if is_over => Decided::Failed,
-        (true, When::Once) => Decided::Passed,
-        (true, When::Always) => Decided::SoFar,
-        (true, When::AtEnd) if is_count => match check.at_most {
-            Some(_) => Decided::SoFar,
-            None => Decided::Passed,
-        },
-        (false, When::Always) => Decided::Failed,
-        (false, When::AtEnd | When::Once) if is_count && !is_too_low => Decided::Failed,
-        _ => Decided::Open,
+            answer: self.run.is_over().then(|| result.reason()),
+        });
+        judged.collect()
     }
 }
 

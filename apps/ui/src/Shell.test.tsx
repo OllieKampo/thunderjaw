@@ -252,9 +252,29 @@ test("the values are those of what is selected", async () => {
   await pick("gps GPS, 2 Hz");
   expect(values()).toMatchObject({ Sensor: "gps", On: "platform", Rate: "2 Hz" });
   await pick("World 4 shapes");
-  expect(values()).toMatchObject({ Shapes: "4", Robots: "3" });
+  expect(values()).toMatchObject({
+    Shapes: "4",
+    Robots: "3",
+    Size: "5 × 6.21 × 1.5 m",
+    Middle: "5000.60, -3999.89 m",
+  });
   // The run is there whatever is selected.
   expect(values()).toMatchObject({ Seed: "18446744073709551615", Length: "4 s" });
+});
+
+test("what goes wrong in the run is told, and what was refused before it", async () => {
+  const problem = "the recording was cut off: the disk is full";
+  rust.send(1, 5, "running", { problem });
+  await screen();
+  expect(text(".problem")).toBe(problem);
+  rust.send(2, 6, "broken", { problem: "a robot goes too far" });
+  await screen();
+  expect(text(".problem")).toBe("a robot goes too far");
+  expect(text(".top .badge")).toBe("Stopped");
+  expect(button("Pause").disabled).toBe(true);
+  rust.refuse = "the folder cannot be made";
+  await press("Record this run, from its start");
+  expect(text(".problem")).toBe("the folder cannot be made");
 });
 
 test("a side folds away and comes back", async () => {
@@ -269,13 +289,13 @@ test("a side folds away and comes back", async () => {
 test("the script shows the order that was given last", async () => {
   const given = () => texts(".script [aria-current] .order");
   expect(given()).toEqual([]);
-  // At exactly 1 s the order of that moment is still to come.
-  rust.send(1, 500, "running");
+  rust.send(1, 5, "running", { given: 0 });
+  await screen();
+  expect(given()).toEqual([]);
+  // Rust says how many were, whatever the time is.
+  rust.send(2, 5, "running", { given: 2 });
   await screen();
   expect(given()).toEqual(["0.2 m/s, sideways 0.4 m/s"]);
-  rust.send(2, 501, "running");
-  await screen();
-  expect(given()).toEqual(["0.5 m/s, turn 0.3 rad/s"]);
 });
 
 test("each condition shows how it stands, and at the end the runner's words", async () => {

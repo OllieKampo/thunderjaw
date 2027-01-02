@@ -26,7 +26,7 @@ test("a count and a length read as in the drawing", () => {
 });
 
 test("a pose has its angle in degrees too, and no zero below zero", () => {
-  const moving = { velocity: [0, 0], turn: 0, order: null, since: 0, collisions: 0 };
+  const moving = { speed: 0, turn: 0, order: null, since: 0, collisions: 0 };
   expect(formatPose({ place: [11.9, -0.001, 0], yaw: 1.47, ...moving } as Moving)).toBe(
     "x 11.90 m · y 0.00 m · yaw 1.47 rad (84°)",
   );

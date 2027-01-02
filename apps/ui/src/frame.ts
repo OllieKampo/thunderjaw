@@ -31,6 +31,8 @@ interface Values {
   /** The last that came from each sensor. */
   sensors: ({ time: number; facts: Fact[] } | null)[];
   checks: Standing[];
+  /** How many lines of the script were given out. */
+  given: number;
   /** The newest of what happened, the last of it at the end. */
   events: { time: number; robot: number; what: string }[];
   /** The file that this run is recorded in. */
@@ -42,8 +44,8 @@ interface Values {
 export interface Moving {
   place: Triple;
   yaw: number;
-  /** Ahead and to its left. */
-  velocity: [number, number];
+  /** Whichever way it goes. */
+  speed: number;
   turn: number;
   order: string | null;
   since: number;

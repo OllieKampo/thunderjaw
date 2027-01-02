@@ -5,9 +5,9 @@ use std::fs;
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
-use thunderjaw_core::{Duration, LaserScan, Point3, Time, Transform3};
-use thunderjaw_shell::{Decided, Frame, Live, State};
-use thunderjaw_sim::{Run, Scenario};
+use thunderjaw_core::{Duration, LaserScan, Point3, Time, Transform3, Vector3};
+use thunderjaw_shell::{Frame, Live, State};
+use thunderjaw_sim::{Run, Scenario, Standing};
 
 fn stored(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -17,13 +17,23 @@ fn stored(name: &str) -> PathBuf {
 
 /// Something of everything.
 fn example() -> Live {
-    Live::open(&stored("example.toml")).unwrap()
+    let mut live = Live::open(&stored("example.toml")).unwrap();
+    assert!(live.wait_for_route());
+    live
 }
 
 /// The same run without anything around it, which is what the other is held
 /// to.
 fn truth() -> Run {
     Run::new(Scenario::load(stored("example.toml")).unwrap()).unwrap()
+}
+
+/// Where each robot is.
+fn poses(run: &Run) -> Vec<Transform3> {
+    let simulation = run.simulation();
+    let robots = simulation.robots();
+    let robots = robots.map(|(id, _)| simulation.robot(id).unwrap());
+    robots.map(|robot| robot.state().pose).collect()
 }
 
 /// Goes ahead by whole steps.
@@ -87,6 +97,11 @@ fn everything_is_drawn_where_the_simulation_has_it() {
 
     // Where the lidar was at each time, and when its last scan was taken.
     let (mut places, mut scanned) = (Vec::<(Time, Transform3)>::new(), None);
+    // Every place where each robot was.
+    let mut ways: Vec<_> = poses(&truth)
+        .iter()
+        .map(|pose| vec![pose.translation])
+        .collect();
     for number in 1..=200 {
         live.pass(Duration::from_millis(20));
         for _ in 0..10 {
@@ -96,16 +111,15 @@ fn everything_is_drawn_where_the_simulation_has_it() {
                 .last()
                 .map(|scan| scan.time)
                 .or(scanned);
-            let (id, _) = truth.simulation().robots().next().unwrap();
-            let rover = truth.simulation().robot(id).unwrap().state().pose;
-            places.push((truth.simulation().clock().now(), rover * mount));
+            let now = poses(&truth);
+            places.push((truth.simulation().clock().now(), now[0] * mount));
+            for (way, pose) in ways.iter_mut().zip(now) {
+                way.push(pose.translation);
+            }
         }
 
         let mut packed = Packed::new(&live.frame(number));
-        let robots = truth.simulation().robots();
-        let robots: Vec<_> = robots
-            .map(|(id, _)| truth.simulation().robot(id).unwrap().state().pose)
-            .collect();
+        let robots = poses(&truth);
         let poses: Vec<_> = packed.drawn.drain(..21).collect();
         for (drawn, pose) in poses.chunks(7).zip(&robots) {
             let place = origin + Point3::new(drawn[0], drawn[1], drawn[2]).coords;
@@ -121,6 +135,12 @@ fn everything_is_drawn_where_the_simulation_has_it() {
             let start = truth.scenario().robots[which].start.transform();
             assert!((first - start.translation).norm() < CLOSE);
             assert!((last - robot.translation).norm() < CLOSE);
+            // In between it goes from one place to a later one.
+            let mut way = &ways[which][..];
+            for point in &path {
+                let is_it = |place: &Vector3<f64>| (point.coords - place).norm() < CLOSE;
+                way = &way[way.iter().position(is_it).expect("it was there")..];
+            }
         }
 
         let scans = packed.text["counts"]["scans"].as_array().unwrap().len();
@@ -156,6 +176,10 @@ fn everything_is_drawn_where_the_simulation_has_it() {
         assert_eq!(part.shape, solid.shape);
         let place = origin + Point3::new(part.at[0], part.at[1], part.at[2]).coords;
         assert!((place.coords - solid.at.translation).norm() < 1e-9);
+        let turn: [f64; 4] = solid.at.rotation.coords.into();
+        for (one, other) in part.at[3..].iter().zip(turn) {
+            assert!((one - other).abs() < 1e-12);
+        }
     }
     let lidar = &stage.sensors[1];
     assert_eq!((&*lidar.name, lidar.robot), ("lidar", 0));
@@ -200,7 +224,7 @@ fn the_values_are_those_of_the_simulation() {
         let state = simulation.robot(id).unwrap().state();
         assert_eq!(robot.place, <[f64; 3]>::from(state.pose.translation));
         assert!((robot.yaw - state.pose.to_planar().angle).abs() < 1e-12);
-        assert_eq!(robot.velocity[0], state.twist.linear.x);
+        assert_eq!(robot.speed, state.twist.linear.norm());
         assert_eq!(robot.turn, state.twist.angular.z);
     }
     let rover = &values.robots[0];
@@ -220,7 +244,7 @@ fn the_values_are_those_of_the_simulation() {
 
 #[test]
 fn a_condition_ends_in_the_words_of_the_runner() {
-    use Decided::{Failed, Open, Passed, SoFar};
+    use Standing::{Failed, Open, Passed, SoFar};
     let mut live = example();
     let mut seen = vec![Vec::new(); 5];
     let mut look = |live: &mut Live| {
@@ -256,6 +280,53 @@ fn a_condition_ends_in_the_words_of_the_runner() {
         let told = standing.answer.as_ref().unwrap();
         assert!(line.ends_with(&format!("{}: {told}", check.name)), "{line}");
     }
+}
+
+/// Steps of 5 ms, which no 30 Hz and no order after 12 ms fits.
+#[test]
+fn what_does_not_fit_the_steps_is_shown_as_it_is() {
+    let scenario = Scenario::from_toml(
+        r#"
+        format = 1
+        step = 0.005
+        duration = 10.0
+
+        [[robots]]
+        name = "rover"
+        model = { diff_drive = {} }
+
+        [[robots.sensors]]
+        name = "wheels"
+        sensor = { wheel_odometry = {} }
+        hz = 30.0
+
+        [[script]]
+        time = 0.012
+        robot = "rover"
+        order = { velocity = { forward = 0.5 } }
+        "#,
+    )
+    .unwrap();
+    let mut live = Live::new("rates", scenario).unwrap();
+    let given = [0, 0, 0, 1, 1].map(|given| {
+        live.pass(Duration::from_millis(5));
+        let values = live.frame(1).values;
+        assert_eq!(values.robots[0].order.is_some(), given == 1);
+        assert_eq!(values.given, given, "at {} s", values.time);
+    });
+    assert_eq!(given.len(), 5);
+
+    let (mut count, mut last) = (0, None);
+    while !live.has_ended() {
+        live.pass(Duration::from_millis(5));
+        let values = live.frame(1).values;
+        let time = values.sensors[0].as_ref().map(|read| read.time);
+        count += u32::from(time != last);
+        last = time;
+    }
+    let hz = live.stage().sensors[0].hz;
+    assert!((f64::from(count) / 10.0 - hz).abs() < 0.1, "{count}, {hz}");
+    assert!((hz - 1.0 / 0.035).abs() < 1e-9);
 }
 
 #[test]

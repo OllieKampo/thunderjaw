@@ -49,10 +49,7 @@ interface Props {
 }
 
 function Script({ session, stage: { script, robots } }: Props) {
-  // An order is given in the step that begins at its time.
-  const given = useSession(session, ({ frame }) =>
-    script.findLastIndex(({ time }) => time < (frame?.time ?? 0)),
-  );
+  const given = useSession(session, ({ frame }) => frame?.given ?? 0);
   return (
     <div>
       <table>
@@ -68,7 +65,7 @@ function Script({ session, stage: { script, robots } }: Props) {
             <tr
               // biome-ignore lint/suspicious/noArrayIndexKey: two lines can be the same, and none moves
               key={line}
-              aria-current={line === given ? "step" : undefined}
+              aria-current={line === given - 1 ? "step" : undefined}
             >
               <th scope="row">{formatTime(time)}</th>
               <td className="order">{order}</td>

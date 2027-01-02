@@ -37,21 +37,7 @@ impl Tape {
         if let Some(path) = &inner.kept_in {
             return Ok(path.clone());
         }
-        let about = |error: io::Error, path: &Path| {
-            io::Error::new(error.kind(), format!("{}: {error}", path.display()))
-        };
-        fs::create_dir_all(folder).map_err(|error| about(error, folder))?;
-        let mut number = 1;
-        let (path, mut file) = loop {
-            let path = folder.join(format!("{name}-{number}.tjlog"));
-            match File::create_new(&path) {
-                Ok(file) => break (path, file),
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => number += 1,
-                Err(error) => return Err(about(error, &path)),
-            }
-        };
-        file.write_all(&inner.bytes)
-            .map_err(|error| about(error, &path))?;
+        let (path, file) = new_file(folder, name, |file| file.write_all(&inner.bytes))?;
         inner.file = (!inner.is_whole).then_some(file);
         inner.kept_in = Some(path.clone());
         Ok(path)
@@ -84,6 +70,37 @@ impl Tape {
     }
 }
 
+/// Makes the file of this name with the first number that is free, and begins
+/// it. If that fails, nothing of it stays. What goes wrong is told with the
+/// path.
+fn new_file(
+    folder: &Path,
+    name: &str,
+    begin: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<(PathBuf, File)> {
+    let about = |error: io::Error, path: &Path| {
+        io::Error::new(error.kind(), format!("{}: {error}", path.display()))
+    };
+    fs::create_dir_all(folder).map_err(|error| about(error, folder))?;
+    let mut number = 1;
+    let (path, mut file) = loop {
+        let path = folder.join(format!("{name}-{number}.tjlog"));
+        match File::create_new(&path) {
+            Ok(file) => break (path, file),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => number += 1,
+            Err(error) => return Err(about(error, &path)),
+        }
+    };
+    if let Err(error) = begin(&mut file) {
+        // Windows removes no file that is open. If it cannot be removed, the
+        // first error is still the one to tell.
+        drop(file);
+        _ = fs::remove_file(&path);
+        return Err(about(error, &path));
+    }
+    Ok((path, file))
+}
+
 /// A file that cannot be written is no reason to stop the run, so this never
 /// fails. [`Tape::problem`] says what happened.
 impl Write for Tape {
@@ -101,5 +118,55 @@ impl Write for Tape {
 
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder(name: &str) -> PathBuf {
+        // Cargo gives a folder only to the tests outside `src`.
+        let folder = std::env::temp_dir().join(format!("thunderjaw-{name}-{}", std::process::id()));
+        _ = fs::remove_dir_all(&folder);
+        folder
+    }
+
+    #[test]
+    fn a_recording_that_cannot_be_begun_leaves_no_file() {
+        let folder = folder("begun");
+        let full = |file: &mut File| {
+            file.write_all(b"the first half")?;
+            Err(io::Error::other("the disk is full"))
+        };
+        for _ in 0..2 {
+            let error = new_file(&folder, "route", full).unwrap_err().to_string();
+            let path = folder.join("route-1.tjlog").display().to_string();
+            assert_eq!(error, format!("{path}: the disk is full"));
+            assert_eq!(fs::read_dir(&folder).unwrap().count(), 0);
+        }
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_file_that_takes_no_more_is_told_of_and_memory_has_it_all() {
+        let folder = folder("no-more");
+        let mut tape = Tape::default();
+        tape.write_all(b"one ").unwrap();
+        let path = tape.keep(&folder, "route").unwrap();
+        assert_eq!(tape.problem(), None);
+        // One that is open only to be read refuses what is written to it.
+        tape.lock().file = Some(File::open(&path).unwrap());
+        for part in [b"two ", b"four"] {
+            tape.write_all(part).unwrap();
+            let problem = tape.problem().unwrap();
+            assert!(
+                problem.starts_with("the recording was cut off: "),
+                "{problem}"
+            );
+        }
+        assert_eq!(tape.bytes(), b"one two four");
+        assert_eq!(fs::read(&path).unwrap(), b"one ");
+        fs::remove_dir_all(folder).unwrap();
     }
 }

@@ -198,6 +198,27 @@ fn a_folder_that_cannot_be_is_said_by_name() {
 }
 
 #[test]
+fn what_is_wrong_with_a_file_is_told_with_its_path() {
+    let folder = folder("wrong");
+    fs::create_dir_all(&folder).unwrap();
+    // The reason has the name of this one in it too.
+    let path = folder.join("rover");
+    let robot = "[[robots]]\nname = \"rover\"\nmodel = { diff_drive = {} }\n";
+    let script = "[[script]]\ntime = 0.0\nrobot = \"rovr\"\norder = \"stop\"\n";
+    for (text, why) in [
+        (format!("format = 1\n{robot}{script}"), "`rovr`"),
+        ("format = 1\nduraton = 3.0\n".to_owned(), "line 2"),
+    ] {
+        fs::write(&path, text).unwrap();
+        let told = Live::open(&path).err().unwrap().to_string();
+        let start = format!("{}: ", path.display());
+        assert_eq!(told.matches(&start).count(), 1, "{told}");
+        assert!(told.starts_with(&start) && told.contains(why), "{told}");
+    }
+    assert!(Live::built_in().is_ok());
+}
+
+#[test]
 fn what_it_cannot_do_is_refused_and_changes_nothing() {
     let mut live = route();
     live.frame(1);

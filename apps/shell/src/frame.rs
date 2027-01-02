@@ -6,6 +6,7 @@ use crate::stage::placed;
 use crate::watch::Scan;
 use serde::Serialize;
 use thunderjaw_core::{Point3, Transform3};
+use thunderjaw_sim::Standing;
 
 /// What changes while a scenario is played, at one moment. What stands still
 /// is in the [`Stage`](crate::Stage).
@@ -37,7 +38,7 @@ pub struct Frame<'a> {
     /// The way that each robot went. It is drawn on to where the robot is.
     pub paths: Vec<&'a [Point3<f64>]>,
     /// What each lidar saw last.
-    pub scans: Vec<Scan>,
+    pub scans: Vec<&'a Scan>,
 }
 
 /// What is read at one moment. Times are in seconds since the start.
@@ -59,7 +60,9 @@ pub struct Values {
     /// The last that came from each sensor. None before the first.
     pub sensors: Vec<Option<Read>>,
     /// How each condition of the scenario stands.
-    pub checks: Vec<Standing>,
+    pub checks: Vec<Judged>,
+    /// How many lines of the script were given out.
+    pub given: usize,
     /// The newest of what happened, the last of it at the end.
     pub events: Vec<Event>,
     /// Where the recording of this run is kept, if it is.
@@ -93,8 +96,8 @@ pub struct Moving {
     pub place: [f64; 3],
     /// Which way it faces, in radians.
     pub yaw: f64,
-    /// How fast it goes ahead and to its left, in m/s.
-    pub velocity: [f64; 2],
+    /// How fast it goes, whichever way, in m/s.
+    pub speed: f64,
     /// How fast it turns, in rad/s.
     pub turn: f64,
     /// Its last order, in words. None before the first.
@@ -116,27 +119,13 @@ pub struct Read {
 
 /// How a condition stands.
 #[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct Standing {
+pub struct Judged {
     /// Whether it is decided.
-    pub is: Decided,
+    pub is: Standing,
     /// The value that counts so far. None if nothing was measured yet.
     pub value: Option<f64>,
     /// What the runner says of it at the end, without its name.
     pub answer: Option<String>,
-}
-
-/// Whether it is decided that a condition is met.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Decided {
-    /// Nobody can say yet.
-    Open,
-    /// It is met, if it stays as it is.
-    SoFar,
-    /// It is met, whatever comes.
-    Passed,
-    /// It is not met, whatever comes.
-    Failed,
 }
 
 impl Frame<'_> {

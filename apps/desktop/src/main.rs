@@ -5,7 +5,7 @@
 // On Windows a release would open a console beside its window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::Instant;
@@ -13,7 +13,7 @@ use std::time::Instant;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, RunEvent, State};
 use thunderjaw_core::{Command, Duration};
-use thunderjaw_shell::{Feed, Live, Message, Scenario};
+use thunderjaw_shell::{Feed, Live, Message};
 
 /// How long the loop rests before it looks at the clock again. Shorter than
 /// any screen's picture, so that one is ready whenever the window asks.
@@ -106,28 +106,11 @@ fn keep_time(link: &Shared) {
     }
 }
 
-/// The run to show: of the scenario in this file, or without one of that
-/// behind the gate of release 0.2.0, until the window can open files.
-fn run(file: Option<&Path>) -> Result<Live, String> {
-    let run = match file {
-        Some(file) => Live::open(file),
-        None => Scenario::from_toml(include_str!("../../../scenarios/route.toml"))
-            .and_then(|scenario| Live::new("route", scenario)),
-    };
-    // Some of what is wrong with a file is told with its name, and the rest
-    // is not.
-    run.map_err(|why| match (why.to_string(), file) {
-        (why, Some(file)) if !why.contains(&*file.to_string_lossy()) => {
-            format!("{}: {why}", file.display())
-        }
-        (why, _) => why,
-    })
-}
-
 fn main() {
     let file = std::env::args_os().nth(1).map(PathBuf::from);
+    let run = file.map_or_else(Live::built_in, |file| Live::open(&file));
     let link = Shared(Arc::new(Mutex::new(Link {
-        feed: Feed::new(run(file.as_deref())),
+        feed: Feed::new(run.map_err(|why| why.to_string())),
         messages: None,
     })));
     let (clock, last) = (link.clone(), link.clone());
