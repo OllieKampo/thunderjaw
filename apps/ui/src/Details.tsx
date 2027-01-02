@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { Row, Section } from "./parts";
+import { Choice, Row, Section } from "./parts";
 import type { Selection } from "./SceneTree";
 import { type Session, useSession } from "./session";
-import type { Fact, Stage } from "./stage";
+import type { Driver, Fact, Stage } from "./stage";
 import {
   formatFact,
   formatLength,
@@ -54,8 +54,37 @@ export function Details({ session, selected, fold }: Props) {
         <Row name="Fixed step">{formatLength(stage.step)}</Row>
         <Row name="Length">{formatSetting(stage.duration)} s</Row>
         {recording && <Row name="Recording">{recording}</Row>}
+        <WhoDrives session={session} stage={stage} robot={robot} />
       </Section>
     </>
+  );
+}
+
+const DRIVERS: [Driver, string, string][] = [
+  ["script", "Script", "The orders of the scenario's script"],
+  ["person", "You, by the arrow keys", "The script's orders are left out"],
+];
+
+/** Hands the selected robot to the person, or back to the script. */
+function WhoDrives({ session, stage, robot }: RobotProps) {
+  const about = stage.robots[robot];
+  return (
+    about && (
+      <>
+        <h3>Who drives the {about.name}</h3>
+        <Choice
+          label="Who drives"
+          options={DRIVERS}
+          chosen={about.driver}
+          choose={(to) => session.handOver(robot, to)}
+        />
+        {about.driver === "person" && (
+          <p className="note">
+            It goes while you hold an arrow, and at full speed with Shift.
+          </p>
+        )}
+      </>
+    )
   );
 }
 

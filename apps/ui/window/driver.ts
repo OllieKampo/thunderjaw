@@ -37,6 +37,9 @@ const PATIENCE = 30_000;
 /** By which WebDriver names an element in its answers. */
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
 
+/** What WebDriver calls these keys. */
+const KEYS = { ArrowUp: "\uE013", ArrowLeft: "\uE012", Shift: "\uE008" };
+
 export class Driver {
   #app: ChildProcess;
   #address: string;
@@ -144,6 +147,21 @@ export class Driver {
       label,
       says,
     );
+  }
+
+  /** Presses a key down, and holds it until it is let go. */
+  hold(key: keyof typeof KEYS): Promise<void> {
+    return this.#key("keyDown", key);
+  }
+
+  letGo(key: keyof typeof KEYS): Promise<void> {
+    return this.#key("keyUp", key);
+  }
+
+  async #key(type: "keyDown" | "keyUp", key: keyof typeof KEYS): Promise<void> {
+    const actions = [{ type, value: KEYS[key] }];
+    const keyboard = { type: "key", id: "keyboard", actions };
+    await this.#ask("POST", `${this.#session}/actions`, { actions: [keyboard] });
   }
 
   /** A picture of what the window shows, as a PNG. */

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Frame } from "./frame";
 import { Shell } from "./Shell";
 import { type Command, type Link, Session } from "./session";
+import type { Driver, Stage } from "./stage";
 import { bytesWith, storedStage } from "./stored";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -12,7 +13,7 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 /** Rust's end of the link: what it was told, and a way to send a frame. */
 class Rust implements Link {
   drawnFrames: number[] = [];
-  told: (Command | "start again" | "keep")[] = [];
+  told: (Command | "start again" | "keep" | [number, Driver])[] = [];
   refuse: string | undefined;
   #send: Parameters<Link["open"]>[0] = () => {};
 
@@ -30,6 +31,9 @@ class Rust implements Link {
       throw this.refuse;
     }
   }
+  handOver(robot: number, to: Driver) {
+    return this.tell([robot, to]);
+  }
   startAgain() {
     return this.tell("start again");
   }
@@ -45,6 +49,13 @@ class Rust implements Link {
     changed: Partial<Frame> = {},
   ) {
     this.#send(bytesWith({ number, step, time: step * 0.002, state, ...changed }));
+  }
+
+  /** Sends the stage once more, after this was done to it. */
+  change(change: (stage: Stage) => void) {
+    const again = storedStage();
+    change(again);
+    this.#send({ again });
   }
 
   sendBytes(bytes: ArrayBuffer) {
@@ -296,6 +307,50 @@ test("the script shows the order that was given last", async () => {
   rust.send(2, 5, "running", { given: 2 });
   await screen();
   expect(given()).toEqual(["0.2 m/s, sideways 0.4 m/s"]);
+});
+
+test("the person takes over the robot that is selected, and gives it back", async () => {
+  await pick("car Ackermann steering");
+  expect(texts(".side.right h3")).toEqual(["Who drives the car"]);
+  const driver = () => text('[aria-label="Who drives"] [aria-pressed="true"]');
+  expect(driver()).toBe("Script");
+  expect(text(".status")).toContain("Orders from the script");
+  await press("You, by the arrow keys");
+  expect(rust.told).toEqual([[1, "person"]]);
+  // Nobody else drives until Rust says so.
+  expect(driver()).toBe("Script");
+  await act(async () =>
+    rust.change(({ robots, script }) => {
+      for (const robot of robots.slice(1, 2)) {
+        robot.driver = "person";
+      }
+      for (const line of script) {
+        line.leftOut = line.robot === 1;
+      }
+    }),
+  );
+  expect(driver()).toBe("You, by the arrow keys");
+  expect(text(".status")).toContain("Orders from you");
+  expect(text(".note")).toContain("Shift");
+  expect(texts(".left-out .order")).toEqual(["0.5 m/s, turn 0.3 rad/s"]);
+
+  const arrow = new KeyboardEvent("keydown", { key: "ArrowUp" });
+  await act(async () => window.dispatchEvent(arrow));
+  await pick("rover Differential drive");
+  expect(text(".status")).toContain("Orders from the script");
+  await pick("car Ackermann steering");
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('[aria-label="Who drives"] button')
+      ?.click(),
+  );
+  const order = (action: unknown) => ({ robot: { robot: 1, action } });
+  const velocity = { forward: 0.5, sideways: 0, up: 0, turn: 0 };
+  expect(rust.told.slice(1)).toEqual([
+    order({ velocity }),
+    order("stop"),
+    [1, "script"],
+  ]);
 });
 
 test("each condition shows how it stands, and at the end the runner's words", async () => {

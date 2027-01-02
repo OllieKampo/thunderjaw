@@ -61,11 +61,13 @@ function Script({ session, stage: { script, robots } }: Props) {
           </tr>
         </thead>
         <tbody>
-          {script.map(({ time, robot, order }, line) => (
+          {script.map(({ time, robot, order, leftOut }, line) => (
             <tr
               // biome-ignore lint/suspicious/noArrayIndexKey: two lines can be the same, and none moves
               key={line}
               aria-current={line === given - 1 ? "step" : undefined}
+              className={leftOut ? "left-out" : undefined}
+              title={leftOut ? "Left out, for you drive the robot then" : undefined}
             >
               <th scope="row">{formatTime(time)}</th>
               <td className="order">{order}</td>

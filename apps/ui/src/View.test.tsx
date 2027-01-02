@@ -70,6 +70,7 @@ beforeEach(async () => {
     },
     async drawn() {},
     async tell() {},
+    async handOver() {},
     async startAgain() {},
     async keep() {},
   });

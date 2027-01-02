@@ -6,6 +6,7 @@
     "allow-open",
     "allow-drawn",
     "allow-tell",
+    "allow-hand-over",
     "allow-start-again",
     "allow-keep"
   ]

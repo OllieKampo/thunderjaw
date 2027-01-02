@@ -15,6 +15,9 @@ export const tauri: Link = {
   async tell(command) {
     await invoke("tell", { command });
   },
+  async handOver(robot, to) {
+    await invoke("hand_over", { robot, to });
+  },
   async startAgain() {
     await invoke("start_again");
   },

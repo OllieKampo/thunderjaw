@@ -6,7 +6,7 @@
 
 ## Objective
 
-A person takes part in the run that the World view shows. They drive a robot with the arrow keys, change settings while it goes, see plots, and have the run checked against one without the window. What is on screen always follows from one scenario and the orders in its log.
+A person takes part in the run that the World view shows. They drive a robot with the arrow keys, change settings while it goes, see plots, and check the run against one without the window. What is on screen always follows from one scenario and the orders in its log.
 
 ## Scope
 
@@ -38,7 +38,7 @@ A person takes part in the run that the World view shows. They drive a robot wit
 ## Commit points
 
 - [x] `feat(shell): take a robot over from the script, and catch up`: steps 1 and 2
-- [ ] `feat(app): drive a robot by the arrow keys`: step 3
+- [x] `feat(app): drive a robot by the arrow keys`: step 3
 - [ ] `feat(app): change settings while a run goes`: step 4
 - [ ] `feat(app): run again without the window, and compare`: step 5
 - [ ] `feat(app): plot how a robot drives and how far its sensors are off`: step 6
@@ -53,7 +53,7 @@ A person takes part in the run that the World view shows. They drive a robot wit
 
 ## Next step
 
-Step 3: the keys, with the window's command `hand_over` and the loop that catches up in `apps/desktop`.
+Step 4: `setting.rs` with its table, `Live::set` and `Live::as_in_the_file`, then the sliders in `Details.tsx`.
 
 ## In progress
 
@@ -67,6 +67,7 @@ Nothing.
 - 2027-01-02, proposed: **Start again** keeps the settings and who drives, and forgets the orders given by hand.
 - 2027-01-02, proposed: a run that is taken over while it is recorded goes on in a second recording. Otherwise a person who pressed **Record** first would lose what they then drove.
 - 2027-01-02: orders stay `core`'s `Command`, as G10 asks. Sending the keys themselves, for Rust to turn into orders, was the alternative and would be a second kind of order.
+- 2027-01-02: the window passes on one order at a time. Tauri works on several at once, so a release could overtake the press before it, and the robot would drive on.
 - 2027-01-02, tried outside the repository with the code on `main`: a minute by hand with 240 orders, much of it against walls, catches up in 0.40 s on `route.toml` and 0.41 s on `everything.toml`. Running its log again takes 0.41 s and 0.45 s, and finds it the same. A log is written once a second, so a run that still goes is compared up to its last whole second.
 - 2027-01-02: the drawing of 28 December names the plots and does not show them. A drawing of them from a real run was made for the developer.
 

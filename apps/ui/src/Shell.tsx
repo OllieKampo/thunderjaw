@@ -1,8 +1,9 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Controls, Record } from "./Controls";
 import { Details } from "./Details";
 import { Dock } from "./Dock";
 import type { Frame } from "./frame";
+import { Keys } from "./keys";
 import { Icon, Pick } from "./parts";
 import { SceneTree, type Selection } from "./SceneTree";
 import { LAYERS } from "./scene";
@@ -23,6 +24,8 @@ export function Shell({ session }: { session: Session }) {
     robot: 0,
     sensor: 0,
   });
+  const { robot } = selected;
+  useEffect(() => new Keys(session, robot).listen(window), [session, robot]);
   return (
     <div className="shell">
       <header className="top">
@@ -65,7 +68,7 @@ export function Shell({ session }: { session: Session }) {
           {(fold) => <Details {...{ session, selected, fold }} />}
         </Side>
       </div>
-      <StatusBar session={session} />
+      <StatusBar session={session} robot={robot} />
     </div>
   );
 }
@@ -132,7 +135,7 @@ function State({ session }: { session: Session }) {
   return <span className={`badge ${colour}`}>{name}</span>;
 }
 
-function StatusBar({ session }: { session: Session }) {
+function StatusBar({ session, robot }: { session: Session; robot: number }) {
   const [name] = useStateName(session);
   const problem = useSession(
     session,
@@ -140,13 +143,14 @@ function StatusBar({ session }: { session: Session }) {
   );
   const speed = useSession(session, ({ frame }) => frame?.speed);
   const recording = useSession(session, ({ frame }) => frame?.recording);
+  const driver = useSession(session, ({ stage }) => stage?.robots[robot]?.driver);
   const isOn = name === "Running" || name === "Paused";
   return (
     <footer className="status">
       <span className={name === "Running" ? "live" : undefined}>{name}</span>
       <StepCount session={session} />
       {speed !== undefined && <span>Speed {speed}×</span>}
-      <span>Orders from the script</span>
+      <span>Orders from {driver === "person" ? "you" : "the script"}</span>
       {recording && (
         <span title={recording}>
           {isOn ? "Recording to" : "Recorded in"} {formatFile(recording)}

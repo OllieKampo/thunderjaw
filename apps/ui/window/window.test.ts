@@ -187,6 +187,56 @@ test("the gate: the window's log of the route is the runner's", async () => {
   expect(compared).toMatchObject({ status: 0 });
 });
 
+test("a person takes the robot over, and drives it by the arrow keys", async () => {
+  const folder = join(pictures, "by-hand");
+  rmSync(folder, { recursive: true, force: true });
+  const file = join(pictures, "long.toml");
+  const other = await Driver.start(file, { THUNDERJAW_RECORDINGS: folder });
+  const goes = (speed: string) =>
+    other.until(`it goes at ${speed}`, async () =>
+      (await other.text(".side.right")).includes(`Speed${speed} m/s`),
+    );
+  try {
+    await other.press("Record this run, from its start");
+    await goes("0.50");
+    await other.press("You, by the arrow keys");
+    await goes("0.00");
+    await other.hold("ArrowUp");
+    await goes("0.50");
+    await other.hold("Shift");
+    await goes("1.00");
+    await other.letGo("Shift");
+    await other.letGo("ArrowUp");
+    await goes("0.00");
+
+    // A list takes the arrows for itself.
+    const focus = "document.querySelector(arguments[0]).focus()";
+    await other.page(focus, 'select[aria-label="Speed"]');
+    await other.hold("ArrowUp");
+    await sleep(300);
+    await other.letGo("ArrowUp");
+    await goes("0.00");
+    await other.page("document.activeElement.blur()");
+
+    // Whoever goes to another window leaves no robot on its way.
+    await other.hold("ArrowLeft");
+    await other.hold("ArrowUp");
+    await goes("0.50");
+    await other.page('window.dispatchEvent(new Event("blur"))');
+    await goes("0.00");
+    const picture = await other.picture();
+    writeFileSync(join(pictures, `${process.platform}-by-hand.png`), picture);
+    await other.close();
+  } finally {
+    await other.stop();
+  }
+  // The first has the run up to where the person took over.
+  for (const name of ["long-1.tjlog", "long-2.tjlog"]) {
+    const again = runner("--again", join(folder, name));
+    expect(again, name).toMatchObject({ status: 0 });
+  }
+});
+
 test("a recording is whole when the window is closed in the middle of it", async () => {
   const folder = join(pictures, "closed");
   rmSync(folder, { recursive: true, force: true });

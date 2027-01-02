@@ -50,6 +50,11 @@ export interface Robot {
   name: string;
   kind: string;
   driver: Driver;
+  /**
+   * What the arrow keys tell it: with Shift or without, then back, neither or
+   * ahead, then right, neither or left.
+   */
+  keys: Action[][][];
   body: Part[];
   facts: Fact[];
   /** The way that the script takes it, once Rust has found it. */
@@ -60,6 +65,11 @@ export interface Robot {
 
 /** Who drives a robot: the scenario's script, or the person at the window. */
 export type Driver = "script" | "person";
+
+/** What a robot can be told: `Action` in `core`. */
+export type Action =
+  | "stop"
+  | { velocity: { forward: number; sideways: number; up: number; turn: number } };
 
 export interface Sensor {
   name: string;

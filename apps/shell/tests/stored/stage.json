@@ -118,6 +118,154 @@
           ]
         }
       ],
+      "keys": [
+        [
+          [
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": -1.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": 1.0,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 0.0,
+                "sideways": 0.0,
+                "turn": -1.0,
+                "up": 0.0
+              }
+            },
+            "stop",
+            {
+              "velocity": {
+                "forward": 0.0,
+                "sideways": 0.0,
+                "turn": 1.0,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": -1.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": 1.0,
+                "up": 0.0
+              }
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": -2.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": 2.0,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 0.0,
+                "sideways": 0.0,
+                "turn": -2.0,
+                "up": 0.0
+              }
+            },
+            "stop",
+            {
+              "velocity": {
+                "forward": 0.0,
+                "sideways": 0.0,
+                "turn": 2.0,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": -2.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": 2.0,
+                "up": 0.0
+              }
+            }
+          ]
+        ]
+      ],
       "kind": "Differential drive",
       "marks": [
         [
@@ -481,6 +629,126 @@
           ]
         }
       ],
+      "keys": [
+        [
+          [
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": 0.684,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": -0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": -0.684,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            "stop",
+            "stop",
+            "stop"
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": -0.684,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": 0.684,
+                "up": 0.0
+              }
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": 1.37,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": -0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": -1.37,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            "stop",
+            "stop",
+            "stop"
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": -1.37,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": 1.37,
+                "up": 0.0
+              }
+            }
+          ]
+        ]
+      ],
       "kind": "Ackermann steering",
       "marks": [
         [
@@ -688,6 +956,154 @@
             8.0
           ]
         }
+      ],
+      "keys": [
+        [
+          [
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": -1.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -0.5,
+                "sideways": 0.0,
+                "turn": 1.0,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 0.0,
+                "sideways": 0.0,
+                "turn": -1.0,
+                "up": 0.0
+              }
+            },
+            "stop",
+            {
+              "velocity": {
+                "forward": 0.0,
+                "sideways": 0.0,
+                "turn": 1.0,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": -1.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 0.5,
+                "sideways": 0.0,
+                "turn": 1.0,
+                "up": 0.0
+              }
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": -2.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": -1.0,
+                "sideways": 0.0,
+                "turn": 2.0,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 0.0,
+                "sideways": 0.0,
+                "turn": -2.0,
+                "up": 0.0
+              }
+            },
+            "stop",
+            {
+              "velocity": {
+                "forward": 0.0,
+                "sideways": 0.0,
+                "turn": 2.0,
+                "up": 0.0
+              }
+            }
+          ],
+          [
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": -2.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": 0.0,
+                "up": 0.0
+              }
+            },
+            {
+              "velocity": {
+                "forward": 1.0,
+                "sideways": 0.0,
+                "turn": 2.0,
+                "up": 0.0
+              }
+            }
+          ]
+        ]
       ],
       "kind": "Omnidirectional",
       "marks": [

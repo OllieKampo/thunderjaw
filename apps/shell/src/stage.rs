@@ -4,6 +4,7 @@ use crate::Live;
 use crate::ahead::Ways;
 use crate::fact::{self, Fact};
 use crate::hand::Hands;
+use crate::keys::{self, Keys};
 use crate::watch::{self, Trail};
 use serde::{Deserialize, Serialize};
 use thunderjaw_core::{Float, Point3, Shape, Solid, Transform3, Vector3, nalgebra};
@@ -69,6 +70,8 @@ pub struct Robot {
     pub kind: &'static str,
     /// Who drives it.
     pub driver: Driver,
+    /// What the arrow keys tell it.
+    pub keys: Keys,
     /// What it runs into things with.
     pub body: Vec<Part>,
     /// Its settings.
@@ -163,6 +166,7 @@ impl Stage {
                     true => Driver::Person,
                     false => Driver::Script,
                 },
+                keys: keys::keys(&spec.model),
                 body: vec![part(&spec.body, &fixed)],
                 facts,
                 route: Vec::new(),
