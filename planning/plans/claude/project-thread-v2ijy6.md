@@ -41,7 +41,7 @@ The window plays only the one file that it was started with. This branch adds th
 ## Commit points
 
 - [x] `feat(sim): add a late lidar and a parking car to the scenarios`: step 7
-- [ ] `feat(shell): list the scenarios and the recordings`: step 1
+- [x] `feat(shell): list the scenarios and the recordings`: step 1
 - [ ] `feat(app): open a scenario from a list`: steps 2, 3 and 6, without the dialogs
 - [ ] `feat(app): run a scenario without the window`: the rest of step 2
 - [ ] `feat(app): open files of one's own`: step 5
@@ -56,7 +56,7 @@ The window plays only the one file that it was started with. This branch adds th
 
 ## Next step
 
-The second commit point: the lists, in `apps/shell/src/library.rs`.
+The third commit point: the preview as a second `Feed` in `apps/desktop`, `Feed::play` and `Feed::wait`, and the view.
 
 ## In progress
 
