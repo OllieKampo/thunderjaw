@@ -1,23 +1,33 @@
 //! The same run once more, without the window.
 
-use std::io::Cursor;
+use std::path::Path;
 use std::thread::{self, JoinHandle};
 
-use crate::{Tape, fact};
+use crate::fact;
 use serde::Serialize;
-use thunderjaw_core::Time;
-use thunderjaw_sim::{Replay, Result};
+use thunderjaw_core::{Duration, Time};
+use thunderjaw_sim::{Comparison, Result};
 
-/// What came of running the run again from its log, without the window.
+/// What came of running the run again from its log, without the window, or of
+/// comparing it with another log.
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Compared {
+    /// The other log. None if the run was run again.
+    pub with: Option<String>,
     /// Whether it was the same.
     pub is: Outcome,
     /// Up to when they are the same, or when they part, in seconds since the
     /// start.
     pub time: f64,
+    /// The same as a number of steps. In a recording that is played back, it
+    /// is the first moment from there on at which time can stand still.
+    pub step: i64,
     /// What is different then, or why they cannot be compared.
     pub why: Option<String>,
+    /// The sensors whose readings were not compared, because a program put
+    /// them in or the log does not have the readings.
+    pub left_out: Vec<String>,
 }
 
 /// Whether two runs are the same.
@@ -26,18 +36,17 @@ pub struct Compared {
 pub enum Outcome {
     /// It is still being run again.
     Busy,
-    /// They are as far as the log went. It is written once a second, so that
-    /// of a run that still goes ends at its last whole one.
+    /// They are as far as the log goes, which is not to the end of the run.
     Same,
     /// They are to the end.
     Whole,
     /// They are not.
     Different,
-    /// The log cannot be run again.
+    /// A log cannot be read, or not be run again.
     Failed,
 }
 
-/// The run again, on a thread of its own.
+/// The run again or another log beside it, on a thread of its own.
 pub(crate) struct Again {
     /// None before it begins, and once it is done.
     work: Option<JoinHandle<Compared>>,
@@ -49,20 +58,30 @@ impl Again {
     pub(crate) fn later() -> Self {
         Self {
             work: None,
-            found: Compared::new(Outcome::Busy, Time::ZERO, None),
+            found: Compared::busy(None),
         }
     }
 
-    /// Runs what is on this tape so far.
-    pub(crate) fn start(tape: &Tape) -> Self {
-        let log = tape.bytes();
+    /// Compares by this work, which is of a run with steps of this length, and
+    /// with this other log if there is one.
+    pub(crate) fn start(
+        with: Option<&Path>,
+        step: Duration,
+        work: impl FnOnce() -> Result<Comparison> + Send + 'static,
+    ) -> Self {
+        let busy = Compared::busy(with);
+        let found = busy.clone();
+        let work = move || match work() {
+            Ok(comparison) => busy.is(&comparison, step),
+            Err(error) => Compared {
+                is: Outcome::Failed,
+                why: Some(error.to_string()),
+                ..busy
+            },
+        };
         Self {
-            work: Some(thread::spawn(move || {
-                rerun(log).unwrap_or_else(|error| {
-                    Compared::new(Outcome::Failed, Time::ZERO, Some(error.to_string()))
-                })
-            })),
-            ..Self::later()
+            work: Some(thread::spawn(work)),
+            found,
         }
     }
 
@@ -93,32 +112,39 @@ impl Again {
 }
 
 impl Compared {
-    fn new(is: Outcome, time: Time, why: Option<String>) -> Self {
-        let time = fact::seconds(time);
-        Self { is, time, why }
+    fn busy(with: Option<&Path>) -> Self {
+        Self {
+            with: with.map(|path| path.display().to_string()),
+            is: Outcome::Busy,
+            time: 0.0,
+            step: 0,
+            why: None,
+            left_out: Vec::new(),
+        }
     }
-}
 
-fn rerun(log: Vec<u8>) -> Result<Compared> {
-    let found = Replay::<_>::open(Cursor::new(log))?.rerun()?;
-    Ok(match found.difference {
-        Some(parts) => {
-            let why = Some(parts.what.to_string());
-            Compared::new(Outcome::Different, parts.time, why)
+    fn is(self, found: &Comparison, step: Duration) -> Self {
+        let (is, time) = match found.difference {
+            Some(parts) => (Outcome::Different, parts.time),
+            None if found.was_cut_off => (Outcome::Same, found.until),
+            None => (Outcome::Whole, found.until),
+        };
+        Self {
+            is,
+            time: fact::seconds(time),
+            step: (time - Time::ZERO).div_steps(step),
+            why: found.difference.map(|parts| parts.what.to_string()),
+            left_out: found.left_out.clone(),
+            ..self
         }
-        None if found.was_cut_off && found.until == Time::ZERO => {
-            let why = "its log has no step yet, for it is written once a second";
-            Compared::new(Outcome::Failed, Time::ZERO, Some(why.to_owned()))
-        }
-        None if found.was_cut_off => Compared::new(Outcome::Same, found.until, None),
-        None => Compared::new(Outcome::Whole, found.until, None),
-    })
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use thunderjaw_core::Duration;
+    use crate::Tape;
+    use crate::written::Origin;
     use thunderjaw_sim::{Keep, RobotModel, Run, Scenario};
 
     fn compared(mut run: Run, steps: u64) -> Compared {
@@ -130,7 +156,9 @@ mod tests {
         if run.is_over() {
             run.close_log().unwrap();
         }
-        let mut again = Again::start(&tape);
+        let log = Origin::Memory([tape.bytes(), run.log_rest()].concat().into());
+        let step = run.simulation().clock().step();
+        let mut again = Again::start(None, step, move || log.open()?.rerun());
         assert_eq!(again.found().is, Outcome::Busy);
         assert!(again.look(true) && !again.is_busy() && !again.look(true));
         again.found().clone()
@@ -145,18 +173,28 @@ mod tests {
     }
 
     #[test]
-    fn a_run_is_the_same_as_far_as_its_log_goes() {
-        let found = compared(Run::new(route()).unwrap(), 1_234);
-        assert_eq!((found.is, found.time), (Outcome::Same, 2.0));
-        let found = compared(Run::new(route()).unwrap(), 1_500);
-        assert_eq!((found.is, found.time), (Outcome::Whole, 3.0));
+    fn a_run_is_the_same_as_far_as_it_went() {
+        for (steps, is, time) in [
+            (0, Outcome::Same, 0.0),
+            (1_234, Outcome::Same, 2.468),
+            (1_500, Outcome::Whole, 3.0),
+        ] {
+            let found = compared(Run::new(route()).unwrap(), steps);
+            assert_eq!((found.is, found.time), (is, time));
+            assert_eq!((found.step, found.why), (steps as i64, None));
+        }
     }
 
     #[test]
-    fn nothing_can_be_said_before_the_log_has_a_step() {
-        let found = compared(Run::new(route()).unwrap(), 100);
-        assert_eq!(found.is, Outcome::Failed);
-        assert!(found.why.unwrap().contains("no step yet"));
+    fn a_log_that_is_gone_says_so() {
+        let log = Origin::File("nowhere.tjlog".into());
+        let path = Path::new("other.tjlog");
+        let step = Duration::from_millis(2);
+        let mut again = Again::start(Some(path), step, move || log.open()?.rerun());
+        again.look(true);
+        let Compared { with, is, why, .. } = again.found().clone();
+        assert_eq!((with.as_deref(), is), (path.to_str(), Outcome::Failed));
+        assert!(why.is_some());
     }
 
     /// A log that says what was played, and has steps of something else.
@@ -173,6 +211,7 @@ mod tests {
         let run = Run::with_simulation(route(), simulation).unwrap();
         let found = compared(run, 1_000);
         assert_eq!((found.is, found.time), (Outcome::Different, 0.152));
+        assert_eq!(found.step, 76);
         assert_eq!(found.why.unwrap(), "the robots move in another way");
     }
 }

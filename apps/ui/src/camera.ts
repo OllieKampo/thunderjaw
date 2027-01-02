@@ -28,6 +28,16 @@ export interface Edge {
   y: number;
 }
 
+/** Where a camera is. */
+export interface Spot {
+  /** The place on the floor that it looks at. */
+  target: Vector3;
+  /** Where it is, measured from there. */
+  from: Vector3;
+  /** How many pixels a metre takes in 2D. */
+  zoom: number;
+}
+
 /**
  * How much of the view's edge stays free round the world, in pixels: room for
  * what lies over the view.
@@ -149,6 +159,18 @@ export class Camera {
     }
     const near = look.way === "follow" ? this.#size.y / AROUND : 0;
     this.#aim(target, Math.max(scale, near), wasFlat !== look.flat);
+  }
+
+  get spot(): Spot {
+    const { target, now } = this;
+    const from = now.position.clone().sub(target);
+    return { target: target.clone(), from, zoom: this.#flat.zoom };
+  }
+
+  /** Goes where another one was that looks at the world in the same way. */
+  set spot({ target, from, zoom }: Spot) {
+    this.#flat.zoom = zoom;
+    this.#move(this.now, target, from);
   }
 
   /** What there is to see, for `top`. */

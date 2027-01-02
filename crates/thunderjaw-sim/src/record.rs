@@ -219,6 +219,21 @@ impl<W: Write, T: Float> Recorder<W, T> {
         }
     }
 
+    /// The block that is being filled, as it would be written now, and one that
+    /// has how the robots are after its last step.
+    pub(crate) fn rest(&self) -> Vec<u8> {
+        let stands = Record::Stands(Cow::Borrowed(&self.truth));
+        let stands = postcard::to_allocvec(&stands).expect("a list takes any bytes");
+        let blocks = [(&self.block, self.began), (&stands, self.now)];
+        let blocks = blocks.map(|(block, began)| {
+            let head = Head::of(block, began)?;
+            Some([&head.to_bytes()[..], block].concat())
+        });
+        // One that is too long is refused when it is written.
+        let blocks: Option<Vec<_>> = blocks.into_iter().collect();
+        blocks.unwrap_or_default().concat()
+    }
+
     /// Takes down how the robots are.
     fn look(&mut self, simulation: &Simulation<T>) {
         let robots = simulation.robots();

@@ -1,45 +1,109 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Bench } from "./Bench";
 import { Controls, Record } from "./Controls";
-import { Details } from "./Details";
-import { Dock } from "./Dock";
+import { Course } from "./Dock";
 import type { Frame } from "./frame";
-import { Keys } from "./keys";
+import { Keys, leaveButton, playByKeys } from "./keys";
+import type { File } from "./library";
 import { Icon, Pick } from "./parts";
+import { Recording } from "./Recording";
+import { ReplayControls, ReplayFacts } from "./Replay";
+import { Run } from "./Run";
 import { Scenarios } from "./Scenarios";
-import { SceneTree, type Selection } from "./SceneTree";
+import type { Selection } from "./SceneTree";
 import { LAYERS } from "./scene";
-import { type Session, useSession } from "./session";
+import { type Part, type Session, useSession, type Watched } from "./session";
+import { Timeline } from "./Timeline";
 import { formatCount, formatFile, formatLength, formatMany, formatTime } from "./text";
 import { useTheme } from "./theme";
-import { View } from "./View";
+import type { Stand } from "./View";
 
 const WORKSPACES = [["simulator", "Simulator"]] as const;
+
+/** What can be shown, and what plays then. */
+const PARTS = { world: "run", scenarios: null, replay: "replay" } as const;
+type ViewName = keyof typeof PARTS;
 
 /** What is selected at first. */
 const FIRST: Selection = { what: "robot", robot: 0, sensor: 0 };
 
-/** Everything in the window. */
-export function Shell({ session }: { session: Session }) {
-  const [theme, switchTheme] = useTheme();
-  const other = theme === "light" ? "dark" : "light";
-  const [layers, show] = useState(LAYERS);
-  const [selected, select] = useState(FIRST);
-  const { robot } = selected;
-  const [view, open] = useState<"world" | "scenarios">("world");
-  const isEmpty = useSession(session, ({ isEmpty }) => isEmpty);
-  const isWorld = view === "world" && !isEmpty;
-  // Another scenario has other robots.
-  const openings = useSession(session, ({ openings }) => openings);
+/**
+ * What is selected of what is watched. Another scenario has other robots, so it
+ * begins anew with each.
+ */
+function useSelection(watched: Watched, first = FIRST) {
+  const [selected, select] = useState(first);
+  const openings = useSession(watched, ({ openings }) => openings);
   const [seen, see] = useState(openings);
   if (seen !== openings) {
     see(openings);
-    select(FIRST);
+    select(first);
   }
+  return [selected, select] as const;
+}
+
+/**
+ * The view that is shown, and a way to another one. Without a scenario there is
+ * nothing in World. The window then begins with the recording that it was
+ * opened with, or where a file can be picked.
+ */
+function useView(session: Session) {
+  const [asked, open] = useState<ViewName>("world");
+  const isEmpty = useSession(session, ({ isEmpty }) => isEmpty);
+  const isKnown = useSession(session.replay, ({ openings }) => openings > 0);
+  const hasPast = useSession(session.replay, ({ isEmpty }) => !isEmpty) && isKnown;
+  const first = hasPast ? "replay" : "scenarios";
+  const view = asked === "world" && isEmpty && isKnown ? first : asked;
+  return { view, open, isEmpty, hasPast };
+}
+
+/** Everything in the window. */
+export function Shell({ session }: { session: Session }) {
+  const { replay } = session;
+  const [theme, switchTheme] = useTheme();
+  const other = theme === "light" ? "dark" : "light";
+  const [layers, show] = useState(LAYERS);
+  const { view, open, isEmpty, hasPast } = useView(session);
+  const [selected, select] = useSelection(session);
+  const { robot } = selected;
+  const hasRun = useSession(session, ({ stage }) => stage !== undefined);
+  const isWorld = view === "world";
+  const isReplay = view === "replay";
+  // From where a run was seen as it went from World to Replay.
+  const stand = useRef<() => Stand>(null);
+  const [from, leave] = useState<{ selected: Selection; stand: Stand | undefined }>();
+  const [past, selectPast] = useSelection(replay, from?.selected);
+  const replays = useSession(replay, ({ openings }) => openings);
+
   useEffect(() => {
-    session.wait(!isWorld);
-    // No key drives a robot that nobody sees.
-    return isWorld ? new Keys(session, robot).listen(window) : undefined;
-  }, [session, robot, isWorld]);
+    session.watch(PARTS[view]);
+  }, [session, view]);
+  // No key drives a robot that nobody sees.
+  useEffect(
+    () => (isWorld ? new Keys(session, robot).listen(window) : undefined),
+    [session, robot, isWorld],
+  );
+  useEffect(
+    () => (isReplay ? playByKeys(replay, window) : undefined),
+    [replay, isReplay],
+  );
+
+  const shown = (part: Part | undefined) => {
+    if (part) {
+      open(part === "run" ? "world" : "replay");
+    }
+  };
+  const play = async (file: File) =>
+    shown((await session.play(file)) ? "run" : undefined);
+  const playBack = async (file?: File) => {
+    leave(file ? undefined : { selected, stand: stand.current?.() });
+    shown((await session.playBack(file)) ? "replay" : undefined);
+  };
+  const pick = async () => {
+    leave(undefined);
+    shown(await session.pick());
+  };
+  const scene = { theme, layers, show };
   return (
     <div className="shell">
       <header className="top">
@@ -53,58 +117,84 @@ export function Shell({ session }: { session: Session }) {
           choose={() => {}}
         />
         <nav className="tabs" aria-label="Views">
-          <button
-            type="button"
-            className="tab"
-            aria-label="World"
-            aria-pressed={isWorld}
-            disabled={isEmpty}
-            onClick={() => open("world")}
-          >
-            World
-          </button>
+          <Tab name="World" isOn={isWorld} off={isEmpty} press={() => open("world")} />
           <span className="between" />
-          <button
-            type="button"
-            className="tab"
-            aria-label="Scenarios"
-            aria-pressed={!isWorld}
-            onClick={() => open("scenarios")}
-          >
-            Scenarios
-          </button>
+          <Tab
+            name="Scenarios"
+            isOn={view === "scenarios"}
+            press={() => open("scenarios")}
+          />
+          <Tab
+            name="Replay"
+            isOn={isReplay}
+            off={!hasRun && !hasPast}
+            press={() => {
+              // From World, it is the run there that the person wants to see.
+              if ((isWorld && hasRun) || !hasPast) {
+                playBack();
+              } else {
+                open("replay");
+              }
+            }}
+          />
         </nav>
-        <Name session={session} />
-        <Controls session={session} waits={!isWorld} />
+        <Name watched={isReplay ? replay : session} />
+        {isReplay ? (
+          <ReplayControls replay={replay} robot={past.robot} />
+        ) : (
+          <Controls session={session} waits={!isWorld} />
+        )}
         <span className="clock">
           <small>Sim time</small>
-          <Clock session={session} />
+          <Clock watched={isReplay ? replay : session} />
         </span>
-        <State session={session} waits={!isWorld} />
-        <Record session={session} waits={!isWorld} />
+        {isReplay ? (
+          <span className="badge">Replay</span>
+        ) : (
+          <>
+            <State session={session} waits={!isWorld} />
+            <Record session={session} waits={!isWorld} />
+          </>
+        )}
         <Icon label={`Switch to the ${other} theme`} press={switchTheme}>
           <circle cx="8" cy="8" r="5" />
           <path d="M8 3a5 5 0 0 0 0 10z" fill="currentColor" />
         </Icon>
       </header>
-      {/* It stays as it is meanwhile, with its camera. */}
-      <div className="middle" hidden={!isWorld}>
-        <Side name="scene" at="left">
-          {(fold) => (
-            <SceneTree {...{ session, selected, select, layers, show, fold }} />
-          )}
-        </Side>
-        <View {...{ session, theme, layers }} selected={selected.robot} />
-        <Dock key={openings} session={session} robot={robot} />
-        <Side name="values" at="right">
-          {(fold) => <Details {...{ session, selected, fold }} />}
-        </Side>
-      </div>
-      {!isWorld && (
-        <Scenarios session={session} theme={theme} opened={() => open("world")} />
+      {/* World and Replay stay as they are while another view is shown, each
+          with its camera. */}
+      <Bench
+        {...{ ...scene, session, selected, select }}
+        hidden={!isWorld}
+        ref={stand}
+        first={["Script", (stage) => <Course session={session} stage={stage} />]}
+        change={(change) => session.change(change)}
+      >
+        {(stage) => <Run session={session} stage={stage} robot={robot} />}
+      </Bench>
+      {hasPast && (
+        <Bench
+          key={replays}
+          {...{ ...scene, session: replay, selected: past, select: selectPast }}
+          hidden={!isReplay}
+          from={from?.stand}
+          first={[
+            "Timeline",
+            (stage) => <Timeline {...{ replay, stage }} robot={past.robot} />,
+          ]}
+        >
+          {(stage) => <Recording session={session} stage={stage} />}
+        </Bench>
+      )}
+      {view === "scenarios" && (
+        <Scenarios {...{ session, theme, play, playBack, pick }} />
       )}
       {isWorld ? (
         <StatusBar session={session} robot={robot} />
+      ) : isReplay ? (
+        <Bar watched={replay}>
+          <ReplayFacts session={session} />
+        </Bar>
       ) : (
         <FilesBar session={session} />
       )}
@@ -112,45 +202,43 @@ export function Shell({ session }: { session: Session }) {
   );
 }
 
-interface SideProps {
+interface TabProps {
   name: string;
-  at: "left" | "right";
-  /** What is in it, with the button that folds it away. */
-  children: (fold: ReactNode) => ReactNode;
+  isOn: boolean;
+  off?: boolean;
+  press: () => void;
 }
 
-/** A panel at one side, which folds away for a wider view. */
-function Side({ name, at, children }: SideProps) {
-  const [isOpen, open] = useState(true);
-  const left = <path d="M10 4L6 8l4 4" />;
-  const right = <path d="M6 4l4 4-4 4" />;
-  const button = (
-    <Icon
-      small
-      label={`${isOpen ? "Hide" : "Show"} the ${name}`}
-      press={() => open(!isOpen)}
+/** Opens a view. */
+function Tab({ name, isOn, off, press }: TabProps) {
+  return (
+    <button
+      type="button"
+      className="tab"
+      aria-label={name}
+      aria-pressed={isOn}
+      disabled={off}
+      onClick={(event) => {
+        leaveButton(event);
+        press();
+      }}
     >
-      {isOpen === (at === "left") ? left : right}
-    </Icon>
-  );
-  return (
-    <aside className={`side ${at} ${isOpen ? "" : "folded"}`} aria-label={name}>
-      {isOpen ? children(button) : button}
-    </aside>
+      {name}
+    </button>
   );
 }
 
-function Name({ session }: { session: Session }) {
-  const stage = useSession(session, ({ stage }) => stage);
-  const isEmpty = useSession(session, ({ isEmpty }) => isEmpty);
+function Name({ watched }: { watched: Watched }) {
+  const stage = useSession(watched, ({ stage }) => stage);
+  const isEmpty = useSession(watched, ({ isEmpty }) => isEmpty);
+  const file = stage?.recording?.file;
+  const name = file ? formatFile(file) : stage?.name;
   const none = isEmpty ? "No scenario open" : "";
-  return (
-    <span className="name">{stage ? `${stage.name} · seed ${stage.seed}` : none}</span>
-  );
+  return <span className="name">{stage ? `${name} · seed ${stage.seed}` : none}</span>;
 }
 
-function Clock({ session }: { session: Session }) {
-  const time = useSession(session, ({ frame }) => frame?.time ?? 0);
+function Clock({ watched }: { watched: Watched }) {
+  const time = useSession(watched, ({ frame }) => frame?.time ?? 0);
   return <time>{formatTime(time)}</time>;
 }
 
@@ -181,12 +269,29 @@ function State({ session, waits }: { session: Session; waits: boolean }) {
   );
 }
 
-/** The bar at the bottom while the files are shown. */
-function FilesBar({ session }: { session: Session }) {
-  const lists = useSession(session, ({ lists }) => lists);
-  const problem = useSession(session, ({ problem }) => problem);
+/** The bar at the bottom, with what is wrong if anything is. */
+function Bar({ watched, children }: { watched: Watched; children: ReactNode }) {
+  const problem = useSession(
+    watched,
+    ({ problem, frame }) => problem ?? frame?.problem,
+  );
   return (
     <footer className="status">
+      {children}
+      <span>Release {__RELEASE__}</span>
+      {problem && (
+        <span className="problem" role="alert" title={problem}>
+          {problem}
+        </span>
+      )}
+    </footer>
+  );
+}
+
+function FilesBar({ session }: { session: Session }) {
+  const lists = useSession(session, ({ lists }) => lists);
+  return (
+    <Bar watched={session}>
       {lists && (
         <span>
           {formatMany(lists.examples.length, "example")}
@@ -194,34 +299,18 @@ function FilesBar({ session }: { session: Session }) {
           {` · ${formatMany(lists.recordings.length, "recording")}`}
         </span>
       )}
-      <span>Release {__RELEASE__}</span>
-      <Problem says={problem} />
-    </footer>
-  );
-}
-
-function Problem({ says }: { says: string | null | undefined }) {
-  return (
-    says && (
-      <span className="problem" role="alert" title={says}>
-        {says}
-      </span>
-    )
+    </Bar>
   );
 }
 
 function StatusBar({ session, robot }: { session: Session; robot: number }) {
   const [name] = useStateName(session);
-  const problem = useSession(
-    session,
-    ({ problem, frame }) => problem ?? frame?.problem,
-  );
   const speed = useSession(session, ({ frame }) => frame?.speed);
   const recording = useSession(session, ({ frame }) => frame?.recording);
   const driver = useSession(session, ({ stage }) => stage?.robots[robot]?.driver);
   const isOn = name === "Running" || name === "Paused";
   return (
-    <footer className="status">
+    <Bar watched={session}>
       <span className={name === "Running" ? "live" : undefined}>{name}</span>
       <StepCount session={session} />
       {speed !== undefined && <span>Speed {speed}×</span>}
@@ -231,9 +320,7 @@ function StatusBar({ session, robot }: { session: Session; robot: number }) {
           {isOn ? "Recording to" : "Recorded in"} {formatFile(recording)}
         </span>
       )}
-      <span>Release {__RELEASE__}</span>
-      <Problem says={problem} />
-    </footer>
+    </Bar>
   );
 }
 

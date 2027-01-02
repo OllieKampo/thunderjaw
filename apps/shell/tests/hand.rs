@@ -258,7 +258,7 @@ fn a_run_by_hand_is_the_same_without_the_window() {
     tell(&mut live, ROVER, go(0.5, 0.3));
     arrive(&mut live);
     advance(&mut live, 700);
-    assert_eq!(compared(&mut live), (Outcome::Same, 5.0));
+    assert_eq!(compared(&mut live), (Outcome::Same, 5.4));
     // What was found stays true as the run goes on, and is no more once it is
     // another one.
     advance(&mut live, 300);
@@ -284,7 +284,7 @@ fn a_run_that_still_catches_up_is_compared_once_it_is_there() {
     arrive(&mut live);
     assert!(live.wait_for_comparison());
     let found = live.frame(2).values.compared.unwrap();
-    assert_eq!((found.is, found.time), (Outcome::Same, 4.0));
+    assert_eq!((found.is, found.time), (Outcome::Same, 4.4));
 }
 
 #[test]

@@ -32,7 +32,7 @@ As HTML: [`shell-scenarios-0.2.html`](views/shell-scenarios-0.2.html)
 
 ### Replay in 0.2.0
 
-As [decided on 28 December 2026](app.md#scenarios-and-replay): the panels of the World view, with a timeline in the dock and the recording's facts at the right.
+As [decided on 28 December 2026](app.md#scenarios-and-replay): the panels of the World view, with a timeline in the dock and the recording's facts at the right. As built (2 January 2027), the recording's name in the top bar is no menu, and its file is given in place of the scenario's, which a log does not name. Nor does a log say when it was made.
 
 ![Replay in 0.2.0: a drawing of the view](views/shell-replay-0.2.png)
 

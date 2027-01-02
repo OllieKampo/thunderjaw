@@ -392,6 +392,126 @@ test("a scenario is opened from the lists, and the run waits behind them", async
   expect(again).toMatchObject({ status: 0 });
 }, 60_000);
 
+test("a run and a recording are played back, from any moment", async () => {
+  const mine = join(pictures, "past");
+  const data = join(pictures, "past-data");
+  for (const folder of [mine, data]) {
+    rmSync(folder, { recursive: true, force: true });
+    mkdirSync(folder);
+  }
+  const environment = { THUNDERJAW_DATA: data, THUNDERJAW_ANSWERS: mine };
+  const recording = join(data, "recordings/route-1.tjlog");
+  const route = join(scenarios, "route.toml");
+  const log = join(mine, "other.tjlog");
+  expect(runner(route, "--seed", "7", "--log", log)).toMatchObject({ status: 0 });
+  let other = await Driver.start(route, environment);
+  const says = (what: string, where: string) =>
+    other.until(`${where} says ${what}`, async () =>
+      (await other.text(where)).includes(what),
+    );
+  const clock = () => other.text("time");
+  const press = async (key: Parameters<Driver["hold"]>[0]) => {
+    await other.hold(key);
+    await other.letGo(key);
+  };
+  try {
+    await other.press("Record this run, from its start");
+    await says("rover · x", ".pose");
+    await other.press("3D");
+    await other.press("Follow");
+    await other.until("the robot drives", async () => (await clock()) > "00:01");
+    await other.press("Replay");
+    await says("World waits at", ".status");
+    // It stands at the very moment where the run is.
+    await other.until("both are at one moment", async () =>
+      (await other.text(".status")).includes(`World waits at ${await clock()}`),
+    );
+    const held = await clock();
+    expect(held > "00:01").toBe(true);
+    await says("Stands", ".status");
+    const pressed = () => other.text('[aria-label="Camera"] [aria-pressed="true"]');
+    expect(await pressed()).toBe("Follow");
+    await says("the run in World", '[aria-label="This recording"]');
+    await says("the run goes on", '[aria-label="This recording"]');
+
+    await press("ArrowLeft");
+    await other.until("it goes back", async () => (await clock()) < held);
+    await press("Home");
+    await says("00:00.000", "time");
+    await press("ArrowRight");
+    await says("00:00.020", "time");
+    await press("Space");
+    await says("Plays", ".status");
+    await other.until("time passes", async () => (await clock()) > "00:00.3");
+    await other.press("Pause");
+    await says("Stands", ".status");
+    await says("0.5 m/s", '[aria-label="Orders"]');
+    await other.pressAt('[aria-label="Moment"]', 0.5);
+    await other.until("it is in the middle", async () => {
+      const half = Number(held.slice(3)) / 2;
+      return Math.abs(Number((await clock()).slice(3)) - half) < 0.1;
+    });
+    await other.press("Plots");
+    // The moment in all three, and how it went in two.
+    await other.until("the plots show the whole and the moment", async () => {
+      const lines =
+        "return document.querySelectorAll('.plot .now, .plot path.true').length";
+      return Number(await other.page(lines)) === 5;
+    });
+
+    // World is where it was, and goes on.
+    await other.press("World");
+    await says("Running", ".status");
+    await other.until("the run goes on", async () => (await clock()) > held);
+
+    await other.press("Scenarios");
+    await other.pressTwice("route-1.tjlog");
+    await says("route-1.tjlog · seed 20", ".top");
+    expect(await pressed()).toBe("Top");
+    // It plays from its start to its end, and stands still there.
+    await other.until("it is at its end", async () => (await clock()) > "00:00.9");
+    await says("Stands", ".status");
+    const note = '[aria-label="This recording"] output.note';
+    await other.press("Run again and compare");
+    await says("The same up to 00:0", note);
+    await other.press("Compare with another log…");
+    await says("Another run than other.tjlog from 00:00.0", note);
+    await press("End");
+    await other.press("Go to where they part");
+    await other.until("it is there", async () => (await clock()) < "00:00.1");
+    writeFileSync(
+      join(pictures, `${process.platform}-replay.png`),
+      await other.picture(),
+    );
+    await other.press("To the mark before");
+    await other.until(
+      "it is at the start",
+      async () => (await clock()) === "00:00.000",
+    );
+
+    // One that can't be read says why, and leaves this one alone.
+    writeFileSync(join(mine, "opened.tjlog"), "this is no log");
+    await other.press("Scenarios");
+    await other.press("Open a file…");
+    await says("opened.tjlog", '[aria-label="preview"] [role="alert"]');
+    writeFileSync(join(mine, "opened.tjlog"), readFileSync(recording));
+    await other.press("Replay");
+    await says("route-1.tjlog · seed 20", ".top");
+    await other.press("Scenarios");
+    await other.press("Open a file…");
+    await says("opened.tjlog · seed 20", ".top");
+  } finally {
+    await other.stop();
+  }
+  other = await Driver.start(recording, environment);
+  try {
+    await says("route-1.tjlog · seed 20", ".top");
+    await says("Replay", ".badge");
+  } finally {
+    await other.stop();
+  }
+}, 90_000);
+
 test("a mistake in the file is shown with its line", async () => {
   const file = join(pictures, "mistake.toml");
   writeFileSync(file, "format = 1\nseed = 2\nduraton = 3.0\n");

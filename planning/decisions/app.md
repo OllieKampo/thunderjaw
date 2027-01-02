@@ -4,6 +4,12 @@ Choices that constrain later work, newest first. This file covers the app: its w
 
 Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
 
+2027-01-02 · In World, the Replay tab plays back the run that is there, and stands at the moment that World shows. Any other recording opens from Scenarios, from the system's dialog or from the command line, and two presses on one in a list play it back. So far they played its scenario anew, which a button still does. Accepted by the developer, with the plan of the branch.
+
+2027-01-02 · Replay stands still only on moments for which the log has the true poses, every 20 ms and at its end, and a robot goes straight from one to the next while time passes. What a person reads at leisure is then always from the log, and only what is drawn can go through a place in between. Without the steps in between, slow motion at 0.1× would show five pictures a second. To simulate the run again for them was the alternative. That would show what this version does and not what the log holds, and could never work for a real robot. Accepted by the developer, with the plan of the branch.
+
+2027-01-02 · The timeline shows how each pass condition came out and not how it stood at the moment, because a log has only the verdict. The buttons beside Play go to the mark before and to the next one, since a mark in a long recording is narrower than a pixel. Accepted by the developer, with the plan of the branch.
+
 2027-01-02 · A run is saved as a scenario with the orders by hand as lines of its script, so that the file gives the whole run again and not only its settings. Saving the settings alone was the alternative. The simulator writes the file anew and no comment survives that, so the app always asks for a name. Accepted by the developer, with the plan of the branch.
 
 2027-01-02 · Without a file the app starts on Scenarios, with an example in the preview and nothing playing. So far it played the scenario of the gate. The run waits while Scenarios is shown, as it was decided for Replay on 28 December 2026. Accepted by the developer, with the plan of the branch.

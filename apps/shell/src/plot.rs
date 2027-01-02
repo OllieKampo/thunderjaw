@@ -1,10 +1,11 @@
 //! How a robot drives and how far its sensors are off, over the time of a run.
 
+use crate::Stage;
 use crate::fact;
-use crate::watch::{Driven, Heard};
+use crate::watch::Watch;
 use serde::Serialize;
-use thunderjaw_core::{Action, Duration, Float, Reading, Time, Transform3, Vector3};
-use thunderjaw_sim::{SensorModel, SensorSpec};
+use thunderjaw_core::{Action, Duration, Float, Reading, Transform3, Vector3};
+use thunderjaw_sim::{Clock, SensorModel, SensorSpec};
 
 /// A plot of one quantity over the time of the run. Its lines are drawn, so
 /// their points are in [`Frame::lines`](crate::Frame::lines), in the order of
@@ -180,18 +181,16 @@ impl Drive {
     }
 }
 
-/// The plots of a robot, and the points of their lines.
-pub(crate) fn plots<'a>(
-    robot: &Driven,
-    sensors: impl Iterator<Item = (&'a str, &'a Heard)>,
-    step: Duration,
-    now: Time,
+/// The plots of this robot up to now, and the points of their lines.
+pub(crate) fn plots(
+    watch: &Watch,
+    stage: &Stage,
+    robot: usize,
+    clock: &Clock,
 ) -> (Vec<Plot>, Vec<Vec<Spot>>) {
     let (mut plots, mut all) = (Vec::new(), Vec::new());
-    let times = ticks(0.0, fact::seconds(now), 4);
-    let times: Vec<_> = (times.into_iter())
-        .filter(|time| *time <= fact::seconds(now))
-        .collect();
+    let (step, now) = (clock.step(), fact::seconds(clock.now()));
+    let times = moments(now);
     let mut plot = |name, unit, lines: Vec<(Plotted, &Curve)>| {
         let (lines, spots): (Vec<_>, Vec<_>) = (lines.into_iter())
             .map(|(line, curve)| (line, curve.spots(step)))
@@ -215,14 +214,16 @@ pub(crate) fn plots<'a>(
         name: name.to_owned(),
         kind,
     };
-    let Drive { speed, turn, .. } = &robot.drive;
+    let Drive { speed, turn, .. } = &watch.robots[robot].drive;
     for (name, unit, [is, told]) in [("Speed", "m/s", speed), ("Turn", "rad/s", turn)] {
         let told = (line("ordered", Kind::Ordered), told);
         plot(name, unit, vec![(line("true", Kind::True), is), told]);
     }
-    let off = sensors.filter_map(|(name, sensor)| {
+    let sensors = stage.sensors.iter().zip(&watch.sensors);
+    let sensors = sensors.filter(|(about, _)| about.robot == robot);
+    let off = sensors.filter_map(|(about, sensor)| {
         let Off { kind, curve } = sensor.off.as_ref()?;
-        Some((line(name, *kind), curve))
+        Some((line(&about.name, *kind), curve))
     });
     let off: Vec<_> = off.collect();
     if !off.is_empty() {
@@ -276,6 +277,12 @@ impl Off {
         self.curve
             .note(step, (told - place.translation).xy().norm());
     }
+}
+
+/// The round moments in so many seconds.
+pub(crate) fn moments(length: f64) -> Vec<f64> {
+    let all = ticks(0.0, length, 4).into_iter();
+    all.filter(|time| *time <= length).collect()
 }
 
 /// Round numbers that are equally far apart, from `low` or just below to

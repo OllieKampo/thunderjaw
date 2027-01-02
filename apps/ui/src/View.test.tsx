@@ -1,15 +1,17 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import type { Camera, Scene } from "three";
+import { type Camera, type Scene, Vector3 } from "three";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { LAYERS, type Layers } from "./scene";
 import { type Link, Session } from "./session";
-import { quiet, storedBytes, storedStage } from "./stored";
-import { View } from "./View";
+import { quiet, storedBytes, storedPast, storedStage } from "./stored";
+import { type Stand, View } from "./View";
 
 /** What was drawn: for each time, how many things there were and the camera. */
 const drawn = vi.hoisted(() => [] as { things: number; camera: string }[]);
+/** Gives back the room that a drawing has on the graphics card. */
+const giveBack = vi.hoisted(() => vi.fn());
 
 // There is no graphics here, so what draws only takes notes.
 vi.mock("three", async (original) => ({
@@ -19,6 +21,7 @@ vi.mock("three", async (original) => ({
     setPixelRatio() {}
     setSize() {}
     dispose() {}
+    forceContextLoss = giveBack;
     render(scene: Scene, camera: Camera) {
       let things = 0;
       scene.traverseVisible(() => {
@@ -54,6 +57,7 @@ const pressed = () =>
   [...document.querySelectorAll('[aria-pressed="true"]')].map(
     ({ textContent }) => textContent,
   );
+const text = () => document.querySelector("main")?.textContent;
 const press = (label: string) =>
   act(async () =>
     document.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)?.click(),
@@ -179,4 +183,33 @@ test("a scenario that was refused says why in place of the world", async () => {
     "route.toml: line 3: no",
   );
   expect(pressed()).toEqual([]);
+});
+
+test("a drawing that is gone gives its room on the graphics card back", async () => {
+  giveBack.mockClear();
+  await screen();
+  expect(giveBack).not.toHaveBeenCalled();
+  await act(async () => root.render(null));
+  expect(giveBack).toHaveBeenCalledOnce();
+});
+
+test("a recording is seen from where the run was, and its way is known", async () => {
+  await press("3D");
+  await press("Follow");
+  const stand = createRef<() => Stand>();
+  const view = { session, theme: "light", layers: LAYERS, selected: 0 } as const;
+  await act(async () => root.render(<View {...view} ref={stand} />));
+  const from = stand.current?.();
+  expect(from?.look).toEqual({ flat: false, way: "follow" });
+  expect(text()).toContain("Scripted route");
+
+  await act(async () => send({ stage: storedPast() }));
+  await act(async () =>
+    root.render(<View key="past" {...view} from={from} ref={stand} />),
+  );
+  expect(pressed()).toEqual(["3D", "Follow"]);
+  const { target, from: way } = stand.current?.().spot ?? {};
+  expect(target).toEqual(from?.spot?.target);
+  expect(way?.distanceTo(from?.spot?.from ?? new Vector3())).toBeLessThan(1e-9);
+  expect(text()).toContain("Path to come");
 });

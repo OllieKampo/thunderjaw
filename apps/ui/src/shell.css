@@ -632,6 +632,11 @@ select {
   stroke-width: 1px;
 }
 
+.plot .now {
+  stroke: var(--cyan);
+  stroke-width: 1px;
+}
+
 .plot path.true {
   stroke: var(--cyan);
 }
@@ -778,6 +783,142 @@ select {
 ol.lines {
   display: flex;
   flex-direction: column-reverse;
+}
+
+.timeline {
+  --names: 190px;
+  overflow: auto;
+}
+
+.lanes {
+  position: relative;
+  padding: 8px 40px 2px 14px;
+}
+
+.lane {
+  display: grid;
+  grid-template-columns: var(--names) minmax(0, 1fr);
+  align-items: center;
+  height: 21px;
+  font: 400 11px / 1 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.lane:not(.scale) {
+  border-bottom: 1px solid var(--line);
+}
+
+.lane h3 {
+  margin: 0;
+  overflow: hidden;
+  font: inherit;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+
+.track {
+  position: relative;
+  grid-column: 2;
+  height: 100%;
+}
+
+.track .none {
+  display: block;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+.mark {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  overflow: hidden;
+  padding-left: 6px;
+  line-height: 16px;
+  word-spacing: -0.2em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: var(--background);
+  border-left: 2px solid var(--indigo);
+}
+
+.mark.hit {
+  background: none;
+  border-color: var(--rose);
+}
+
+.result {
+  position: absolute;
+  top: 1px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.result.late {
+  flex-direction: row-reverse;
+}
+
+/* It lies over the cursor, so that a press on it goes to its own moment. */
+.result .badge {
+  z-index: 1;
+  cursor: pointer;
+}
+
+.scale {
+  color: var(--muted);
+}
+
+.scale .at {
+  position: absolute;
+  top: 7px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* It lies over all the lanes, and takes what is pressed there. */
+.cursor {
+  position: absolute;
+  inset: 0 40px 0 calc(14px + var(--names));
+  cursor: pointer;
+  touch-action: none;
+}
+
+.cursor .line {
+  position: absolute;
+  top: 4px;
+  bottom: 0;
+  border-left: 2px solid var(--cyan);
+  transform: translateX(-1px);
+  pointer-events: none;
+}
+
+.cursor .says {
+  position: absolute;
+  bottom: 0;
+  left: -1px;
+  padding: 4px 6px;
+  font: 500 10.5px / 1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--on-cyan);
+  background: var(--cyan);
+  transform: translateX(-50%);
+}
+
+/* Where another run parts from this one. */
+.cursor .line.other {
+  border-left: 2px dashed var(--rose);
+}
+
+.cursor .line.other .says {
+  left: 0;
+  color: var(--background);
+  background: var(--rose);
+  transform: none;
 }
 
 .view {

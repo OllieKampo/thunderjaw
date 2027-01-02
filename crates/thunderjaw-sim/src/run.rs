@@ -164,6 +164,16 @@ impl<T: Float> Run<T> {
         log.finish(verdict.as_ref()).map(drop)
     }
 
+    /// What the log has of the run since it was last written to, which is up to
+    /// a second. These bytes, put behind all that was written, make a log that
+    /// goes as far as the run and counts as one that was cut off. So a run that
+    /// still goes on can be looked back at. The log itself stays as it is.
+    ///
+    /// Empty without a log, and after it is closed.
+    pub fn log_rest(&self) -> Vec<u8> {
+        self.log.as_ref().map(Recorder::rest).unwrap_or_default()
+    }
+
     /// Gives out the orders of the script that are due, moves everything by
     /// one step, measures for the checks and writes the log.
     ///

@@ -1,12 +1,13 @@
 //! What stands still while a scenario is played.
 
-use crate::Live;
 use crate::ahead::Ways;
 use crate::fact::{self, Fact};
 use crate::hand::Hands;
 use crate::keys::{self, Keys};
+use crate::plot::{Plot, Spot};
 use crate::setting;
 use crate::watch::Trail;
+use crate::{Ending, Live, Mark};
 use serde::{Deserialize, Serialize};
 use thunderjaw_core::{Float, Point3, Shape, Solid, Transform3, Vector3, nalgebra};
 use thunderjaw_sim::{Measure, Result, Run, Scenario, SolidSpec, When};
@@ -56,6 +57,53 @@ pub struct Stage {
     pub script: Vec<Line>,
     /// What has to be true for the run to pass.
     pub checks: Vec<Condition>,
+    /// What is known of the recording, if the run is played back from one.
+    pub recording: Option<Recording>,
+}
+
+/// A recording that is played back, and what its timeline shows.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Recording {
+    /// Its file. None if it is the run that the window shows.
+    pub file: Option<String>,
+    /// The version of Thunderjaw that wrote it.
+    pub thunderjaw: String,
+    /// What that was built for, such as `x86_64-linux`.
+    pub built_for: String,
+    /// How many steps it has.
+    pub steps: i64,
+    /// How far it goes, in seconds.
+    pub length: f64,
+    /// The round moments in it.
+    pub times: Vec<f64>,
+    /// How it ends.
+    pub is: Ending,
+    /// How each condition of the scenario came out. Empty if the run did not
+    /// come to its end.
+    pub results: Vec<Decided>,
+    /// What the robots were told.
+    pub orders: Vec<Mark>,
+    /// What they ran into.
+    pub collisions: Vec<Mark>,
+    /// The plots of a robot over all of it, if the window shows them. They
+    /// stand still, so no frame has them.
+    pub plots: Vec<Plot>,
+    /// The points of their lines, those of the first plot first.
+    pub lines: Vec<Vec<Spot>>,
+}
+
+/// How a condition came out.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Decided {
+    /// Whether it was met.
+    pub passed: bool,
+    /// What the runner says of it, without its name.
+    pub reason: String,
+    /// When the value was measured that decided it, if there was one.
+    pub time: Option<f64>,
+    /// After how many steps time can stand still with that behind it.
+    pub step: Option<i64>,
 }
 
 /// A solid, or a part of a robot's body.
@@ -251,6 +299,7 @@ impl Stage {
             sensors: sensors.collect::<Result<_>>()?,
             script,
             checks: checks.collect(),
+            recording: None,
         };
         stage.holds(start);
         Ok(stage)

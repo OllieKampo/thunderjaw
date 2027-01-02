@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 use thunderjaw_core::{Duration, LaserScan, Point3, RobotId, Time, Transform3, Vector3};
-use thunderjaw_shell::{Frame, Live, State};
+use thunderjaw_shell::{Frame, Live, Past, Show, State};
 use thunderjaw_sim::{Run, Scenario, Standing};
 
 fn stored(name: &str) -> PathBuf {
@@ -394,6 +394,18 @@ fn to_store() -> Live {
     live
 }
 
+/// What a stage has in addition when all of the run is played back.
+fn recording() -> Value {
+    let mut live = example();
+    live.play_to_end();
+    while live.catch_up(1_000) {}
+    let past = Past::new(live.written()).unwrap();
+    let mut recording = past.stage().recording.clone().unwrap();
+    // The same on every computer and in every version.
+    (recording.thunderjaw, recording.built_for) = ("0.2.0".into(), "x86_64-linux".into());
+    serde_json::to_value(&recording).unwrap()
+}
+
 #[test]
 fn a_stage_and_a_frame_are_as_they_are_stored() {
     let mut live = to_store();
@@ -405,6 +417,11 @@ fn a_stage_and_a_frame_are_as_they_are_stored() {
     };
     let stage = serde_json::to_value(live.stage()).unwrap();
     assert_eq!(stage, read("stage.json"), "the stage changed: {advice}");
+    assert_eq!(
+        recording(),
+        read("recording.json"),
+        "the recording changed: {advice}"
+    );
     let frame = live.frame(41);
     assert_eq!(
         named(&frame),
@@ -424,6 +441,7 @@ fn store() {
         fs::write(stored(name), text + "\n").unwrap();
     };
     write("stage.json", &serde_json::to_value(live.stage()).unwrap());
+    write("recording.json", &recording());
     let frame = live.frame(41);
     write("frame.json", &named(&frame));
     fs::write(stored("frame.bin"), frame.pack()).unwrap();

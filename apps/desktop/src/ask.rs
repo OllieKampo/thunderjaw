@@ -13,6 +13,8 @@ use thunderjaw_shell::{RECORDING, SCENARIO};
 pub enum Ask<'a> {
     /// A file to open.
     Open,
+    /// A recording to compare with.
+    Recording,
     /// A folder to list.
     Folder,
     /// A file to write to, with this name to begin with.
@@ -39,6 +41,10 @@ impl Ask<'_> {
                 .set_title("Open a scenario or a recording")
                 .add_filter("Scenario or recording", &[SCENARIO, RECORDING])
                 .blocking_pick_file(),
+            Self::Recording => dialog
+                .set_title("Compare with another recording")
+                .add_filter("Recording", &[RECORDING])
+                .blocking_pick_file(),
             Self::Folder => dialog
                 .set_title("Choose the folder of your scenarios")
                 .blocking_pick_folder(),
@@ -56,7 +62,17 @@ impl Ask<'_> {
     #[cfg(feature = "driver")]
     fn answer_of_a_test(self, answers: PathBuf) -> PathBuf {
         match self {
-            Self::Open => answers.join("opened.toml"),
+            Self::Open => {
+                let found =
+                    [RECORDING, SCENARIO].map(|kind| answers.join("opened").with_extension(kind));
+                let [recording, scenario] = found;
+                if recording.exists() {
+                    recording
+                } else {
+                    scenario
+                }
+            }
+            Self::Recording => answers.join("other").with_extension(RECORDING),
             Self::Folder => answers,
             Self::Save(name) => answers.join(name),
         }

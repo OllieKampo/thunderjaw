@@ -6,6 +6,8 @@
 //!   robots that a person drives, and gives a [`Frame`]. The simulator makes
 //!   the steps and says how many are due.
 //! - [`Change`] is what a person sets while it goes.
+//! - [`Past`] plays a run back from its log, from any moment, and gives the same
+//!   frames.
 //! - [`Tape`] holds the log of the run, and makes a recording of it.
 //! - [`Stage`] is what stands still meanwhile, and goes to the window first.
 //!   It goes once more when something of it is new.
@@ -26,24 +28,28 @@ mod hand;
 mod keys;
 mod library;
 mod live;
+mod past;
 mod plot;
 mod setting;
 mod stage;
 mod tape;
 mod watch;
+mod written;
 
 pub use compare::{Compared, Outcome};
 pub use fact::Fact;
-pub use feed::{Feed, Message};
+pub use feed::{Feed, Message, Show};
 pub use frame::{Frame, Judged, Moving, Read, State, Values};
 pub use keys::Keys;
 pub use library::{
     Ending, File, Folder, Library, List, Listed, Lists, RECORDING, Recent, Recorded, SCENARIO,
-    save_scenario, since_1970,
+    is_recording, save_scenario, since_1970,
 };
 pub use live::Live;
+pub use past::{Jump, Mark, Past};
 pub use plot::{Kind, Plot, Plotted, Spot};
 pub use setting::{Change, Range};
-pub use stage::{Condition, Driver, Line, Part, Robot, Sensor, Stage};
+pub use stage::{Condition, Decided, Driver, Line, Part, Recording, Robot, Sensor, Stage};
 pub use tape::Tape;
 pub use watch::{Event, Scan};
+pub use written::Written;

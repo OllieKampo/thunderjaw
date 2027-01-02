@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Choice, Row, Section, Wide } from "./parts";
-import { type Session, useSession } from "./session";
+import { type Session, useSession, type Watched } from "./session";
 import { Facts, Seed } from "./settings";
 import type { Driver, Stage } from "./stage";
 import { formatComparison, formatFile } from "./text";
 
-export interface RobotProps {
+interface RobotProps {
   session: Session;
   stage: Stage;
   /** By its place in the stage's list. */
@@ -63,11 +63,7 @@ function WhoDrives({ session, stage, robot }: RobotProps) {
 
 /** Runs it once more without the window, and says what came of it. */
 function Compare({ session }: { session: Session }) {
-  const isBusy = useSession(session, ({ frame }) => frame?.compared?.is === "busy");
-  const says = useSession(session, ({ frame }) => {
-    const compared = frame?.compared;
-    return compared && formatComparison(compared);
-  });
+  const isBusy = useSession(session, isComparing);
   return (
     <>
       <Wide
@@ -75,10 +71,24 @@ function Compare({ session }: { session: Session }) {
         off={isBusy}
         press={() => session.compare()}
       />
-      {/* It is there from the start, or no screen reader would hear of it. */}
-      <output className="note">{says}</output>
+      <Comparison session={session} />
     </>
   );
+}
+
+/** Whether two runs are being compared, and not done yet. */
+export function isComparing({ frame }: Watched): boolean {
+  return frame?.compared?.is === "busy";
+}
+
+/** What came of comparing it with another run. */
+export function Comparison({ session }: { session: Watched }) {
+  const says = useSession(session, ({ frame }) => {
+    const compared = frame?.compared;
+    return compared && formatComparison(compared);
+  });
+  // It is there from the start, or no screen reader would hear of it.
+  return <output className="note">{says}</output>;
 }
 
 /** Saves what is on screen as a file that gives the same run by itself. */

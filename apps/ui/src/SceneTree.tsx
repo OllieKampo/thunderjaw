@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { Section } from "./parts";
 import type { Layers } from "./scene";
-import { type Session, useSession } from "./session";
+import { useSession, type Watched } from "./session";
 import type { Stage } from "./stage";
 import { formatMany, formatSetting } from "./text";
+import { nameOfRoute } from "./View";
 
 /** What is selected, whose values the other side shows. */
 export interface Selection {
@@ -14,8 +15,8 @@ export interface Selection {
   sensor: number;
 }
 
-interface Props {
-  session: Session;
+export interface SceneProps {
+  session: Watched;
   selected: Selection;
   select: (selection: Selection) => void;
   layers: Layers;
@@ -28,13 +29,20 @@ const LAYERS: [keyof Layers, string, string?][] = [
   ["grid", "Grid"],
   ["axes", "Axes and frames"],
   ["driven", "Driven path", "key"],
-  ["route", "Scripted route", "key route"],
+  ["route", "", "key route"],
   ["rays", "Lidar rays", "key"],
   ["bodies", "Collision shapes"],
 ];
 
 /** The side at the left: what there is, and what is drawn of it. */
-export function SceneTree({ session, selected, select, layers, show, fold }: Props) {
+export function SceneTree({
+  session,
+  selected,
+  select,
+  layers,
+  show,
+  fold,
+}: SceneProps) {
   const stage = useSession(session, ({ stage }) => stage);
   return (
     <>
@@ -49,7 +57,7 @@ export function SceneTree({ session, selected, select, layers, show, fold }: Pro
               checked={layers[layer]}
               onChange={({ target }) => show({ ...layers, [layer]: target.checked })}
             />
-            {name}
+            {name || nameOfRoute(Boolean(stage?.recording))}
             {key && <i className={key} />}
           </label>
         ))}
@@ -62,7 +70,7 @@ function Tree({
   stage,
   selected,
   select,
-}: { stage: Stage } & Pick<Props, "selected" | "select">) {
+}: { stage: Stage } & Pick<SceneProps, "selected" | "select">) {
   const { robots, sensors, solids } = stage;
   const isIt = (what: Selection["what"], at: number) =>
     selected.what === what && (what === "world" || selected[what] === at);

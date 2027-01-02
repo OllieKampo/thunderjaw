@@ -1,26 +1,27 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Standing } from "./frame";
 import { Plots } from "./Plots";
-import { type Session, useSession, type Watched } from "./session";
+import { useSession, type Watched } from "./session";
 import type { Condition, Stage } from "./stage";
 import { formatFact, formatStanding, formatTime } from "./text";
 
-const TABS = ["Script", "Plots", "Log"] as const;
-
 interface DockProps {
-  session: Session;
+  session: Watched;
   /** Which robot is selected, by its place in the list. */
   robot: number;
+  /** What the first tab is called, and what is in it. */
+  first: readonly [string, (stage: Stage) => ReactNode];
 }
 
-/** What is below the view: the script with what has to be true, plots, the log. */
-export function Dock({ session, robot }: DockProps) {
-  const [tab, open] = useState<(typeof TABS)[number]>("Script");
+/** What is below the view: a tab of the view's own, then plots and the log. */
+export function Dock({ session, robot, first: [name, content] }: DockProps) {
+  const tabs = [name, "Plots", "Log"];
+  const [tab, open] = useState(name);
   const stage = useSession(session, ({ stage }) => stage);
   return (
     <section className="dock" aria-label="Dock">
       <nav className="tabs" aria-label="Dock tabs">
-        {TABS.map((name) => (
+        {tabs.map((name) => (
           <button
             type="button"
             className="tab"
@@ -34,27 +35,34 @@ export function Dock({ session, robot }: DockProps) {
         ))}
       </nav>
       {stage &&
-        (tab === "Script" ? (
-          <div className="columns script">
-            <Script session={session} stage={stage} />
-            <Conditions session={session} stage={stage} />
-            <Events session={session} stage={stage} />
-          </div>
-        ) : tab === "Plots" ? (
+        (tab === "Plots" ? (
           <Plots session={session} stage={stage} robot={robot} />
-        ) : (
+        ) : tab === "Log" ? (
           <div className="columns log">
             <Events session={session} stage={stage} />
             <Readings session={session} stage={stage} />
           </div>
+        ) : (
+          content(stage)
         ))}
     </section>
   );
 }
 
 interface Props {
-  session: Session;
+  session: Watched;
   stage: Stage;
+}
+
+/** The script of a run, and how it goes. */
+export function Course({ session, stage }: Props) {
+  return (
+    <div className="columns script">
+      <Script session={session} stage={stage} />
+      <Conditions session={session} stage={stage} />
+      <Events session={session} stage={stage} />
+    </div>
+  );
 }
 
 function Script({ session, stage: { script, robots } }: Props) {

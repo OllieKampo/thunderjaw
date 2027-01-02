@@ -1,11 +1,11 @@
-import { useEffect } from "react";
-import type { Plot, Plotted } from "./frame";
-import { type Session, useSession } from "./session";
+import { type ReactNode, useEffect } from "react";
+import type { Plot, Plotted, Spot } from "./frame";
+import { useSession, type Watched } from "./session";
 import type { Stage } from "./stage";
 import { formatSetting } from "./text";
 
 interface Props {
-  session: Session;
+  session: Watched;
   stage: Stage;
   /** Which robot is selected, by its place in the list. */
   robot: number;
@@ -13,8 +13,8 @@ interface Props {
 
 /** How the selected robot drives, and how far its sensors are off. */
 export function Plots({ session, stage, robot }: Props) {
-  // They come with the frames for as long as they are looked at. A scenario
-  // may have no robot at all.
+  // They come for as long as they are looked at. A scenario may have no robot
+  // at all.
   const about = stage.robots[robot];
   const plotted = about ? robot : null;
   useEffect(() => {
@@ -26,51 +26,76 @@ export function Plots({ session, stage, robot }: Props) {
     },
     [session],
   );
-  const frame = useSession(session, ({ frame }) => frame);
+  // Those of a run go on with each frame. Those of a recording stand still, and
+  // only the line at the moment moves.
+  const { recording } = stage;
+  const frame = useSession(session, ({ frame }) => (recording ? undefined : frame));
+  const length = recording?.length ?? frame?.time ?? 0;
+  const lines = recording?.lines ?? frame?.lines.map(spotsOf) ?? [];
   let next = 0;
   return (
     <div className="columns plots">
-      {frame?.plots.map((plot) => {
+      {(recording ?? frame)?.plots.map((plot) => {
         const first = next;
         next += plot.lines.length;
         return (
           <Chart
             key={plot.name}
             plot={plot}
-            spots={frame.lines.slice(first, next)}
-            now={frame.time}
+            lines={lines.slice(first, next)}
+            length={length}
             takenOver={about?.takenOver ?? []}
-          />
+          >
+            {recording && <Now session={session} length={length} />}
+          </Chart>
         );
       })}
     </div>
   );
 }
 
+/** The points of a line, as a frame has them. */
+function spotsOf(line: Float32Array): Spot[] {
+  const count = line.length / 2;
+  return Array.from({ length: count }, (_, at) => [
+    line[2 * at] ?? 0,
+    line[2 * at + 1] ?? 0,
+  ]);
+}
+
+/** The moment that is shown, in a plot of this length. */
+function Now({ session, length }: { session: Watched; length: number }) {
+  const now = useSession(session, ({ frame }) => frame?.time ?? 0);
+  return now < length && <path className="now" d={`M${along(now, length)} 0V100`} />;
+}
+
+/** How far along a plot of this length a moment is, in hundredths. */
+function along(time: number, length: number): number {
+  return (100 * time) / (length || 1);
+}
+
 interface ChartProps {
   plot: Plot;
-  /** The points of each of its lines: the time, then how much it was. */
-  spots: Float32Array[];
-  /** Where it ends at the right. */
-  now: number;
+  /** The points of each of its lines. */
+  lines: Spot[][];
+  /** Where it ends at the right, in seconds. */
+  length: number;
   takenOver: number[];
+  /** What lies over the lines. */
+  children: ReactNode;
 }
 
 /** One plot. It is as wide as there is room, and what is written in it is not. */
-function Chart({ plot, spots, now, takenOver }: ChartProps) {
+function Chart({ plot, lines: spots, length, takenOver, children }: ChartProps) {
   const { name, unit, heights, times, lines } = plot;
   const [bottom = 0] = heights;
   const top = heights.at(-1) ?? 1;
   // In hundredths of the plot, from its left and from its top.
-  const x = (time: number) => (100 * time) / (now || 1);
+  const x = (time: number) => along(time, length);
   const y = (value: number) => (100 * (top - value)) / (top - bottom);
-  const points = lines.map((_, index) => {
-    const all = spots[index] ?? new Float32Array();
-    return Array.from({ length: all.length / 2 }, (_, at): [number, number] => [
-      x(all[2 * at] ?? 0),
-      y(all[2 * at + 1] ?? 0),
-    ]);
-  });
+  const points = spots.map((line) =>
+    line.map(([time, value]): Spot => [x(time), y(value)]),
+  );
   return (
     <figure className="plot" aria-label={`${name}, ${unit}`}>
       <figcaption>
@@ -93,7 +118,7 @@ function Chart({ plot, spots, now, takenOver }: ChartProps) {
               points[index]?.map(([along, up], at) => (
                 <circle
                   // By its own time, which stays as the others move on.
-                  key={`${name} ${spots[index]?.[2 * at]}`}
+                  key={`${name} ${spots[index]?.[at]?.[0]}`}
                   cx={`${along}%`}
                   cy={`${up}%`}
                   r="1.7"
@@ -114,6 +139,7 @@ function Chart({ plot, spots, now, takenOver }: ChartProps) {
             ))
             // The first one comes last, and so lies over the others.
             .reverse()}
+          {children}
         </svg>
         {heights.map((at) => (
           <span key={at} className="height" style={{ top: `${y(at)}%` }}>
@@ -132,7 +158,7 @@ function Chart({ plot, spots, now, takenOver }: ChartProps) {
 }
 
 /** What draws a line of this kind through these points. */
-function wayOf(kind: Plotted["kind"], points: [number, number][] = []): string {
+function wayOf(kind: Plotted["kind"], points: Spot[] = []): string {
   if (kind === "measured") {
     return "";
   }

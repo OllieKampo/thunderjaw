@@ -1,4 +1,4 @@
-import type { Session } from "./session";
+import type { Jump, Replay, Session } from "./session";
 
 /** What is pressed to drive, by the browser's names. */
 const ARROWS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
@@ -97,5 +97,55 @@ export class Keys {
       this.#told = told;
       this.#session.tell({ robot: { robot: this.#robot, action } });
     }
+  }
+}
+
+/** What is pressed to go about in a recording, and where it leads. */
+const WAYS: Record<string, (steps: number) => Jump> = {
+  ArrowLeft: () => ({ by: -1 }),
+  ArrowRight: () => ({ by: 1 }),
+  Home: () => ({ to: 0 }),
+  End: (steps) => ({ to: steps }),
+};
+
+/**
+ * Plays a recording by the space bar, and goes about in it by the arrows, Home
+ * and End. Listens to this window until what it gives is called.
+ */
+export function playByKeys(replay: Replay, window: Window): () => void {
+  const press = (event: KeyboardEvent) => {
+    const { stage, frame } = replay;
+    const way = WAYS[event.key];
+    const isSpace = event.key === " " && !event.repeat;
+    // The space bar presses a button that somebody went to by the keyboard.
+    const takes = isSpace ? "button, select, textarea, input" : TAKES_ARROWS;
+    const isShortcut = event.ctrlKey || event.altKey || event.metaKey;
+    const isTaken = (event.target as Element | null)?.closest?.(takes);
+    if (!stage?.recording || !(way || isSpace) || isShortcut || isTaken) {
+      return;
+    }
+    event.preventDefault();
+    if (way) {
+      replay.jump(way(stage.recording.steps));
+    } else {
+      replay.pace(frame?.state === "paused" ? "resume" : "pause");
+    }
+  };
+  window.addEventListener("keydown", press);
+  window.addEventListener("click", leaveButton);
+  return () => {
+    window.removeEventListener("keydown", press);
+    window.removeEventListener("click", leaveButton);
+  };
+}
+
+/**
+ * Takes the focus from a button that was clicked. The space bar would press it
+ * once more, and nobody means that.
+ */
+export function leaveButton({ detail, target }: Pick<MouseEvent, "detail" | "target">) {
+  // It is zero if the keyboard pressed it.
+  if (detail > 0) {
+    (target as Element | null)?.closest?.("button")?.blur();
   }
 }

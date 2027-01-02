@@ -51,7 +51,7 @@ fn what_a_run_gave_its_log_gives() {
             assert_eq!(log.ends(), steps[steps.len() - 1].report.time);
 
             // True poses come with the first step at each 20 ms or after it,
-            // and with the last one of each second.
+            // and with the last one of each second and of the run.
             let mut stands = scenario.build().expect("it makes sense").frames().clone();
             let (mut due, mut began) = (Time::ZERO + millis(20), Time::ZERO);
             assert_eq!(log.frames(), &stands);
@@ -61,7 +61,8 @@ fn what_a_run_gave_its_log_gives() {
                 same_step(&entry, step);
                 let time = step.report.time;
                 let is_last = time - began >= millis(1000);
-                assert_eq!(entry.truth.is_some(), is_last || time >= due, "at {time:?}");
+                let has_truth = is_last || time >= due || time == log.ends();
+                assert_eq!(entry.truth.is_some(), has_truth, "at {time:?}");
                 if time >= due {
                     due += millis(20);
                 }
@@ -391,7 +392,9 @@ fn a_log_keeps_what_it_is_told_to() {
     let (less, times) = play(300, true);
     assert_eq!(
         times,
-        [300, 600, 900, 1000, 1200, 1500, 1800, 2000, 2100, 2400]
+        [
+            300, 600, 900, 1000, 1200, 1500, 1800, 2000, 2100, 2400, 2500
+        ]
     );
     // Without the readings there is still a number for them.
     let (least, _) = play(300, false);
@@ -585,6 +588,54 @@ fn a_run_that_ends_early_has_a_log_that_says_so() {
     let late = run.record(Shared::default(), keep);
     let time = Time::ZERO + millis(250);
     assert_eq!(late, Err(Error::HasBegun { time }));
+}
+
+#[test]
+fn a_run_that_goes_on_can_be_looked_back_at() {
+    let scenario = random::<f64>(&mut Rng::new(4), 1.3);
+    let taken = Shared::default();
+    let mut run = Run::new(scenario.clone()).expect("it makes sense");
+    assert!(run.log_rest().is_empty());
+    run.record(taken.clone(), Keep::default())
+        .expect("there is room");
+    let mut steps = Vec::new();
+    while !run.is_over() {
+        let now = run.simulation().clock().now();
+        // Also right before, at and after the step that ends a second.
+        let about = (now - Time::ZERO).as_nanos() % 1_000_000_000;
+        if steps.len() % 29 == 0 || !(20_000_000..=980_000_000).contains(&about) {
+            let so_far = [taken.taken(), run.log_rest()].concat();
+            let mut log = open::<f64>(&so_far).expect("it is a log");
+            assert!(log.was_cut_off());
+            assert_eq!(log.ends(), now);
+            let mut truth = None;
+            for (report, fingerprint) in &steps {
+                let entry = log.step().expect("it is as it was written");
+                let entry = entry.expect("it is there");
+                assert_eq!((&entry.report, entry.fingerprint), (report, *fingerprint));
+                truth = entry.truth;
+            }
+            assert!(log.step().expect("there is no more").is_none());
+            // Where the robots are now, at whichever step that is.
+            let simulation = run.simulation();
+            assert_eq!(log.frames(), simulation.frames());
+            let robots = simulation.robots();
+            let states = robots.map(|(id, _)| *simulation.robot(id).expect("it is there").state());
+            assert_eq!(truth.is_some(), !steps.is_empty());
+            assert!(truth.is_none_or(|truth| states.eq(truth)));
+            if steps.len() % 290 == 0 {
+                let found = log.rerun().expect("it has a scenario");
+                assert_eq!((found.difference, found.until), (None, now));
+            }
+        }
+        let report = run.step().expect("nothing goes wrong").clone();
+        steps.push((report, run.simulation().fingerprint()));
+    }
+    assert!(steps.len() > 290);
+    run.close_log().expect("there is room");
+    assert!(run.log_rest().is_empty());
+    // Whoever looked has changed nothing.
+    assert_eq!(taken.taken(), of_a_run_alone(&scenario));
 }
 
 #[test]

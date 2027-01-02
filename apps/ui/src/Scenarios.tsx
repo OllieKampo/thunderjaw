@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Check } from "./Dock";
 import type { Frame } from "./frame";
-import type { File, Listed, Lists, Recorded } from "./library";
+import type { File, Listed, Lists, Recent, Recorded } from "./library";
 import { Row, Section, Wide } from "./parts";
 import { LAYERS } from "./scene";
 import { type Session, useSession, type Watched } from "./session";
@@ -21,8 +21,12 @@ import { Picture } from "./View";
 interface Props {
   session: Session;
   theme: Theme;
-  /** Called once a file is played. */
-  opened: () => void;
+  /** Plays a scenario in World, which may be that of a recording. */
+  play: (file: File) => void;
+  /** Plays a recording back in Replay. */
+  playBack: (file: File) => void;
+  /** Lets the person pick a file of either kind. */
+  pick: () => void;
 }
 
 /** What the person looks for, by what the list at the left calls it. */
@@ -30,14 +34,18 @@ const SHELVES = ["All", "Examples", "Your folder", "Recordings"] as const;
 type Shelf = (typeof SHELVES)[number];
 
 /** The scenarios and recordings, with what is in each before it is opened. */
-export function Scenarios({ session, theme, opened }: Props) {
+export function Scenarios({ session, theme, play, playBack, pick }: Props) {
   const lists = useSession(session, ({ lists }) => lists);
-  const [shelf, open] = useState<Shelf>("All");
+  const [shelf, show] = useState<Shelf>("All");
   useEffect(() => {
     // Files change while the person is in another window, such as an editor.
     const again = async () => {
       await session.list();
-      const { looked, preview, lists } = session;
+      const { looked, preview, lists, isAsked } = session;
+      if (isAsked) {
+        // What they pick there may be what the preview has to show.
+        return;
+      }
       const isBare = !preview.stage && !preview.refused;
       const first = isBare ? lists?.examples[0]?.name : undefined;
       if (looked) {
@@ -50,13 +58,12 @@ export function Scenarios({ session, theme, opened }: Props) {
     window.addEventListener("focus", again);
     return () => window.removeEventListener("focus", again);
   }, [session]);
-  const play = async (file: File) => (await session.play(file)) && opened();
-  const pick = async () => (await session.pick()) && opened();
+  const open = (file: File) => (isRecording(file, lists) ? playBack : play)(file);
   return (
     <div className="middle scenarios">
       <aside className="side left" aria-label="library">
-        <Library lists={lists} shelf={shelf} open={open} />
-        <Recent {...{ session, lists, play }} />
+        <Library lists={lists} shelf={shelf} open={show} />
+        <Opened {...{ session, lists, open }} />
       </aside>
       <main className="files" aria-label="Files">
         <header>
@@ -69,13 +76,19 @@ export function Scenarios({ session, theme, opened }: Props) {
           </div>
           <Wide label="Open a file…" press={pick} />
         </header>
-        {lists && <Files {...{ session, lists, shelf, play }} />}
+        {lists && <Files {...{ session, lists, shelf, open }} />}
       </main>
       <aside className="side right" aria-label="preview">
-        <Preview {...{ session, theme, play }} />
+        <Preview {...{ session, theme, play, open }} />
       </aside>
     </div>
   );
+}
+
+/** Whether this file holds a run, and not only a scenario. */
+function isRecording({ list, name }: File, lists: Lists | undefined): boolean {
+  const isOne = ({ path, isRecording }: Recent) => isRecording && path === name;
+  return list === "recordings" || (list === "recent" && !!lists?.recent.some(isOne));
 }
 
 /** How many files each shelf has. */
@@ -119,11 +132,12 @@ function Library({ lists, shelf, open }: LibraryProps) {
 interface FilesProps {
   session: Session;
   lists: Lists | undefined;
-  play: (file: File) => void;
+  /** Plays a scenario, or a recording back. */
+  open: (file: File) => void;
 }
 
 /** What was opened last. One press looks at it, and two open it. */
-function Recent({ session, lists, play }: FilesProps) {
+function Opened({ session, lists, open }: FilesProps) {
   const looked = useSession(session, ({ looked }) => looked);
   const recent = lists?.recent ?? [];
   return (
@@ -140,7 +154,7 @@ function Recent({ session, lists, play }: FilesProps) {
                 aria-pressed={isSame(file, looked)}
                 title={path}
                 onClick={() => session.look(file)}
-                onDoubleClick={() => play(file)}
+                onDoubleClick={() => open(file)}
               >
                 <span>{name}</span> <small>{formatWhen(at, Date.now())}</small>
               </button>
@@ -161,11 +175,11 @@ function Files({
   session,
   lists,
   shelf,
-  play,
+  open,
 }: FilesProps & { lists: Lists; shelf: Shelf }) {
   const { examples, folder, recordings, problem } = lists;
   const shows = (name: Shelf) => shelf === "All" || shelf === name;
-  const row = { session, play };
+  const row = { session, open };
   return (
     <>
       {problem && <p role="alert">{problem}</p>}
@@ -249,13 +263,13 @@ function Shelved({ title, about, heads, aside, none, children }: ShelvedProps) {
 interface RowProps {
   session: Session;
   file: File;
-  play: (file: File) => void;
+  open: (file: File) => void;
   title?: string;
   children: ReactNode;
 }
 
 /** A file in a list. One press looks at it, and two open it. */
-function FileRow({ session, file, play, title, children }: RowProps) {
+function FileRow({ session, file, open, title, children }: RowProps) {
   const isLooked = useSession(session, ({ looked }) => isSame(file, looked));
   return (
     <li>
@@ -266,7 +280,7 @@ function FileRow({ session, file, play, title, children }: RowProps) {
         aria-pressed={isLooked}
         title={title}
         onClick={() => session.look(file)}
-        onDoubleClick={() => play(file)}
+        onDoubleClick={() => open(file)}
       >
         <strong>{file.name}</strong>
         {children}
@@ -279,7 +293,7 @@ interface ScenarioProps {
   session: Session;
   list: File["list"];
   listed: Listed;
-  play: (file: File) => void;
+  open: (file: File) => void;
 }
 
 function Scenario({ list, listed, ...row }: ScenarioProps) {
@@ -303,7 +317,7 @@ function Scenario({ list, listed, ...row }: ScenarioProps) {
 }
 
 /** What a badge says of how each recording ends, in which colour, and more. */
-const ENDINGS: Record<Recorded["is"], [string, string, string?]> = {
+export const ENDINGS: Record<Recorded["is"], [string, string, string?]> = {
   open: ["Recording", "open", "the run goes on"],
   passed: ["Pass", "good"],
   failed: ["Fail", "bad"],
@@ -316,7 +330,7 @@ const ENDINGS: Record<Recorded["is"], [string, string, string?]> = {
 interface RecordingProps {
   session: Session;
   recorded: Recorded;
-  play: (file: File) => void;
+  open: (file: File) => void;
 }
 
 function Recording({ recorded, ...row }: RecordingProps) {
@@ -333,29 +347,24 @@ function Recording({ recorded, ...row }: RecordingProps) {
   );
 }
 
-interface PreviewProps {
-  session: Session;
-  theme: Theme;
-  play: (file: File) => void;
+interface PreviewProps extends Pick<Props, "session" | "theme" | "play"> {
+  open: (file: File) => void;
 }
 
 /** What is drawn in a preview. */
 const SHOWN = { ...LAYERS, axes: false, rays: false };
 
 /** What is in the file that is looked at, and what can be done with it. */
-function Preview({ session, theme, play }: PreviewProps) {
+function Preview({ session, theme, play, open }: PreviewProps) {
   const { preview } = session;
   const looked = useSession(session, ({ looked }) => looked);
   const stage = useSession(preview, ({ stage }) => stage);
   const refused = useSession(preview, ({ refused }) => refused);
   const isBusy = useSession(preview, ({ frame }) => frame?.state === "behind");
   const name = looked ? formatFile(looked.name) : stage?.name;
-  const isRecording = useSession(session, ({ looked, lists }) =>
-    looked?.list === "recent"
-      ? lists?.recent.some(
-          ({ path, isRecording }) => isRecording && path === looked.name,
-        )
-      : looked?.list === "recordings",
+  const isPast = useSession(
+    session,
+    ({ looked, lists }) => looked !== undefined && isRecording(looked, lists),
   );
   return (
     <>
@@ -379,16 +388,19 @@ function Preview({ session, theme, play }: PreviewProps) {
       {stage && (
         <div className="section">
           <Wide
-            label={isRecording ? "Open its scenario" : "Open"}
+            label={isPast ? "Play back" : "Open"}
             main
             off={!looked}
-            press={() => looked && play(looked)}
+            press={() => looked && open(looked)}
           />
+          {isPast && (
+            <Wide label="Open its scenario" press={() => looked && play(looked)} />
+          )}
           <Wide label="Run headless" off={isBusy} press={() => session.playToEnd()} />
-          {isRecording && (
+          {isPast && (
             <p className="note">
-              Both play its scenario anew. Orders that were given by hand are not in
-              that.
+              The last two play its scenario anew. Orders that were given by hand are
+              not in that.
             </p>
           )}
         </div>

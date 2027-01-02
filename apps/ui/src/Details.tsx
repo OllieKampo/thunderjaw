@@ -1,26 +1,30 @@
 import type { ReactNode } from "react";
 import { Row, Section } from "./parts";
-import { type RobotProps, Run } from "./Run";
 import type { Selection } from "./SceneTree";
-import { type Session, useSession } from "./session";
+import { type Change, useSession, type Watched } from "./session";
 import { Facts } from "./settings";
 import type { Stage } from "./stage";
 import { formatLive, formatPlace, formatSetting, formatTime, formatTurn } from "./text";
 
 interface Props {
-  session: Session;
+  session: Watched;
   selected: Selection;
+  /** Sets something, if it can be set here. Says whether that was done. */
+  change?: ((change: Change) => Promise<boolean>) | undefined;
   /** What folds the panel away. */
   fold: ReactNode;
+  /** What is below the values: the whole of what is played. */
+  children: (stage: Stage) => ReactNode;
 }
 
 /** The side at the right: the values of what is selected, and the run. */
-export function Details({ session, selected, fold }: Props) {
+export function Details({ session, selected, change, fold, children }: Props) {
   const stage = useSession(session, ({ stage }) => stage);
   if (!stage) {
     return <Section title="Selected" aside={fold} />;
   }
   const { what, robot, sensor } = selected;
+  const about = { session, stage, change };
   return (
     <>
       <div className="what">
@@ -28,9 +32,9 @@ export function Details({ session, selected, fold }: Props) {
           {what === "world" ? (
             <World stage={stage} />
           ) : what === "robot" ? (
-            <Robot session={session} stage={stage} robot={robot} />
+            <Robot {...about} robot={robot} />
           ) : (
-            <Sensor session={session} stage={stage} sensor={sensor} />
+            <Sensor {...about} sensor={sensor} />
           )}
         </Section>
         {what === "robot" &&
@@ -43,9 +47,13 @@ export function Details({ session, selected, fold }: Props) {
               ),
           )}
       </div>
-      <Run session={session} stage={stage} robot={robot} />
+      {children(stage)}
     </>
   );
+}
+
+interface AboutProps extends Pick<Props, "session" | "change"> {
+  stage: Stage;
 }
 
 function World({ stage }: { stage: Stage }) {
@@ -59,7 +67,7 @@ function World({ stage }: { stage: Stage }) {
   );
 }
 
-function Robot({ session, stage, robot }: RobotProps) {
+function Robot({ session, stage, change, robot }: AboutProps & { robot: number }) {
   const moving = useSession(session, ({ frame }) => frame?.robots[robot]);
   const about = stage.robots[robot];
   return (
@@ -69,7 +77,7 @@ function Robot({ session, stage, robot }: RobotProps) {
         <Row name="Motion model">{about.kind}</Row>
         <Facts
           facts={about.facts}
-          set={(name, to) => session.change({ robot: [robot, name, to] })}
+          set={change && ((name, to) => change({ robot: [robot, name, to] }))}
         />
         {moving && (
           <>
@@ -88,12 +96,7 @@ function Robot({ session, stage, robot }: RobotProps) {
   );
 }
 
-interface SensorProps {
-  session: Session;
-  sensor: number;
-}
-
-function Sensor({ session, stage, sensor }: SensorProps & { stage: Stage }) {
+function Sensor({ session, stage, change, sensor }: AboutProps & { sensor: number }) {
   const about = stage.sensors[sensor];
   return (
     about && (
@@ -105,7 +108,7 @@ function Sensor({ session, stage, sensor }: SensorProps & { stage: Stage }) {
         <Row name="Rate">{formatSetting(about.hz)} Hz</Row>
         <Facts
           facts={about.facts}
-          set={(name, to) => session.change({ sensor: [sensor, name, to] })}
+          set={change && ((name, to) => change({ sensor: [sensor, name, to] }))}
         />
         <hr />
         <LastReading session={session} sensor={sensor} />
@@ -114,7 +117,7 @@ function Sensor({ session, stage, sensor }: SensorProps & { stage: Stage }) {
   );
 }
 
-function LastReading({ session, sensor }: SensorProps) {
+function LastReading({ session, sensor }: { session: Watched; sensor: number }) {
   const read = useSession(session, ({ frame }) => frame?.sensors[sensor]);
   return (
     <>

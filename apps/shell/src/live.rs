@@ -5,11 +5,12 @@ use std::path::{Path, PathBuf};
 
 use crate::ahead::{Ahead, Ways};
 use crate::compare::Again;
-use crate::frame::{Judged, Moving, Read, State, Values};
-use crate::watch::{self, Watch};
+use crate::frame::{Judged, State, Values};
+use crate::watch::Watch;
+use crate::written::{Origin, Written};
 use crate::{Change, Driver, Frame, Stage, Tape, fact, hand::Hands, plot};
 use thunderjaw_core::{ClockCommand, Command, Duration, RobotId};
-use thunderjaw_sim::{BodyState, Error, Keep, Pacer, Result, Run, Scenario};
+use thunderjaw_sim::{Error, Keep, Pacer, Result, Run, Scenario};
 
 /// A run of a scenario, at the pace of whoever watches it.
 ///
@@ -147,7 +148,7 @@ impl Live {
         }
         let is_behind = self.is_behind();
         if !is_behind && self.again.as_ref().is_some_and(Again::is_to_come) {
-            self.again = Some(Again::start(&self.tape));
+            self.again = Some(self.run_again());
         }
         is_behind
     }
@@ -343,6 +344,23 @@ impl Live {
         Ok(())
     }
 
+    /// The run so far, to be played back.
+    pub fn written(&self) -> Written {
+        let mut bytes = self.tape.bytes();
+        bytes.extend(self.run.log_rest());
+        Written {
+            name: self.stage.name.clone(),
+            origin: Origin::Memory(bytes.into()),
+            goes_on: !self.has_ended(),
+            is_watched: true,
+        }
+    }
+
+    fn run_again(&self) -> Again {
+        let (log, step) = (self.written().origin, self.run.simulation().clock().step());
+        Again::start(None, step, move || log.open()?.rerun())
+    }
+
     /// Runs the run so far once more from its log, beside this one and without
     /// the window, and compares every step. The frames say what comes of it.
     /// Nothing happens if that is still going on. A run that still catches up
@@ -352,7 +370,7 @@ impl Live {
             self.again = Some(if self.is_behind() {
                 Again::later()
             } else {
-                Again::start(&self.tape)
+                self.run_again()
             });
             self.changed = true;
         }
@@ -456,20 +474,9 @@ impl Live {
         self.changed = false;
         self.watch.see();
         let (simulation, watch) = (self.run.simulation(), &self.watch);
-        let sensors = watch.sensors.iter().map(|sensor| {
-            let (_, reading) = sensor.last.as_ref()?;
-            Some(Read {
-                time: fact::seconds(reading.time),
-                facts: fact::reading(&reading.value),
-            })
-        });
         let clock = simulation.clock();
-        let plotted = self.plotted.map(|robot| {
-            let sensors = self.stage.sensors.iter().zip(&watch.sensors);
-            let sensors = sensors.filter(|(about, _)| about.robot == robot);
-            let sensors = sensors.map(|(about, sensor)| (&*about.name, sensor));
-            plot::plots(&watch.robots[robot], sensors, clock.step(), clock.now())
-        });
+        let plotted = self.plotted;
+        let plotted = plotted.map(|robot| plot::plots(watch, &self.stage, robot, clock));
         let (plots, lines) = plotted.unwrap_or_default();
         let values = Values {
             number,
@@ -477,8 +484,8 @@ impl Live {
             time: fact::seconds(clock.now()),
             speed: self.pacer.speed(),
             state: self.state(),
-            robots: self.robots(),
-            sensors: sensors.collect(),
+            robots: watch.moving(),
+            sensors: watch.readings(),
             checks: self.checks(),
             given: self.lines_gone(),
             events: watch.events.iter().cloned().collect(),
@@ -487,18 +494,7 @@ impl Live {
             compared: self.again.as_ref().map(|again| again.found().clone()),
             problem: self.problem(),
         };
-        Frame {
-            values,
-            origin: self.stage.origin.into(),
-            robots: watch::poses(&self.run).collect(),
-            paths: (watch.robots.iter())
-                .map(|robot| robot.trail.points())
-                .collect(),
-            scans: (watch.sensors.iter())
-                .filter_map(|sensor| sensor.seen.as_ref())
-                .collect(),
-            lines,
-        }
+        Frame::new(values, &self.stage, watch, lines)
     }
 
     /// How many lines of the whole script are behind the run, those that were
@@ -529,25 +525,6 @@ impl Live {
                 false => State::Failed,
             }
         }
-    }
-
-    fn robots(&self) -> Vec<Moving> {
-        let simulation = self.run.simulation();
-        let robots = simulation.robots().zip(&self.watch.robots);
-        let robots = robots.filter_map(|((id, _), driven)| {
-            let BodyState { pose, twist, .. } = simulation.robot(id)?.state();
-            let (since, order) = driven.told.clone().unzip();
-            Some(Moving {
-                place: pose.translation.into(),
-                yaw: pose.to_planar().angle,
-                speed: twist.linear.norm(),
-                turn: twist.angular.z,
-                order,
-                since: since.map_or(0.0, fact::seconds),
-                collisions: driven.collisions,
-            })
-        });
-        robots.collect()
     }
 
     fn checks(&self) -> Vec<Judged> {
