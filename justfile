@@ -14,8 +14,8 @@ python := "uv run --no-project python -X warn_default_encoding -W error::Encodin
 default:
     @just --list
 
-# Everything CI checks but `check-app`, `oldest` and `package`, in the order
-# that fails fastest.
+# Everything CI checks but `check-app`, `oldest`, `wasm` and `package`, in the
+# order that fails fastest.
 check: rules test-tools fmt-check lint test docs targets
 
 # Format the Rust in place.
@@ -31,9 +31,10 @@ fmt-check:
 lint:
     cargo clippy --workspace --exclude thunderjaw-app --all-targets --all-features -- -D warnings
 
-# Run the tests: `just test`, `just test core` or `just test umbrella`.
+# Run the tests: `just test`, `just test core` or `just test umbrella`. It goes
+# on after one that fails, for a run that differs leaves its log in a later one.
 test crate="":
-    cargo test {{ if crate == "" { "--workspace --exclude thunderjaw-app" } else if crate == "umbrella" { "-p thunderjaw" } else { "-p thunderjaw-" + crate } }} --all-features
+    cargo test {{ if crate == "" { "--workspace --exclude thunderjaw-app" } else if crate == "umbrella" { "-p thunderjaw" } else { "-p thunderjaw-" + crate } }} --all-features --no-fail-fast
 
 # Time the hot paths: `just bench`, `just bench sim`, or those with a word in
 # their names, `just bench sim "in the open"`. Each is compared with its last run.
@@ -50,6 +51,11 @@ run *words:
 # everything again, so `check` leaves it out and CI gives it a job.
 oldest:
     {{ python }} tools/oldest.py
+
+# Run the tests in WebAssembly, as in a browser, where a run must be the same.
+# It needs Node, so `check` leaves it out and CI gives it a job.
+wasm:
+    {{ python }} tools/wasm.py
 
 # Pack every published crate as crates.io would get it, then build and test
 # each from its package. It publishes nothing. It needs the network and a

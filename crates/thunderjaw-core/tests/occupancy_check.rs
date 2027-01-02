@@ -434,12 +434,14 @@ fn every_fault_is_found(worlds: u64, count: usize, size: f64, tries: usize) {
 }
 
 #[test]
+#[cfg_attr(target_family = "wasm", ignore = "it has no threads")]
 fn nothing_is_wrong_with_a_sound_map() {
     // Small worlds, for a debug build is slow.
     all_are_sound(3, 12, 6.0, 400);
 }
 
 #[test]
+#[cfg_attr(target_family = "wasm", ignore = "a panic ends it")]
 fn a_fault_is_found_by_the_rule_it_breaks() {
     every_fault_is_found(1, 12, 6.0, 400);
     // No rule is without a fault.
@@ -782,6 +784,7 @@ fn a_map_may_be_empty_or_full() {
 }
 
 #[test]
+#[cfg_attr(target_family = "wasm", ignore = "a panic ends it")]
 fn an_area_or_a_slack_without_sense_is_refused() {
     let place = Point2::new;
     let check = OccupancyCheck::new(place(0.0, 0.0), place(1.0, 2.0));

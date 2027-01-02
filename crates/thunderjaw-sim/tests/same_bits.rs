@@ -1,16 +1,17 @@
 //! What a world answers, where robots go in it and what their sensors read is
-//! the same on every platform, to the last bit. CI runs this on Linux, macOS and Windows, on
-//! Intel and on ARM.
+//! the same on every platform, to the last bit. CI runs this on Linux, macOS
+//! and Windows, on Intel and on ARM, and in WebAssembly.
 //!
 //! The bits of a question's answers are folded into one number, which is
 //! compared with the one stored here.
 
 mod common;
 
+use common::bits::{fold, fold_bits, hold, numbers};
 use common::{between, some_world};
 use thunderjaw_core::{
-    Action, Duration, Float, Occupancy, Point, Reading, Rng, RobotId, Rotation, Shape, Solid,
-    Transform2, Transform3, Vector3, VelocityCommand,
+    Action, Duration, Float, Occupancy, Point, Rng, RobotId, Rotation, Shape, Solid, Transform2,
+    Transform3, Vector3, VelocityCommand,
 };
 use thunderjaw_sim::{
     Ackermann, DiffDrive, Drive, Error, Faults, Gps, Imu, Kinematic, Lidar2, Omni, Simulation,
@@ -36,33 +37,6 @@ const STORED: &[(&str, u64, u64)] = &[
     ("lidar", 0x1c68404569a4d779, 0x0c870397d768c055),
     ("late", 0x828b401fdb523bb5, 0xf1b784b2fd1bed46),
 ];
-
-const HELP: &str = "\
-If every system shows the same new numbers, a change here or in a dependency
-changed what a world answers, how robots move or what sensors read. Store the
-new ones, and say in the changelog that runs no longer match those of the
-release before.
-If only this system shows them, it breaks the promise that a run is the same
-everywhere. Look for a function that does not come from the libm crate, and
-do not store the numbers.";
-
-/// Folds the bits of every answer into one number. No step loses anything,
-/// so one bit that differs in one answer always shows.
-fn fold<T: Float>(answers: &[T]) -> u64 {
-    fold_bits(answers.iter().map(|answer| {
-        // The bits of a NaN may differ, so none may take part.
-        assert!(!answer.to_f64().is_nan());
-        answer.to_f64().to_bits()
-    }))
-}
-
-fn fold_bits(answers: impl Iterator<Item = u64>) -> u64 {
-    answers.fold(0, |so_far, bits| {
-        // The multiplication spreads a bit upwards, and the shift back down.
-        let mixed = (so_far ^ bits).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-        mixed ^ (mixed >> 32)
-    })
-}
 
 /// A place over the floor of the world below, or on it.
 fn some_place<const D: usize, T: Float>(rng: &mut Rng) -> Point<T, D> {
@@ -212,37 +186,6 @@ fn mount_all<T: Float>(simulation: &mut Simulation<T>, robot: RobotId) {
     set.expect("they make sense");
 }
 
-/// Every number in a reading.
-fn numbers<T: Float>(reading: &Reading<T>) -> Vec<T> {
-    match reading {
-        Reading::Odometry(moved) => {
-            let pose = moved
-                .pose
-                .rotation
-                .coords
-                .iter()
-                .chain(moved.pose.translation.iter());
-            let twist = moved.twist.angular.iter().chain(moved.twist.linear.iter());
-            let covariance = moved.twist_covariance.iter();
-            pose.chain(twist).chain(covariance).copied().collect()
-        }
-        Reading::Imu(sample) => {
-            let turn = sample.angular_velocity.iter();
-            turn.chain(sample.acceleration.iter()).copied().collect()
-        }
-        Reading::Position(fix) => {
-            let place = fix.position.iter();
-            place.chain(fix.covariance.iter()).copied().collect()
-        }
-        Reading::Scan(scan) => {
-            let mut all = vec![scan.start_angle, scan.angle_step];
-            all.extend(&scan.ranges);
-            all
-        }
-        other => panic!("no sensor here gives {other:?}"),
-    }
-}
-
 /// Twelve robots among eighty solids, for 6 s, with an order at random for
 /// one of them every 40 ms. Three of them have sensors.
 fn a_run<T: Float>() -> Vec<(&'static str, u64)> {
@@ -313,18 +256,5 @@ fn a_world_and_a_run_give_the_stored_answers() {
         .zip(answers::<f64>())
         .map(|((name, single), (_, double))| (name, single, double))
         .collect();
-    if found == STORED {
-        return;
-    }
-    let mut table = String::new();
-    for row in &found {
-        let mark = if STORED.contains(row) {
-            ""
-        } else {
-            " // differs"
-        };
-        let (name, single, double) = row;
-        table += &format!("    ({name:?}, {single:#018x}, {double:#018x}),{mark}\n");
-    }
-    panic!("the answers differ from the stored ones. {HELP}\n{table}");
+    hold(&found, STORED, "");
 }

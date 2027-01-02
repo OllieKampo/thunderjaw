@@ -387,9 +387,8 @@ fn a_simulation_can_move_to_another_thread() {
     is_send::<Simulation<f32>>();
 }
 
-// WebAssembly has no threads here.
-#[cfg(not(target_family = "wasm"))]
 #[test]
+#[cfg_attr(target_family = "wasm", ignore = "it has no threads")]
 fn it_goes_on_the_same_in_another_thread() {
     let (mut simulation, rover) = with_one();
     simulation.send(rover, order(1.0, 0.3)).expect("it can");

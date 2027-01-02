@@ -38,14 +38,18 @@ def output(*command: str) -> str | None:
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def node_problem(version: str | None, wanted: str) -> str | None:
+# What the app needs Node for. tools/wasm.py needs it for something else.
+USE = "the app's front end is built with"
+
+
+def node_problem(version: str | None, wanted: str, use: str = USE) -> str | None:
     """Say what is wrong with Node, whose version is None if it is missing."""
     if version is not None and numbers(version) >= numbers(wanted):
         return None
     oldest = ".".join(str(number) for number in numbers(wanted))
     found = "is not installed" if version is None else f"is {version}"
     return (
-        f"the app's front end is built with Node {oldest} or newer, and Node here "
+        f"{use} Node {oldest} or newer, and Node here "
         f"{found}. Install it from https://nodejs.org or with your package manager."
     )
 

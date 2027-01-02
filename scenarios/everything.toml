@@ -1,0 +1,130 @@
+# Every kind of robot, sensor, fault and shape there is, in one room for 12 s.
+# It asks whether a run is the same on every system: CI plays it on each, and
+# holds it to the numbers in crates/thunderjaw-sim/tests/whole_runs.rs. A kind
+# that joins the simulator joins here too.
+#
+# The room is 8 m by 6 m and seen from above, with x to the right.
+#
+#     +-----------------------+  y = 3
+#     |  cart ->    \         |
+#     |              ( )  /   |  ( ) a capsule, and / a cylinder that leans
+#     |  car ->               |
+#     |                       |
+#     |  rover ->       O     |  O a ball
+#     +-----------------------+  y = -3
+#   x = -4                  x = 4
+#
+# Each robot runs into something and then drives on. Of each sensor the rover
+# has one without a fault, the car one whose readings come late and out of
+# step, and the cart one that loses some.
+format = 1
+seed = 20
+duration = 12.0
+
+[world]
+solids = [
+    { shape = { box = { size = [8.4, 0.2, 1.0] } }, at = { y = -3.1, z = 0.5 } },
+    { shape = { box = { size = [8.4, 0.2, 1.0] } }, at = { y = 3.1, z = 0.5 } },
+    { shape = { box = { size = [0.2, 6.0, 1.0] } }, at = { x = -4.1, z = 0.5 } },
+    { shape = { box = { size = [0.2, 6.0, 1.0] } }, at = { x = 4.1, z = 0.5 } },
+    { shape = { sphere = { radius = 0.4 } }, at = { x = 1.5, y = -1.9, z = 0.4 } },
+    { shape = { capsule = { radius = 0.2, height = 1.0 } }, at = { x = 0.5, y = 1.2, z = 0.5 } },
+    { shape = { cylinder = { radius = 0.2, height = 1.2 } }, at = { x = 2.4, y = 1.2, z = 0.6, yaw = 0.1, pitch = 0.2, roll = 0.3 } },
+]
+
+[[robots]]
+name = "rover"
+start = { x = -3.0, y = -2.0 }
+model = { diff_drive = {} }
+sensors = [
+    { name = "wheels", hz = 50.0, sensor = { wheel_odometry = { radius_error = 0.01, base_error = -0.02 } } },
+    { name = "imu", hz = 100.0, at = { x = 0.1, z = 0.2, yaw = 0.5, pitch = 0.02 }, sensor = { imu = {} } },
+    { name = "gps", hz = 10.0, at = { z = 0.5 }, sensor = { gps = { outages = [{ during = { from = 3.0, to = 4.0 } }] } } },
+    { name = "lidar", hz = 10.0, at = { x = 0.1, z = 0.3 }, sensor = { lidar2 = { beams = 180 } } },
+]
+
+[[robots]]
+name = "car"
+start = { x = -3.0, yaw = 0.1 }
+model = { ackermann = {} }
+sensors = [
+    { name = "wheels", hz = 50.0, sensor = { wheel_odometry = {} }, faults = { delay = 0.02, jitter = 0.01 } },
+    { name = "imu", hz = 100.0, at = { x = 0.2, roll = 0.03 }, sensor = { imu = {} }, faults = { delay = 0.005, jitter = 0.005 } },
+    { name = "gps", hz = 10.0, at = { x = 0.2, z = 0.5 }, sensor = { gps = { outages = [{ inside = { low = [0.0, -3.0, 0.0], high = [1.0, 3.0, 2.0] } }] } }, faults = { delay = 0.1, jitter = 0.15 } },
+    { name = "lidar", hz = 10.0, at = { x = 0.5, z = 0.35 }, sensor = { lidar2 = { beams = 91, field_of_view = 3.0 } }, faults = { delay = 0.05, jitter = 0.02 } },
+]
+
+[[robots]]
+name = "cart"
+start = { x = -3.0, y = 2.0, yaw = -0.2 }
+model = { omni = {} }
+sensors = [
+    { name = "wheels", hz = 50.0, sensor = { wheel_odometry = {} }, faults = { loss = 0.1 } },
+    { name = "imu", hz = 100.0, at = { y = -0.1, yaw = -1.5 }, sensor = { imu = {} }, faults = { loss = 0.02 } },
+    { name = "gps", hz = 10.0, at = { z = 0.5 }, sensor = { gps = {} }, faults = { loss = 0.3 } },
+    { name = "lidar", hz = 10.0, at = { z = 0.35, yaw = 0.3, pitch = 0.05 }, sensor = { lidar2 = { beams = 180 } }, faults = { loss = 0.2 } },
+]
+
+# The rover drives at the ball, backs off in a curve, and sets out once more.
+[[script]]
+time = 0.0
+robot = "rover"
+order = { velocity = { forward = 0.7 } }
+
+[[script]]
+time = 6.5
+robot = "rover"
+order = { velocity = { forward = -0.5, turn = 0.4 } }
+
+[[script]]
+time = 9.0
+robot = "rover"
+order = { velocity = { forward = 0.6, turn = -0.3 } }
+
+# The car passes below the capsule, drives at the wall behind it and backs off.
+[[script]]
+time = 0.0
+robot = "car"
+order = { velocity = { forward = 0.9, turn = -0.05 } }
+
+[[script]]
+time = 8.5
+robot = "car"
+order = { velocity = { forward = -0.6, turn = 0.3 } }
+
+# The cart runs into the capsule, goes round it sideways and runs into the
+# cylinder. At the end it stands still.
+[[script]]
+time = 0.0
+robot = "cart"
+order = { velocity = { forward = 0.7, sideways = -0.05, turn = 0.05 } }
+
+[[script]]
+time = 5.5
+robot = "cart"
+order = { velocity = { sideways = 0.6, turn = -0.1 } }
+
+[[script]]
+time = 6.5
+robot = "cart"
+order = { velocity = { forward = 0.7, sideways = -0.15, turn = -0.05 } }
+
+[[script]]
+time = 11.0
+robot = "cart"
+order = "stop"
+
+[[pass]]
+name = "the rover runs into something"
+measure = { collisions = { robot = "rover" } }
+at_least = 1
+
+[[pass]]
+name = "the car runs into something"
+measure = { collisions = { robot = "car" } }
+at_least = 1
+
+[[pass]]
+name = "the cart runs into something"
+measure = { collisions = { robot = "cart" } }
+at_least = 1

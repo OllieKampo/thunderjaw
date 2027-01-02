@@ -4,6 +4,8 @@ Choices that constrain later work, newest first. This file covers how Thunderjaw
 
 Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
 
+2027-01-01 · Every test of the published crates runs in WebAssembly for each change, and not only those of stored numbers, as the entry of 28 December 2026 on [the same run everywhere](sim.md) had it. It finds what else differs there, such as a `usize` of 32 bits, for one more job in CI of about two minutes. Node's WASI starts them, because the app needs Node already and it has the engine that Chrome has. Wasmtime, one more tool to install, was the alternative. Proposal accepted.
+
 2027-01-01 · A branch's plan links the sections of the API sketches that it builds on, and lists what differs from them or is left out, names included. Twelve plans had built on a sketch so far. Four linked to it, each to the top of a page, and four differences in the simulator were written down nowhere. Proposal accepted.
 
 2027-01-01 · The benchmarks of every crate use `criterion` (0.8.2), without its plots, and `just bench` runs them. It compares a run with the last one and says whether a change is more than noise. CI times nothing, because its machines differ from run to run. `divan`, without a release since April 2025, and `gungraun`, which needs Valgrind and so does not run on Windows, were the alternatives. Proposal accepted.

@@ -14,14 +14,15 @@ before changing the crate. A folder with rules of its own has its own
 
 | Command | Does |
 | --- | --- |
-| `just check` | Everything CI checks but the next three. A change is done when this passes |
+| `just check` | Everything CI checks but the next four. Passes before a change is done |
 | `just check-app` | The app, with Node and a web view |
 | `just oldest` | Tests on the oldest supported Rust |
-| `just package` | Packs the crates for crates.io, and publishes nothing |
+| `just wasm` | Tests in WebAssembly, with Node |
+| `just package` | Packs the crates, publishes nothing |
 | `just app` | Opens the app's window |
 | `just test core` | One crate's tests |
 | `just fmt` | Formats the Rust |
-| `just rules` | Checks the word limits, the records, the crates and the links |
+| `just rules` | Checks word limits, records, crates and links |
 | `just status` | The branch, its plan and the open milestones |
 
 Without `just`, as in cloud sessions: `uvx --from rust-just just check`.
