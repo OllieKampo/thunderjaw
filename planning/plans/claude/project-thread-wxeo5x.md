@@ -38,7 +38,7 @@ CI plays two whole scenarios on every system and holds each to the numbers store
 
 - [x] `test(sim): hold two whole runs to stored numbers`: steps 1, 2
 - [x] `ci: run the tests in WebAssembly and keep the log of a run that differs`: steps 3, 4
-- [ ] `docs: record the check on every platform`: step 5
+- [x] `docs: record the check on every platform`: step 5
 
 ## Checks
 
@@ -48,7 +48,7 @@ CI plays two whole scenarios on every system and holds each to the numbers store
 
 ## Next step
 
-Try CI with a fault planted in the lidar, in a commit that does not stay: every system must fail and keep its logs, which part at a scan here. Then the records, step 5.
+Start `macos.yml` for this branch as it stands, run all checks, and go on with the `finish-branch` skill.
 
 ## In progress
 
@@ -60,6 +60,7 @@ Nothing.
 - 2027-01-01, by the developer, with the plan: all tests of `core` and `sim` run in WebAssembly, not only the stored numbers. That took 106 s on four cores, 9 s of it for the tests and the rest to build them. It finds what differs there, such as a `usize` of 32 bits.
 - 2027-01-01, the platform's sine planted in the lidar: the numbers for the readings of both runs differ. Run again without it, the logs part at the first scan in `f64`, and in `f32` at the first scan in which rounding shows it, after 7.5 s and 9.9 s.
 - 2027-01-02: WebAssembly gets only cargo's folder for what tests leave. Its files are found by the start of their path, which fails for the repository's folder on Windows. So the test that reads a page is ignored.
+- 2027-01-02, tried in CI with a fault planted in the lidar, in a commit that did not stay: Linux on Intel and on ARM, Windows and WebAssembly all failed with the same new numbers in both tests, and kept four logs each. A session in the cloud cannot fetch them from GitHub's store. The same fault planted here left logs that part at the first scan, at 0.1 s, in all four.
 - 2027-01-02: `just test` and `just wasm` go on after a test that fails. Otherwise a fault in a sensor stops them at `same_bits.rs`, before the test that keeps the log.
 - 2027-01-01: three numbers a run and not one, as the core page has it. One more line then says whether the robots, the collisions or the sensors parted.
 - 2027-01-01: Node's WASI starts the tests. The app needs Node already, and it has the engine that Chrome has. Wasmtime would be one more tool to install.
