@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-v2ijy6`
 
-**Status:** Draft
+**Status:** Agreed 2027-01-02
 
 **Part of:** G20 of [0.2.0](../../milestones/0.2.md), phase 4 of the [app's roadmap](../../roadmaps/app.md)
 
@@ -56,7 +56,7 @@ The window plays only the one file that it was started with. This branch adds th
 
 ## Next step
 
-The plan waits for the developer's agreement. Then the first commit point.
+The first commit point: the two examples.
 
 ## In progress
 
@@ -64,14 +64,15 @@ Nothing.
 
 ## Decisions
 
-- 2027-01-02, proposed: without a file the app opens on Scenarios, with the first example selected and nothing playing, as the drawing has it. Today it plays the gate's route, but only "until it can open one".
-- 2027-01-02, proposed: orders by hand are saved as lines of the script. The file then repeats the whole run, and not only its settings. Tried: on both scenarios the saved file gives the same fingerprint.
-- 2027-01-02, proposed: a saved file has no comments, for the simulator writes it anew. So it is always saved under a name that the person gives, and the system asks before it writes over another.
-- 2027-01-02, proposed: what a file shows comes from its first comment. The format needs no new word, and files of one's own say it too. A field in the format, or a list in the app for the examples only, were the alternatives.
-- 2027-01-02, proposed: the run waits while Scenarios is shown, as the design has it for Replay.
+- 2027-01-02, agreed by the developer with the plan: without a file the app opens on Scenarios, with the first example selected and nothing playing, as the drawing has it. Today it plays the gate's route, but only "until it can open one".
+- 2027-01-02, agreed by the developer with the plan: orders by hand are saved as lines of the script. The file then repeats the whole run, and not only its settings. Tried: on both scenarios the saved file gives the same fingerprint.
+- 2027-01-02, agreed by the developer with the plan: a saved file has no comments, for the simulator writes it anew. So it is always saved under a name that the person gives, and the system asks before it writes over another.
+- 2027-01-02, agreed by the developer with the plan: what a file shows comes from its first comment. The format needs no new word, and files of one's own say it too. A field in the format, or a list in the app for the examples only, were the alternatives.
+- 2027-01-02, agreed by the developer with the plan: the run waits while Scenarios is shown, as the design has it for Replay.
 - 2027-01-02, otherwise than in the drawing: the examples keep their names in the repository, `route.toml` and `everything.toml`. The scenario's name in the top bar is no menu, since the recent files are one press away. The preview's "Last run" says what **Run headless** found, because a run that nobody recorded is not known. The Replay tab comes with phase 5.
 - 2027-01-02: new dependency `tauri-plugin-dialog` 2.9, from Tauri's own project. It adds four packages and changes the version of none. It asks for Rust 1.94, so `apps/desktop` asks for that in place of 1.92. The published crates stay at 1.89.
 - 2027-01-02, tried outside the repository, in a release build on a cloud machine with four cores: 500 files are read and checked in 0.05 s. A recording of 10 minutes and 40 MB opens in 0.25 ms. **Run headless** takes 15 ms for `route.toml` and 65 ms for `everything.toml`. The system's dialog opens on Linux.
+- 2027-01-02: the developer wants saving a run in this branch, since no later phase has it.
 
 ## Tried and dropped
 
@@ -79,4 +80,4 @@ Nothing.
 
 ## Open questions
 
-- Is saving a run as a scenario part of this branch? Recommended, since no later phase has it. Without it the branch is one commit smaller.
+None.
