@@ -93,7 +93,7 @@ No algorithm crate depends on the simulator, and only the gym crate, and the sim
 | `thunderjaw-lab` | `core`, and `sim` behind a feature | `nalgebra`, `serde`, `serde_json`, `toml` | No | Yes |
 | `thunderjaw` | All, one feature each | None | Follows the features on | Follows the features on |
 
-The `wasm32` column is the target, not a result. For `sim` and `dynamics` it depends on `parry3d` and the model readers building there, which is one of the dependency checks listed in the [overview](overview.md#open-questions).
+The `wasm32` column is the target, and for a crate that is built a result: CI runs its tests in WebAssembly. For `dynamics` it depends on the model readers building there, which is one of the dependency checks listed in the [overview](overview.md#open-questions).
 
 `serde` is left out of the table where a crate offers it as an optional feature.
 

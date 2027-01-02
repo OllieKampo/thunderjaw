@@ -64,3 +64,11 @@ jobs:
           path: target/window
           if-no-files-found: ignore
           retention-days: 14
+      - name: Keep the log of a run that gave other numbers
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: runs-macos-latest
+          path: target/tmp/whole_runs
+          if-no-files-found: ignore
+          retention-days: 14

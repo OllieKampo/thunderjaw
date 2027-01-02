@@ -205,6 +205,7 @@ fn faces_out(solid: &Solid<f64>, place: &Point3<f64>, normal: &Vector3<f64>) {
 }
 
 #[test]
+#[cfg_attr(target_family = "wasm", ignore = "it has no threads")]
 fn a_ray_meets_each_shape_where_its_closed_form_says() {
     std::thread::scope(|scope| {
         for kind in 0..4 {

@@ -1,5 +1,6 @@
 //! The maths functions, the transforms and the random draws give the same
-//! result on every platform, to the last bit. CI runs this on Linux, macOS and Windows, on Intel and on ARM.
+//! result on every platform, to the last bit. CI runs this on Linux, macOS
+//! and Windows, on Intel and on ARM, and in WebAssembly.
 //!
 //! Each function runs over a thousand numbers. The bits of its results are
 //! folded into one number, which is compared with the one stored here.
