@@ -61,14 +61,14 @@ Nothing.
 ## Decisions
 
 - 2027-01-02, proposed: in World, the Replay tab plays back the run that is there, and stands at the moment that World shows. Any other recording opens from Scenarios. There, two presses on one now play it back, and its scenario can still be played anew.
-- 2027-01-02, proposed: Replay stands still only on moments with saved poses, so what a person reads while it is paused is always from the log. While it plays, a robot goes straight from one to the next. Tried: without this, slow motion at 0.1× would show five pictures a second. The alternative was to simulate the run again for the steps in between. That would show what this build does and not what the log holds, and could never work for a real robot.
+- 2027-01-02, proposed: Replay stands still only on moments with saved poses, so what a person reads while it is paused is always from the log. While it plays, a robot goes straight from one to the next. Without this, slow motion at 0.1× would show five pictures a second. The alternative was to simulate the run again for the steps in between. That would show what this build does and not what the log holds, and could never work for a real robot.
 - 2027-01-02, proposed: the buttons beside Play go to the mark before and the next one. In a recording of ten minutes, one pixel of the timeline is almost a second, so a mark needs a way to be met exactly.
 - 2027-01-02, proposed: pass conditions show the result of the whole run and not how they stood at the moment, because the log has only the verdict.
 - 2027-01-02, otherwise than in the drawing: the name in the top bar is no menu, as in World. "Recorded 28 Dec" is left out of the status bar, since a log does not say when it was made.
 - 2027-01-02, otherwise than in the sketch: `Replay` in `sim` stays as it is. The sketch has no `Run::log_rest`.
 - 2027-01-02, tried outside the repository, in a release build on a cloud machine with four cores, with 256 copies. Orders, collisions and readings were those of the live run at every step of all four scenarios, and the poses at every saved one. Jumping and playing gave the same to the last bit at 400 moments of each.
 
-  | Recording | Opens in | Jump, worst of 300 | Memory |
+  | Recording | Opens in | Any moment, worst of 600 | Memory |
   | --- | --- | --- | --- |
   | 10 minutes, one robot, 40 MB | 0.1 s | 0.7 ms | 11 MB |
   | 10 minutes, three robots, 87 MB | 0.2 s | 1.5 ms | 33 MB |
