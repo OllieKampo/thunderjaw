@@ -1,7 +1,7 @@
 /**
- * What stands still while a scenario is played, as Rust sends it once. The
- * fields are those of `Stage` in `apps/shell/src/stage.rs`, which says more of
- * each.
+ * What stands still while a scenario is played, as Rust sends it at the start
+ * and after each change of it. The fields are those of `Stage` in
+ * `apps/shell/src/stage.rs`, which says more of each.
  *
  * Places are in metres from `origin`.
  */
@@ -49,6 +49,7 @@ export type Shape =
 export interface Robot {
   name: string;
   kind: string;
+  driver: Driver;
   body: Part[];
   facts: Fact[];
   /** The way that the script takes it, once Rust has found it. */
@@ -56,6 +57,9 @@ export interface Robot {
   /** Where it is on that way as each of its orders comes. */
   marks: Triple[];
 }
+
+/** Who drives a robot: the scenario's script, or the person at the window. */
+export type Driver = "script" | "person";
 
 export interface Sensor {
   name: string;
@@ -80,6 +84,8 @@ export interface Line {
   time: number;
   robot: number;
   order: string;
+  /** Whether it does not count, because a person drives the robot then. */
+  leftOut: boolean;
 }
 
 /** Something that has to be true for the run to pass. */
@@ -92,7 +98,7 @@ export interface Condition {
 }
 
 /**
- * What the window looks at, the same once more with more in it, or why there
- * is nothing to see.
+ * What the window looks at, the same once more with something changed in it,
+ * or why there is nothing to see.
  */
 export type Looks = { stage: Stage } | { again: Stage } | { refused: string };

@@ -26,12 +26,13 @@ interface Values {
   time: number;
   /** How many seconds pass in a real one. */
   speed: number;
-  state: "running" | "paused" | "passed" | "failed" | "over" | "broken";
+  /** `behind` is a run that was started again and has to catch up. */
+  state: "running" | "paused" | "behind" | "passed" | "failed" | "over" | "broken";
   robots: Moving[];
   /** The last that came from each sensor. */
   sensors: ({ time: number; facts: Fact[] } | null)[];
   checks: Standing[];
-  /** How many lines of the script were given out. */
+  /** How many lines of the script are behind it. */
   given: number;
   /** The newest of what happened, the last of it at the end. */
   events: { time: number; robot: number; what: string }[];

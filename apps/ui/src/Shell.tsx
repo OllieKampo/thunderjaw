@@ -114,6 +114,7 @@ function Clock({ session }: { session: Session }) {
 const STATES: Record<Frame["state"], [string, string]> = {
   running: ["Running", "open"],
   paused: ["Paused", ""],
+  behind: ["Catching up", "open"],
   passed: ["Passed", "good"],
   failed: ["Failed", "bad"],
   over: ["Over", ""],

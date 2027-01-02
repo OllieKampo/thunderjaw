@@ -61,7 +61,7 @@ pub struct Values {
     pub sensors: Vec<Option<Read>>,
     /// How each condition of the scenario stands.
     pub checks: Vec<Judged>,
-    /// How many lines of the script were given out.
+    /// How many lines of the script are behind it.
     pub given: usize,
     /// The newest of what happened, the last of it at the end.
     pub events: Vec<Event>,
@@ -79,6 +79,9 @@ pub enum State {
     Running,
     /// It stands still until somebody says otherwise.
     Paused,
+    /// The run was started again, and makes the steps that the person has seen
+    /// already as fast as it can.
+    Behind,
     /// The scenario's time is over, and what had to be true was.
     Passed,
     /// It is over, and something was not true.

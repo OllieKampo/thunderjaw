@@ -2,10 +2,10 @@
 
 use std::path::Path;
 
-use crate::Live;
 use crate::flow::Flow;
+use crate::{Driver, Live};
 use serde::Serialize;
-use thunderjaw_core::{Command, Duration};
+use thunderjaw_core::{Command, Duration, RobotId};
 use thunderjaw_sim::Result;
 
 /// A run and the window that watches it.
@@ -28,8 +28,8 @@ pub struct Feed {
 pub enum Message {
     /// What stands still, or why there is nothing to see, as JSON. It is
     /// `{"stage": ...}` with a [`Stage`](crate::Stage) at first, `{"again":
-    /// ...}` with all of the same one when its route is found only later, or
-    /// `{"refused": "..."}`.
+    /// ...}` with all of the same one when something of it is new, such as who
+    /// drives or a route that is found only later, or `{"refused": "..."}`.
     Stage(String),
     /// A packed [`Frame`](crate::Frame).
     Frame(Vec<u8>),
@@ -89,6 +89,18 @@ impl Feed {
         run.tell(command).map_err(|why| why.to_string())
     }
 
+    /// Lets a person drive this robot from now on, or the script.
+    pub fn hand_over(&mut self, robot: RobotId, to: Driver) -> Result<(), String> {
+        let run = self.run.as_mut().map_err(|why| why.clone())?;
+        run.hand_over(robot, to).map_err(|why| why.to_string())
+    }
+
+    /// Makes up to so many steps of a run that was started again and is still
+    /// behind, and says whether it still is.
+    pub fn catch_up(&mut self, steps: u32) -> bool {
+        self.run.as_mut().is_ok_and(|run| run.catch_up(steps))
+    }
+
     /// Plays the scenario from its start again.
     pub fn start_again(&mut self) -> Result<(), String> {
         let run = self.run.as_mut().map_err(|why| why.clone())?;
@@ -123,10 +135,10 @@ impl Feed {
         if !is_first {
             run.pass(gone);
         }
-        let is_found = run.find_route();
+        let is_new = run.has_new_stage();
         if is_first {
             return Some(Looks::Stage(run.stage()).message());
-        } else if is_found {
+        } else if is_new {
             return Some(Looks::Again(run.stage()).message());
         }
         if run.changed() && self.flow.may_send() {
@@ -221,6 +233,41 @@ mod tests {
     }
 
     #[test]
+    fn who_drives_is_told_before_the_next_frame() {
+        let scenario = Scenario::from_toml(
+            r#"
+            format = 1
+
+            [[robots]]
+            name = "rover"
+            model = { diff_drive = {} }
+
+            [[script]]
+            time = 1.0
+            robot = "rover"
+            order = "stop"
+            "#,
+        );
+        let mut live = Live::new("rover", scenario.unwrap()).unwrap();
+        live.wait_for_route();
+        let mut feed = Feed::new(Ok(live));
+        feed.open();
+        feed.pass(STEP);
+        assert_eq!(read(feed.pass(STEP * 50)), (1, 50));
+        feed.hand_over(RobotId(0), Driver::Person).unwrap();
+        // The run begins anew, for the script is another one.
+        assert!(feed.catch_up(20));
+        let Some(Message::Stage(text)) = feed.pass(STEP) else {
+            panic!("the window is not told who drives");
+        };
+        assert!(text.starts_with(r#"{"again":{"name":"rover""#), "{text}");
+        assert!(text.contains(r#""driver":"person""#), "{text}");
+        assert_eq!(feed.pass(STEP), None, "it has not caught up yet");
+        assert!(!feed.catch_up(30));
+        assert_eq!(read(feed.pass(STEP)), (2, 51));
+    }
+
+    #[test]
     fn nothing_goes_while_nothing_changes() {
         let mut feed = feed();
         open(&mut feed);
@@ -263,6 +310,8 @@ mod tests {
         let order = Command::Clock(ClockCommand::Pause);
         let refused = Err("line 3: no".to_owned());
         assert_eq!(feed.tell(&order), refused);
+        assert_eq!(feed.hand_over(RobotId(0), Driver::Person), refused);
+        assert!(!feed.catch_up(1));
         assert_eq!(feed.start_again(), refused);
         assert_eq!(feed.keep(Path::new("nowhere")), refused);
     }

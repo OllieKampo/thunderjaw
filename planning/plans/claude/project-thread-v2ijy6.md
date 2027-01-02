@@ -37,7 +37,7 @@ A person takes part in the run that the World view shows. They drive a robot wit
 
 ## Commit points
 
-- [ ] `feat(shell): take a robot over from the script, and catch up`: steps 1 and 2
+- [x] `feat(shell): take a robot over from the script, and catch up`: steps 1 and 2
 - [ ] `feat(app): drive a robot by the arrow keys`: step 3
 - [ ] `feat(app): change settings while a run goes`: step 4
 - [ ] `feat(app): run again without the window, and compare`: step 5
@@ -53,7 +53,7 @@ A person takes part in the run that the World view shows. They drive a robot wit
 
 ## Next step
 
-The first commit point: `hand.rs`, and the catching up in `live.rs`.
+Step 3: the keys, with the window's command `hand_over` and the loop that catches up in `apps/desktop`.
 
 ## In progress
 

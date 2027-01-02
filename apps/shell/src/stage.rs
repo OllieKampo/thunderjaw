@@ -3,13 +3,15 @@
 use crate::Live;
 use crate::ahead::Ways;
 use crate::fact::{self, Fact};
+use crate::hand::Hands;
 use crate::watch::{self, Trail};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use thunderjaw_core::{Float, Point3, Shape, Solid, Transform3, Vector3, nalgebra};
-use thunderjaw_sim::{Measure, Result, Run, SolidSpec, When};
+use thunderjaw_sim::{Measure, Result, Run, Scenario, SolidSpec, When};
 
-/// Everything about a scenario that does not change while it is played. The
-/// window gets it once, as JSON, before the first [`Frame`](crate::Frame).
+/// Everything about a scenario that does not change while it is played, unless
+/// the person changes it. The window gets it as JSON before the first
+/// [`Frame`](crate::Frame), and once more after each change.
 ///
 /// `apps/ui/src/stage.ts` has the same fields. Places are measured from the
 /// [`origin`](Self::origin), as they are in a frame, and have seven numbers:
@@ -65,6 +67,8 @@ pub struct Robot {
     pub name: String,
     /// What moves it, in words.
     pub kind: &'static str,
+    /// Who drives it.
+    pub driver: Driver,
     /// What it runs into things with.
     pub body: Vec<Part>,
     /// Its settings.
@@ -74,6 +78,16 @@ pub struct Robot {
     pub route: Vec<[f64; 3]>,
     /// Where it is on that way as each of its orders comes.
     pub marks: Vec<[f64; 3]>,
+}
+
+/// Who drives a robot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Driver {
+    /// The script of the scenario.
+    Script,
+    /// The person at the window.
+    Person,
 }
 
 /// A sensor.
@@ -96,6 +110,7 @@ pub struct Sensor {
 
 /// A line of the script.
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Line {
     /// When, in seconds since the start.
     pub time: f64,
@@ -103,6 +118,8 @@ pub struct Line {
     pub robot: usize,
     /// What it is told, in words.
     pub order: String,
+    /// Whether it does not count, because a person drives the robot then.
+    pub left_out: bool,
 }
 
 /// Something that has to be true for the run to pass.
@@ -122,10 +139,10 @@ pub struct Condition {
 }
 
 impl Stage {
-    /// What stands still in this run, which has made no step yet. The scripted
-    /// route is not in it before [`goes`](Self::goes).
-    pub(crate) fn new(name: &str, run: &Run) -> Result<Self> {
-        let scenario = run.scenario();
+    /// What stands still in this scenario, of which a run with these hands in
+    /// it has made no step yet. The scripted route is not in it before
+    /// [`goes`](Self::goes).
+    pub(crate) fn new(name: &str, scenario: &Scenario, hands: &Hands, run: &Run) -> Result<Self> {
         let clock = run.simulation().clock();
         let bounds = reach(run);
         let origin = origin_near(&nalgebra::center(&bounds[0], &bounds[1]));
@@ -137,11 +154,15 @@ impl Stage {
         };
 
         let specs = &scenario.robots;
-        let robots = specs.iter().map(|spec| {
+        let robots = specs.iter().enumerate().map(|(robot, spec)| {
             let (kind, facts) = fact::robot(&spec.model);
             Robot {
                 name: spec.name.clone(),
                 kind,
+                driver: match hands.drive(robot) {
+                    true => Driver::Person,
+                    false => Driver::Script,
+                },
                 body: vec![part(&spec.body, &fixed)],
                 facts,
                 route: Vec::new(),
@@ -170,6 +191,7 @@ impl Stage {
                     .position(|spec| spec.name == cue.robot)
                     .expect("a run refuses a script with an unknown robot"),
                 order: fact::order(&cue.order),
+                left_out: hands.leave_out(cue, scenario),
             })
             .collect();
         script.sort_by(|one, other| one.time.total_cmp(&other.time));
@@ -221,6 +243,15 @@ impl Stage {
         let bounds = (self.bounds).map(|corner| origin + Vector3::from(corner));
         let points = ways.trails.iter().flat_map(Trail::points);
         self.holds(points.fold(bounds, |bounds, point| around(bounds, [*point; 2])));
+    }
+
+    /// Keeps the scripted route of the stage that was here before, until a new
+    /// one is found.
+    pub(crate) fn take_route_of(&mut self, before: &Self) {
+        for (robot, before) in self.robots.iter_mut().zip(&before.robots) {
+            (robot.route, robot.marks) = (before.route.clone(), before.marks.clone());
+        }
+        (self.bounds, self.size, self.middle) = (before.bounds, before.size, before.middle);
     }
 
     /// Notes how far all reaches, by its corners in the world.

@@ -80,6 +80,7 @@
           }
         }
       ],
+      "driver": "script",
       "facts": [
         {
           "name": "Wheel base",
@@ -442,6 +443,7 @@
           }
         }
       ],
+      "driver": "script",
       "facts": [
         {
           "name": "Wheel base",
@@ -656,6 +658,7 @@
           }
         }
       ],
+      "driver": "script",
       "facts": [
         {
           "name": "Max speed",
@@ -821,21 +824,25 @@
   ],
   "script": [
     {
+      "leftOut": false,
       "order": "1 m/s, turn 0.1 rad/s",
       "robot": 0,
       "time": 0.0
     },
     {
+      "leftOut": false,
       "order": "0.2 m/s, sideways 0.4 m/s",
       "robot": 2,
       "time": 0.5
     },
     {
+      "leftOut": false,
       "order": "0.5 m/s, turn 0.3 rad/s",
       "robot": 1,
       "time": 1.0
     },
     {
+      "leftOut": false,
       "order": "stop",
       "robot": 2,
       "time": 3.0
