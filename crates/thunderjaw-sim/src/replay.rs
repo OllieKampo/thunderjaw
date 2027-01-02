@@ -49,6 +49,8 @@ pub struct Replay<R, T: Float = f64> {
     frames: FrameTree<T>,
     first_notes: Vec<(String, T)>,
     ends: Time,
+    /// How the robots were after the last step.
+    last: Option<Vec<BodyState<T>>>,
     was_cut_off: bool,
     verdict: Option<Verdict<T>>,
 }
@@ -67,7 +69,8 @@ pub struct Entry<T: Float = f64> {
     /// none of it.
     pub heard: Option<u64>,
     /// How each robot truly was after the step, in the order of the names. A
-    /// log has it for some of the steps only, as [`Keep::truth_every`] says.
+    /// log has it for some of the steps only, as [`Keep::truth_every`] says,
+    /// and for the last one.
     pub truth: Option<Vec<BodyState<T>>>,
     /// The numbers that the program gave after this step and before the next
     /// one, with their names.
@@ -127,6 +130,7 @@ impl<R: Read + Seek, T: Float> Replay<R, T> {
             frames,
             first_notes: Vec::new(),
             ends: Time::ZERO,
+            last: None,
             was_cut_off,
             verdict: None,
         };
@@ -135,7 +139,11 @@ impl<R: Read + Seek, T: Float> Replay<R, T> {
         new.ends = new.blocks[new.blocks.len() - 1].began;
         for record in new.loaded.drain(..) {
             match record {
-                Record::Step(step) => new.ends = step.time,
+                Record::Stands(truth) => new.last = Some(truth.into_owned()),
+                Record::Step(step) => {
+                    new.ends = step.time;
+                    new.last = step.truth.map(Cow::into_owned);
+                }
                 Record::End(verdict) => new.verdict = verdict.map(Cow::into_owned),
                 _ => {}
             }
@@ -212,7 +220,13 @@ impl<R: Read + Seek, T: Float> Replay<R, T> {
     }
 
     fn entry(&mut self, step: Step<'static, T>) -> Result<Entry<T>> {
-        if let Some(truth) = &step.truth {
+        // What comes behind the last step has it, if that step has not.
+        let truth = step.truth.map(Cow::into_owned);
+        let truth = truth.or_else(|| {
+            let last = self.last.as_ref().filter(|_| step.time == self.ends);
+            last.cloned()
+        });
+        if let Some(truth) = &truth {
             self.stand(truth)?;
         }
         Ok(Entry {
@@ -225,7 +239,7 @@ impl<R: Read + Seek, T: Float> Replay<R, T> {
             },
             fingerprint: step.fingerprint,
             heard: step.heard,
-            truth: step.truth.map(Cow::into_owned),
+            truth,
             notes: self.take_notes(),
         })
     }
