@@ -87,6 +87,12 @@ fn an_order_acts_on_the_first_step_that_begins_at_its_time_or_later() {
             (30, one, ahead(0.2)),
             (90, one, ahead(0.1)),
         ];
+        let step = scenario.step;
+        let begins = scenario.script.iter().map(|cue| {
+            let begins = step * cue.steps_before(step);
+            begins.as_nanos() / 1_000_000
+        });
+        assert_eq!(begins.collect::<Vec<_>>(), [90, 30, 20, 0, 20, 20, 0]);
         assert_eq!(told(&mut run(scenario)), expected);
     }
     check::<f32>();

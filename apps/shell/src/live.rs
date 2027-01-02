@@ -329,9 +329,16 @@ impl Live {
         is_news
     }
 
-    /// Ends the log where the run is now. The app does so before it ends, or
-    /// the last second would be missing from a recording.
-    pub fn close(&mut self) {
+    /// Ends the log at the moment that the person saw last, also if the run
+    /// was started again and is not there yet. The app does so before it ends,
+    /// or this would be missing from a recording.
+    pub fn end(&mut self) {
+        while self.catch_up(u32::MAX) {}
+        self.close();
+    }
+
+    /// Ends the log where the run is now.
+    fn close(&mut self) {
         if let Err(error) = self.run.close_log() {
             self.problem = Some(error.to_string());
         }

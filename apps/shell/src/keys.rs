@@ -1,6 +1,5 @@
 //! What a robot is told by the arrow keys.
 
-use thunderjaw_core::nalgebra::ComplexField;
 use thunderjaw_core::{Action, VelocityCommand};
 use thunderjaw_sim::{Limits, RobotModel};
 
@@ -31,8 +30,7 @@ fn order(model: &RobotModel, along: f64, round: f64, wheels: f64) -> Action {
         // round when it goes back. At rest it cannot turn.
         RobotModel::Ackermann(car) => {
             let forward = along * car.speed;
-            let curve = ComplexField::tan(wheels * car.max_steer) / car.wheel_base;
-            (forward, forward * curve)
+            (forward, car.turn_rate(forward, wheels * car.max_steer))
         }
         // The simulator may come to have more kinds than this knows.
         _ => by_limits(&Limits::default()),

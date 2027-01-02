@@ -399,6 +399,23 @@ impl<T: Float> Default for Ackermann<T> {
     }
 }
 
+impl<T: Float> Ackermann<T> {
+    /// How fast it turns, in rad/s, at this forward speed with its front
+    /// wheels at this angle. Going back, it turns the other way round.
+    ///
+    /// ```
+    /// use thunderjaw_sim::Ackermann;
+    ///
+    /// let car = Ackermann::default();
+    /// // Its fastest turn to the left: 1 m/s, 73 cm from the middle.
+    /// let turn: f64 = car.turn_rate(car.speed, car.max_steer);
+    /// assert!((turn - 1.0 / 0.731).abs() < 1e-3);
+    /// ```
+    pub fn turn_rate(&self, forward: T, steering: T) -> T {
+        forward * nalgebra::ComplexField::tan(steering) / self.wheel_base
+    }
+}
+
 impl<T: Float> Drive<T> for Ackermann<T> {
     const NAME: &'static str = "a car";
     /// Where the front wheels point, in radians, positive to the left.
@@ -421,7 +438,7 @@ impl<T: Float> Drive<T> for Ackermann<T> {
         }
         let wanted = order.forward * share(order.forward.abs(), self.speed);
         let forward = approach(now.linear.x, wanted, self.acceleration * seconds);
-        let turn = forward * nalgebra::ComplexField::tan(*steering) / self.wheel_base;
+        let turn = self.turn_rate(forward, *steering);
         Ok(Twist3::planar(forward, T::zero(), turn))
     }
 

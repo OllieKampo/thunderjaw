@@ -165,7 +165,7 @@ fn a_recording_of_a_run_that_was_stopped_is_whole_as_far_as_it_goes() {
     let ahead = clock(ClockCommand::Advance(Duration::from_millis(5_500)));
     for stop in [
         |live: &mut Live| live.start_again().unwrap(),
-        |live: &mut Live| live.close(),
+        |live: &mut Live| live.end(),
     ] {
         live.tell(&ahead).unwrap();
         live.pass(Duration::ZERO);

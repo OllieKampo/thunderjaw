@@ -164,13 +164,11 @@ fn main() {
     .build(tauri::generate_context!())
     .expect("the app's window can be opened")
     .run(move |_, event| {
-        // The process ends without letting go of anything. What the person saw
-        // is in the recording, also if the run is not there again yet.
+        // The process ends without letting go of anything.
         if let RunEvent::Exit = event
             && let Some(run) = last.lock().feed.run()
         {
-            while run.catch_up(1_000) {}
-            run.close();
+            run.end();
         }
     });
 }

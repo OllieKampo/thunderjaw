@@ -102,10 +102,7 @@ impl Hands {
     /// Whether this line of the scenario's script is left out, because its
     /// robot is driven by hand as it comes.
     pub(crate) fn leave_out(&self, cue: &Cue, scenario: &Scenario) -> bool {
-        // It acts in the first step that begins at its time or later.
-        let steps = cue.time.div_steps(scenario.step);
-        let begun = scenario.step * steps < cue.time;
-        let step = steps + i64::from(begun);
+        let step = cue.steps_before(scenario.step);
         self.turns.iter().any(|turn| {
             (scenario.robots.get(turn.robot)).is_some_and(|robot| robot.name == cue.robot)
                 && (turn.from..turn.to.unwrap_or(i64::MAX)).contains(&step)

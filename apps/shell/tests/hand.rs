@@ -120,6 +120,43 @@ fn an_order_while_it_catches_up_acts_where_it_was_given() {
     assert_eq!(twist(&live).linear.x, 0.5);
 }
 
+/// A line of the script acts on the first step that begins at its time or
+/// later. Whoever has the robot before that step has it.
+#[test]
+fn a_line_of_the_script_is_theirs_who_have_the_robot_as_it_acts() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("between-steps");
+    fs::create_dir_all(&folder).unwrap();
+    let mut scenario = Scenario::<f64>::load(scenario("route.toml")).unwrap();
+    scenario.script.truncate(2);
+    scenario.script[0].time = Duration::ZERO;
+    // In the middle of the 501st step, so it acts on the one after it.
+    scenario.script[1].time = Duration::from_millis(1_001);
+    let line = scenario.script[1].order;
+    let file = folder.join("between.toml");
+    scenario.save(&file).unwrap();
+    let orders = |live: &mut Live| {
+        advance(live, 1);
+        live.run().simulation().report().orders.clone()
+    };
+
+    let mut live = Live::open(&file).unwrap();
+    advance(&mut live, 501);
+    live.hand_over(ROVER, Driver::Person).unwrap();
+    arrive(&mut live);
+    assert_eq!(orders(&mut live), [(ROVER, Action::Stop)]);
+
+    // Given back right before that step, the script has it in time.
+    let mut live = Live::open(&file).unwrap();
+    advance(&mut live, 500);
+    live.hand_over(ROVER, Driver::Person).unwrap();
+    arrive(&mut live);
+    assert_eq!(orders(&mut live), [(ROVER, Action::Stop)]);
+    live.hand_over(ROVER, Driver::Script).unwrap();
+    arrive(&mut live);
+    assert_eq!(steps(&live), 501);
+    assert_eq!(orders(&mut live), [(ROVER, line)]);
+}
+
 #[test]
 fn the_picture_stays_while_it_catches_up_unless_it_takes_long() {
     let mut live = open("route.toml");
@@ -184,6 +221,22 @@ fn a_run_that_was_recorded_still_is_once_somebody_drives() {
         log.ends().as_nanos() / 1_000_000
     };
     assert_eq!((ends(first), ends(second)), (2_000, 16_000));
+}
+
+#[test]
+fn a_recording_has_all_that_was_seen_if_the_app_ends_while_it_catches_up() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("ended-behind");
+    _ = fs::remove_dir_all(&folder);
+    let mut live = open("route.toml");
+    advance(&mut live, 1_000);
+    live.keep(&folder).unwrap();
+    live.hand_over(ROVER, Driver::Person).unwrap();
+    assert!(live.catch_up(10));
+    live.end();
+    let file = File::open(live.tape().kept_in().unwrap()).unwrap();
+    let log = Replay::<_>::open(file).unwrap();
+    assert!(!log.was_cut_off());
+    assert_eq!(log.ends().as_nanos(), 2_000_000_000);
 }
 
 /// The comparison of the run so far with the same one without the window.
