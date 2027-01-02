@@ -32,6 +32,7 @@ fn check<T: Float>(worlds: Range<u64>, count: usize, size: f64, tries: usize) {
 }
 
 #[test]
+#[cfg_attr(target_family = "wasm", ignore = "it has no threads")]
 fn the_world_holds_to_the_rules_of_a_map() {
     // Few worlds, for a debug build is slow.
     std::thread::scope(|scope| {

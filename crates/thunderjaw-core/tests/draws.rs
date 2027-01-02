@@ -425,6 +425,7 @@ fn a_chance_must_be_a_number() {
 }
 
 #[test]
+#[cfg_attr(target_family = "wasm", ignore = "a panic ends it")]
 fn a_mean_count_must_be_one() {
     for mean in [-1.0, 4_294_967_296.0, f64::INFINITY, f64::NAN] {
         let refused = std::panic::catch_unwind(|| Rng::new(0).poisson(mean));

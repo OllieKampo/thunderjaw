@@ -59,6 +59,35 @@ jobs:
       # The command a contributor runs, whole, since 0.1.0 promises that it
       # passes on Linux, macOS and Windows.
       - run: uvx --from rust-just just check
+      - name: Keep the log of a run that gave other numbers
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: runs-${{ matrix.os }}
+          path: target/tmp/whole_runs
+          if-no-files-found: ignore
+          retention-days: 14
+
+  wasm:
+    name: WebAssembly
+    # What runs it gives no number of its own, so one system is enough.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/ui/package.json
+      - uses: Swatinem/rust-cache@v2
+      - run: uvx --from rust-just just wasm
+      - name: Keep the log of a run that gave other numbers
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: runs-wasm
+          path: target/wasm32-wasip1/tmp/whole_runs
+          if-no-files-found: ignore
+          retention-days: 14
 
   app:
     name: App (${{ matrix.os }})

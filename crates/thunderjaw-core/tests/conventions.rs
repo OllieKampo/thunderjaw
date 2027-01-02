@@ -66,6 +66,7 @@ rows! {
 }
 
 #[test]
+#[cfg_attr(target_family = "wasm", ignore = "it has no folder for files")]
 fn every_row_of_the_page_is_tested_or_waits_for_its_release() {
     /// The names, none of which may be there twice.
     fn once<'a>(names: impl Iterator<Item = &'a str>) -> BTreeSet<&'a str> {

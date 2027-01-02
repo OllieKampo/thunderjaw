@@ -30,14 +30,14 @@ CI plays two whole scenarios on every system and holds each to the numbers store
 
 1. **The scenario.** A closed room of 8 by 6 m, 12 s, with the script of each robot and a comment on what each part is for. The test that counts is in `tests/whole_runs.rs`.
 2. **The test** (`tests/whole_runs.rs`). It plays each scenario with a log in memory and folds every step into the three numbers, with the functions that `same_bits.rs` has, which move to `tests/common`. If they differ, it prints them as a table to copy, with what to do. It writes the log to `target/tmp` and names the command that runs it again.
-3. **WebAssembly.** `just wasm` calls `tools/wasm.py`, which looks for Node and runs `cargo test --release --target wasm32-wasip1` with the checks for overflow on, since a `usize` has 32 bits there. `tools/wasi.mjs` starts each test in Node's WASI and opens the repository's folder to it. `rust-toolchain.toml` gets the target. Each test that cannot run there is ignored with its reason.
+3. **WebAssembly.** `just wasm` calls `tools/wasm.py`, which looks for Node and runs `cargo test --release --target wasm32-wasip1` with the checks for overflow on, since a `usize` has 32 bits there. `tools/wasi.mjs` starts each test in Node's WASI and opens the folder for what tests leave to it. `rust-toolchain.toml` gets the target. Each test that cannot run there is ignored with its reason.
 4. **CI.** A job `WebAssembly` in `ci.yml`. The jobs that run the tests keep the logs in `target/tmp` when they fail, in `macos.yml` too. That one is started by hand for this branch, as its comment asks.
 5. **Records.** The core and sim pages, the `wasm32` column in `docs/repository.md`, the README, G5, the roadmap, the changelog.
 
 ## Commit points
 
 - [x] `test(sim): hold two whole runs to stored numbers`: steps 1, 2
-- [ ] `ci: run the tests in WebAssembly and keep the log of a run that differs`: steps 3, 4
+- [x] `ci: run the tests in WebAssembly and keep the log of a run that differs`: steps 3, 4
 - [ ] `docs: record the check on every platform`: step 5
 
 ## Checks
@@ -48,7 +48,7 @@ CI plays two whole scenarios on every system and holds each to the numbers store
 
 ## Next step
 
-Run the tests in WebAssembly: `tools/wasm.py`, `tools/wasi.mjs`, `just wasm`, and the jobs in CI, steps 3 and 4.
+Try CI with a fault planted in the lidar, in a commit that does not stay: every system must fail and keep its logs, which part at a scan here. Then the records, step 5.
 
 ## In progress
 
@@ -59,13 +59,15 @@ Nothing.
 - 2027-01-01, tried outside the repository with a first draft of the scenario: both runs, in `f32` and `f64`, gave the same numbers on x86-64 and in WebAssembly. They take 3.1 s without `--release`. The platform's sine in the lidar changed the number of the readings in all four.
 - 2027-01-01, by the developer, with the plan: all tests of `core` and `sim` run in WebAssembly, not only the stored numbers. That took 106 s on four cores, 9 s of it for the tests and the rest to build them. It finds what differs there, such as a `usize` of 32 bits.
 - 2027-01-01, the platform's sine planted in the lidar: the numbers for the readings of both runs differ. Run again without it, the logs part at the first scan in `f64`, and in `f32` at the first scan in which rounding shows it, after 7.5 s and 9.9 s.
+- 2027-01-02: WebAssembly gets only cargo's folder for what tests leave. Its files are found by the start of their path, which fails for the repository's folder on Windows. So the test that reads a page is ignored.
+- 2027-01-02: `just test` and `just wasm` go on after a test that fails. Otherwise a fault in a sensor stops them at `same_bits.rs`, before the test that keeps the log.
 - 2027-01-01: three numbers a run and not one, as the core page has it. One more line then says whether the robots, the collisions or the sensors parted.
 - 2027-01-01: Node's WASI starts the tests. The app needs Node already, and it has the engine that Chrome has. Wasmtime would be one more tool to install.
 - 2027-01-01: the log that is kept has no readings, only a number for those of each step. `--again` needs no more.
 
 ## Tried and dropped
 
-Nothing.
+- Tests in WebAssembly as cargo runs them by itself: a panic ends the program, and what the test had to say was lost. `--no-capture` shows it at once.
 
 ## Open questions
 
