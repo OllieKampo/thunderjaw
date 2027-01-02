@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 
-use crate::watch::{self, Trail, Watch};
+use crate::watch::{Trail, Watch};
 use thunderjaw_core::Point3;
 use thunderjaw_sim::{Result, Run, Scenario};
 
@@ -88,7 +88,7 @@ fn go(mut run: Run, mut watch: Watch, is_wanted: impl Fn() -> bool) -> Ways {
     let mut before = Vec::new();
     for _ in 0..STEPS {
         before.clear();
-        before.extend(watch::poses(&run));
+        before.extend(watch.states.iter().map(|state| state.pose));
         // One that cannot go on ends there, and will say why as it is played.
         if !is_wanted() || run.is_over() || run.step().is_err() {
             break;

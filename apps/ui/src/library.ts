@@ -41,13 +41,17 @@ export interface Listed {
   refused: string | null;
 }
 
+/** How a recording ends. */
+export type Ending =
+  "open" | "passed" | "failed" | "over" | "stopped" | "cut_off" | "refused";
+
 export interface Recorded {
   name: string;
   /** When it was last written to. */
   at: number | null;
   /** How far it goes. */
   length: number;
-  is: "open" | "passed" | "failed" | "over" | "stopped" | "cut_off" | "refused";
+  is: Ending;
   /** The first condition that was not met, or why it can't be read. */
   why: string | null;
 }

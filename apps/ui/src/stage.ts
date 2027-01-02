@@ -1,3 +1,5 @@
+import type { Ending } from "./library";
+
 /**
  * What stands still while a scenario is played, as Rust sends it at the start
  * and after each change of it. The fields are those of `Stage` in
@@ -30,6 +32,51 @@ export interface Stage {
   sensors: Sensor[];
   script: Line[];
   checks: Condition[];
+  /** What is known of the recording, if the run is played back from one. */
+  recording: Recording | null;
+}
+
+/** A recording that is played back, and what its timeline shows. */
+export interface Recording {
+  /** Its file. Null if it is the run in the World view. */
+  file: string | null;
+  /** The version of Thunderjaw that wrote it, and what that was built for. */
+  thunderjaw: string;
+  builtFor: string;
+  /** How many steps it has, and how many seconds these are. */
+  steps: number;
+  length: number;
+  is: Ending;
+  /**
+   * How each condition of the scenario came out. Empty if the run did not come
+   * to its end.
+   */
+  results: Decided[];
+  /** What the robots were told, and what they ran into. */
+  orders: Mark[];
+  collisions: Mark[];
+}
+
+/** How a condition came out. */
+export interface Decided {
+  passed: boolean;
+  /** What the runner says of it. */
+  reason: string;
+  /** When the value was measured that decided it, if there was one. */
+  time: number | null;
+  /** The first step at which time can stand still with that behind it. */
+  step: number | null;
+}
+
+/** Something that happened in a recording. */
+export interface Mark {
+  time: number;
+  /** The first step at which time can stand still with this behind it. */
+  step: number;
+  robot: number;
+  what: string;
+  /** How many there were, too close together to be told apart. */
+  count: number;
 }
 
 export type Triple = [number, number, number];

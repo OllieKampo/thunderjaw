@@ -79,12 +79,19 @@ export interface Plotted {
   kind: "true" | "ordered" | "counted" | "measured";
 }
 
-/** What came of running the run again from its log, without the window. */
+/**
+ * What came of running the run again from its log, without the window, or of
+ * comparing it with another log.
+ */
 export interface Compared {
+  /** The other log. Null if the run was run again. */
+  with: string | null;
   /** `whole` is the same to the end, and `same` as far as the log went. */
   is: "busy" | "same" | "whole" | "different" | "failed";
   /** Up to when they are the same, or when they part. */
   time: number;
+  /** The same as a number of steps. */
+  step: number;
   /** What is different then, or why they cannot be compared. */
   why: string | null;
 }

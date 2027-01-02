@@ -3,26 +3,78 @@
 use std::path::{Path, PathBuf};
 
 use crate::flow::Flow;
-use crate::{Change, Driver, Live};
+use crate::{Change, Driver, Frame, Jump, Live, Past, Stage};
 use serde::Serialize;
-use thunderjaw_core::{Command, Duration, RobotId};
-use thunderjaw_sim::Result;
+use thunderjaw_core::{ClockCommand, Command, Duration, RobotId};
+use thunderjaw_sim as sim;
+
+/// A run that a window can watch: one that is [live](Live), or one from the
+/// [past](Past).
+pub trait Show {
+    /// What is wrong if there is none.
+    const NONE: &str;
+
+    /// What stands still.
+    fn stage(&self) -> &Stage;
+
+    /// Whether that is another one since this was last asked.
+    fn has_new_stage(&mut self) -> bool;
+
+    /// What there is to see now, as the frame of this number.
+    fn frame(&mut self, number: u64) -> Frame<'_>;
+
+    /// Whether there is anything new to see since the last frame.
+    fn changed(&self) -> bool;
+
+    /// Makes what there is to see new again, for a window that has not seen
+    /// it.
+    fn show_again(&mut self);
+
+    /// Has the plots of this robot in each frame from now on, or none.
+    fn plot(&mut self, robot: Option<RobotId>) -> sim::Result<()>;
+
+    /// Goes on by this much real time.
+    fn pass(&mut self, gone: Duration);
+
+    /// Stays where it is for this much real time.
+    fn wait(&mut self, gone: Duration);
+
+    /// Makes up to so many steps of those that it is behind, and says whether
+    /// it still is. One from the past never is.
+    fn catch_up(&mut self, _steps: u32) -> bool {
+        false
+    }
+
+    /// Another one takes its place.
+    fn leave(&mut self) {}
+}
 
 /// A run and the window that watches it.
 ///
 /// Real time goes in through [`pass`](Self::pass), which gives a message back
 /// when one should go. Whoever calls it carries it to the window, and hands on
 /// what the window says.
-#[derive(Default)]
-pub struct Feed {
+pub struct Feed<S = Live> {
     /// The run, or why there is none. Nothing was opened yet if this is none.
-    run: Option<Result<Live, String>>,
+    run: Option<Result<S, String>>,
     flow: Flow,
     open: bool,
     /// Whether the window knows what it looks at.
     is_set: bool,
     /// Whether the run waits where it is.
     waits: bool,
+}
+
+impl<S> Default for Feed<S> {
+    fn default() -> Self {
+        Self {
+            run: None,
+            flow: Flow::default(),
+            open: false,
+            is_set: false,
+            waits: false,
+        }
+    }
 }
 
 /// What goes to the window. The order matters: a frame belongs to the stage
@@ -55,31 +107,16 @@ impl Looks<'_> {
     }
 }
 
-impl Feed {
+impl<S: Show> Feed<S> {
     /// Shows this run from now on, or the reason why there is none. The run
     /// before it ends here, and its recording with it.
-    pub fn show(&mut self, run: Result<Live, String>) {
-        if let Some(before) = self.run()
-            && before.tape().kept_in().is_some()
-        {
-            before.end();
+    pub fn show(&mut self, run: Result<S, String>) {
+        if let Some(before) = self.run() {
+            before.leave();
         }
         self.run = Some(run);
         self.is_set = false;
         self.flow.forget();
-    }
-
-    /// Does the same, unless it is just what is there before its first step, or
-    /// after a run to its end. A file that nobody changed then stays as it is.
-    pub fn look_at(&mut self, run: Result<Live, String>) {
-        let is_there = match (&self.run, &run) {
-            (Some(Ok(there)), Ok(run)) => run.is_of_the_same_file(there),
-            (Some(Err(there)), Err(why)) => there == why,
-            _ => false,
-        };
-        if !is_there {
-            self.show(run);
-        }
     }
 
     /// Lets the run wait where it is, or go on. It waits while the window shows
@@ -89,11 +126,11 @@ impl Feed {
     }
 
     /// The run, or why there is none.
-    fn live(&mut self) -> Result<&mut Live, String> {
+    fn shown(&mut self) -> Result<&mut S, String> {
         match &mut self.run {
             Some(Ok(run)) => Ok(run),
             Some(Err(why)) => Err(why.clone()),
-            None => Err("no scenario is open".to_owned()),
+            None => Err(S::NONE.to_owned()),
         }
     }
 
@@ -121,79 +158,20 @@ impl Feed {
         self.flow.drawn(number);
     }
 
-    /// Passes an order on to the run. What is wrong comes back as text.
-    pub fn tell(&mut self, command: &Command) -> Result<(), String> {
-        let run = self.live()?;
-        run.tell(command).map_err(|why| why.to_string())
-    }
-
-    /// Lets a person drive this robot from now on, or the script.
-    pub fn hand_over(&mut self, robot: RobotId, to: Driver) -> Result<(), String> {
-        let run = self.live()?;
-        run.hand_over(robot, to).map_err(|why| why.to_string())
-    }
-
-    /// Sets something of the run or of what is in it.
-    pub fn change(&mut self, change: &Change) -> Result<(), String> {
-        let run = self.live()?;
-        run.change(change).map_err(|why| why.to_string())
-    }
-
     /// Makes up to so many steps of a run that was started again and is still
     /// behind, and says whether it still is.
     pub fn catch_up(&mut self, steps: u32) -> bool {
         self.run().is_some_and(|run| run.catch_up(steps))
     }
 
-    /// Plays the scenario from its start again.
-    pub fn start_again(&mut self) -> Result<(), String> {
-        let run = self.live()?;
-        run.start_again().map_err(|why| why.to_string())
-    }
-
-    /// Goes on to the end of the run as fast as the computer can. Whoever
-    /// lets it [catch up](Self::catch_up) decides how long at a time.
-    pub fn play_to_end(&mut self) -> Result<(), String> {
-        self.live()?.play_to_end();
-        Ok(())
-    }
-
-    /// What is on screen as [a file](Live::as_file), and a name for it that is
-    /// not the one it was opened by.
-    pub fn as_file(&mut self) -> Result<(String, String), String> {
-        let run = self.live()?;
-        let text = run.as_file().map_err(|why| why.to_string())?;
-        Ok((format!("{}-2.toml", run.stage().name), text))
-    }
-
     /// Has the plots of this robot in each frame from now on, or none.
     pub fn plot(&mut self, robot: Option<RobotId>) -> Result<(), String> {
-        let run = self.live()?;
+        let run = self.shown()?;
         run.plot(robot).map_err(|why| why.to_string())
     }
 
-    /// Runs the run so far again without the window, and compares the two.
-    pub fn compare(&mut self) -> Result<(), String> {
-        let run = self.live()?;
-        run.compare();
-        Ok(())
-    }
-
-    /// Keeps the recording of this run in this folder.
-    pub fn keep(&mut self, folder: &Path) -> Result<(), String> {
-        let run = self.live()?;
-        let kept = run.keep(folder).map(drop);
-        kept.map_err(|why| format!("the recording can't be kept: {why}"))
-    }
-
-    /// The recording of this run, if it is kept in a file and still goes on.
-    pub fn is_writing(&mut self) -> Option<PathBuf> {
-        let run = self.run().filter(|run| !run.has_ended())?;
-        run.tape().kept_in()
-    }
-
     /// The run, if there is one.
-    pub fn run(&mut self) -> Option<&mut Live> {
+    pub fn run(&mut self) -> Option<&mut S> {
         self.run.as_mut()?.as_mut().ok()
     }
 
@@ -231,6 +209,152 @@ impl Feed {
     }
 }
 
+impl Feed {
+    /// Does the same, unless it is just what is there before its first step, or
+    /// after a run to its end. A file that nobody changed then stays as it is.
+    pub fn look_at(&mut self, run: Result<Live, String>) {
+        let is_there = match (&self.run, &run) {
+            (Some(Ok(there)), Ok(run)) => run.is_of_the_same_file(there),
+            (Some(Err(there)), Err(why)) => there == why,
+            _ => false,
+        };
+        if !is_there {
+            self.show(run);
+        }
+    }
+
+    /// Passes an order on to the run. What is wrong comes back as text.
+    pub fn tell(&mut self, command: &Command) -> Result<(), String> {
+        let run = self.shown()?;
+        run.tell(command).map_err(|why| why.to_string())
+    }
+
+    /// Lets a person drive this robot from now on, or the script.
+    pub fn hand_over(&mut self, robot: RobotId, to: Driver) -> Result<(), String> {
+        let run = self.shown()?;
+        run.hand_over(robot, to).map_err(|why| why.to_string())
+    }
+
+    /// Sets something of the run or of what is in it.
+    pub fn change(&mut self, change: &Change) -> Result<(), String> {
+        let run = self.shown()?;
+        run.change(change).map_err(|why| why.to_string())
+    }
+
+    /// Plays the scenario from its start again.
+    pub fn start_again(&mut self) -> Result<(), String> {
+        let run = self.shown()?;
+        run.start_again().map_err(|why| why.to_string())
+    }
+
+    /// Goes on to the end of the run as fast as the computer can. Whoever
+    /// lets it [catch up](Self::catch_up) decides how long at a time.
+    pub fn play_to_end(&mut self) -> Result<(), String> {
+        self.shown()?.play_to_end();
+        Ok(())
+    }
+
+    /// What is on screen as [a file](Live::as_file), and a name for it that is
+    /// not the one it was opened by.
+    pub fn as_file(&mut self) -> Result<(String, String), String> {
+        let run = self.shown()?;
+        let text = run.as_file().map_err(|why| why.to_string())?;
+        Ok((format!("{}-2.toml", run.stage().name), text))
+    }
+
+    /// Runs the run so far again without the window, and compares the two.
+    pub fn compare(&mut self) -> Result<(), String> {
+        let run = self.shown()?;
+        run.compare();
+        Ok(())
+    }
+
+    /// Keeps the recording of this run in this folder.
+    pub fn keep(&mut self, folder: &Path) -> Result<(), String> {
+        let run = self.shown()?;
+        let kept = run.keep(folder).map(drop);
+        kept.map_err(|why| format!("the recording can't be kept: {why}"))
+    }
+
+    /// The recording of this run, if it is kept in a file and still goes on.
+    pub fn is_writing(&mut self) -> Option<PathBuf> {
+        let run = self.run().filter(|run| !run.has_ended())?;
+        run.tape().kept_in()
+    }
+}
+
+impl Feed<Past> {
+    /// Does what the clock is told.
+    pub fn pace(&mut self, command: ClockCommand) -> Result<(), String> {
+        let run = self.shown()?;
+        run.pace(command).map_err(|why| why.to_string())
+    }
+
+    /// Goes to another moment.
+    pub fn jump(&mut self, jump: Jump) -> Result<(), String> {
+        self.shown()?.jump(jump);
+        Ok(())
+    }
+
+    /// Runs the run once more without the window, and compares the two. With a
+    /// file, it compares the run with the one in there.
+    pub fn compare(&mut self, with: Option<&Path>) -> Result<(), String> {
+        let run = self.shown()?;
+        match with {
+            Some(path) => run.compare_with(path),
+            None => run.compare(),
+        }
+        Ok(())
+    }
+}
+
+impl Show for Live {
+    const NONE: &str = "no scenario is open";
+
+    fn stage(&self) -> &Stage {
+        self.stage()
+    }
+
+    fn has_new_stage(&mut self) -> bool {
+        self.has_new_stage()
+    }
+
+    fn frame(&mut self, number: u64) -> Frame<'_> {
+        self.frame(number)
+    }
+
+    fn changed(&self) -> bool {
+        self.changed()
+    }
+
+    fn show_again(&mut self) {
+        self.show_again();
+    }
+
+    fn plot(&mut self, robot: Option<RobotId>) -> sim::Result<()> {
+        self.plot(robot)
+    }
+
+    fn pass(&mut self, gone: Duration) {
+        self.pass(gone);
+    }
+
+    fn wait(&mut self, gone: Duration) {
+        self.wait(gone);
+    }
+
+    fn catch_up(&mut self, steps: u32) -> bool {
+        self.catch_up(steps)
+    }
+
+    /// Its recording has all that was seen.
+    fn leave(&mut self) {
+        if self.tape().kept_in().is_some() {
+            self.end();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -259,7 +383,7 @@ mod tests {
     }
 
     /// Opens the window and takes the stage, which comes first.
-    fn open(feed: &mut Feed) {
+    fn open<S: Show>(feed: &mut Feed<S>) {
         feed.open();
         let Some(Message::Stage(text)) = feed.pass(STEP) else {
             panic!("the window does not know what it looks at");
@@ -490,5 +614,31 @@ mod tests {
         assert!(!feed.catch_up(1));
         assert_eq!(feed.start_again(), refused);
         assert_eq!(feed.keep(Path::new("nowhere")), refused);
+    }
+    #[test]
+    fn a_run_from_the_past_goes_to_the_window_as_a_live_one_does() {
+        let mut feed = Feed::<Past>::default();
+        let refused = Err("no recording is open".to_owned());
+        assert_eq!(feed.jump(Jump::By(1)), refused);
+        let mut live = live();
+        live.play_to_end();
+        while live.catch_up(1_000) {}
+        feed.show(Past::new(live.written()).map_err(|why| why.to_string()));
+        open(&mut feed);
+        // It stands at its end until it is told otherwise.
+        assert_eq!(read(feed.pass(STEP)), (1, 5_000));
+        assert_eq!(feed.pass(STEP), None);
+        feed.jump(Jump::To(100)).unwrap();
+        assert_eq!(read(feed.pass(STEP)), (2, 100));
+        feed.drawn(2);
+        feed.pace(ClockCommand::Resume).unwrap();
+        assert_eq!(read(feed.pass(STEP)), (3, 101));
+        feed.wait(true);
+        feed.drawn(3);
+        assert_eq!(feed.pass(STEP * 50), None);
+        feed.wait(false);
+        assert_eq!(read(feed.pass(STEP)), (4, 102));
+        assert!(feed.plot(Some(RobotId(0))).is_err());
+        assert!(feed.compare(None).is_ok());
     }
 }

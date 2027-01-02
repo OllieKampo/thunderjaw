@@ -3,8 +3,8 @@
 use crate::fact::Fact;
 use crate::plot::{Plot, Spot};
 use crate::stage::placed;
-use crate::watch::Scan;
-use crate::{Compared, Event};
+use crate::watch::{Scan, Watch};
+use crate::{Compared, Event, Stage};
 use serde::Serialize;
 use thunderjaw_core::{Point3, Transform3};
 use thunderjaw_sim::Standing;
@@ -139,7 +139,27 @@ pub struct Judged {
     pub answer: Option<String>,
 }
 
-impl Frame<'_> {
+impl<'a> Frame<'a> {
+    /// What is read, and what is drawn of a run as it was seen so far.
+    pub(crate) fn new(
+        values: Values,
+        stage: &Stage,
+        watch: &'a Watch,
+        lines: Vec<Vec<Spot>>,
+    ) -> Self {
+        let sensors = watch.sensors.iter();
+        Self {
+            values,
+            origin: stage.origin.into(),
+            robots: watch.states.iter().map(|state| state.pose).collect(),
+            paths: (watch.robots.iter())
+                .map(|robot| robot.trail.points())
+                .collect(),
+            scans: sensors.filter_map(|sensor| sensor.seen.as_ref()).collect(),
+            lines,
+        }
+    }
+
     /// The layout that [`pack`](Self::pack) writes. The front end refuses
     /// any other, so it goes up with every change to the layout.
     pub const VERSION: u32 = 3;

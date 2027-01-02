@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { Frame } from "./frame";
+import type { Compared, Frame } from "./frame";
 import { Shell } from "./Shell";
 import { type Change, type Command, type Link, Session } from "./session";
 import type { Driver, Stage } from "./stage";
@@ -469,9 +469,13 @@ test("a seed is typed, or the next one is taken", async () => {
   expect(rust.told).toEqual(["nextSeed"]);
 });
 
+/** What is not said of a comparison. */
+const FOUND: Compared = { with: null, is: "busy", time: 0, step: 0, why: null };
+
 test("the run is compared with one without the window, and the window says how", async () => {
   const again = "Run headless and compare";
-  const says = async (number: number, compared: Partial<Frame>["compared"]) => {
+  const says = async (number: number, found: Partial<Compared> | null) => {
+    const compared = found && { ...FOUND, ...found };
     rust.send(number, 6200, "running", { compared });
     await screen();
     return text(".side.right output.note");
@@ -479,20 +483,20 @@ test("the run is compared with one without the window, and the window says how",
   expect(await says(1, null)).toBe("");
   await press(again);
   expect(rust.told).toEqual(["compare"]);
-  expect(await says(2, { is: "busy", time: 0, why: null })).toContain("run again");
+  expect(await says(2, { is: "busy" })).toContain("run again");
   expect(button(again).disabled).toBe(true);
-  expect(await says(3, { is: "same", time: 12, why: null })).toBe(
+  expect(await says(3, { is: "same", time: 12 })).toBe(
     "The same up to 00:12.000, run again without the window.",
   );
   expect(button(again).disabled).toBe(false);
-  expect(await says(4, { is: "whole", time: 16, why: null })).toBe(
+  expect(await says(4, { is: "whole", time: 16 })).toBe(
     "The same to its end, run again without the window.",
   );
   const why = "the robots move in another way";
   expect(await says(5, { is: "different", time: 3.214, why })).toBe(
     "Another run from 00:03.214 on: the robots move in another way.",
   );
-  expect(await says(6, { is: "failed", time: 0, why: "its log is empty" })).toBe(
+  expect(await says(6, { is: "failed", why: "its log is empty" })).toBe(
     "It can't be compared: its log is empty.",
   );
 });

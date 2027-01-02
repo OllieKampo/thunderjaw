@@ -1,0 +1,79 @@
+{
+  "builtFor": "x86_64-linux",
+  "collisions": [
+    {
+      "count": 1,
+      "robot": 0,
+      "step": 1610,
+      "time": 3.216,
+      "what": "ran into a box at 5002.90, -3998.87 m, 1.00 m/s"
+    }
+  ],
+  "file": null,
+  "is": "failed",
+  "length": 4.0,
+  "orders": [
+    {
+      "count": 1,
+      "robot": 0,
+      "step": 10,
+      "time": 0.0,
+      "what": "1 m/s, turn 0.1 rad/s"
+    },
+    {
+      "count": 1,
+      "robot": 2,
+      "step": 260,
+      "time": 0.5,
+      "what": "0.2 m/s, sideways 0.4 m/s"
+    },
+    {
+      "count": 1,
+      "robot": 1,
+      "step": 510,
+      "time": 1.0,
+      "what": "0.5 m/s, turn 0.3 rad/s"
+    },
+    {
+      "count": 1,
+      "robot": 2,
+      "step": 1510,
+      "time": 3.0,
+      "what": "stop"
+    }
+  ],
+  "results": [
+    {
+      "passed": true,
+      "reason": "0.573 at 4 s, with 2.43 to spare",
+      "step": 2000,
+      "time": 4.0
+    },
+    {
+      "passed": false,
+      "reason": "1.39 at 4 s, which is 0.894 too far",
+      "step": 2000,
+      "time": 4.0
+    },
+    {
+      "passed": true,
+      "reason": "2.92 at 3.216 s, with 1.92 to spare",
+      "step": 1610,
+      "time": 3.216
+    },
+    {
+      "passed": false,
+      "reason": "1 at 4 s, which is 1 too far",
+      "step": 2000,
+      "time": 4.0
+    },
+    {
+      "passed": false,
+      "reason": "never measured",
+      "step": null,
+      "time": null
+    }
+  ],
+  "steps": 2000,
+  "thunderjaw": "0.2.0"
+}

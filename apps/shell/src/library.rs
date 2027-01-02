@@ -5,7 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::{Live, fact, setting};
+use crate::{Live, Written, fact, setting};
 use serde::{Deserialize, Serialize};
 use thunderjaw_sim::{Replay, Run, Scenario};
 
@@ -31,6 +31,9 @@ const EXAMPLES: [(&str, &str); 4] = [
 pub const SCENARIO: &str = "toml";
 /// What the name of a recording ends with.
 pub const RECORDING: &str = "tjlog";
+
+/// Why some runs cannot be shown.
+pub(crate) const WITHOUT_A_SCENARIO: &str = "a program made this run itself, without a scenario";
 
 /// How many files that were opened last are remembered.
 const RECENT: usize = 5;
@@ -297,6 +300,15 @@ impl Library {
         Source::File(path.to_owned()).open()
     }
 
+    /// The run in this recording, to be played back. `open` is the recording
+    /// that is still written, if there is one.
+    pub fn written(&self, file: &File, open: Option<&Path>) -> Result<Written, String> {
+        match self.find(file)? {
+            Source::File(path) => Ok(Written::in_file(&path, open == Some(&path))),
+            Source::Example(name) => Err(format!("{name} is no recording")),
+        }
+    }
+
     /// Notes that this file was opened now, in milliseconds since 1970.
     pub fn note(&mut self, file: &File, now: u64) {
         if let Ok(what) = self.find(file) {
@@ -351,7 +363,7 @@ impl Library {
 
 impl Source {
     fn is_recording(&self) -> bool {
-        matches!(self, Self::File(path) if ends_with(path, RECORDING))
+        matches!(self, Self::File(path) if is_recording(path))
     }
 
     fn open(&self) -> Result<Live, String> {
@@ -366,8 +378,7 @@ impl Source {
             }
             Self::File(path) if self.is_recording() => {
                 let scenario = open_log(path).and_then(|log| {
-                    (log.header().scenario.clone())
-                        .ok_or_else(|| "a program made this run itself, without a scenario".into())
+                    (log.header().scenario.clone()).ok_or_else(|| WITHOUT_A_SCENARIO.to_owned())
                 });
                 let live = scenario.and_then(|scenario| {
                     Live::new(&stem(path), scenario).map_err(|error| error.to_string())
@@ -466,7 +477,7 @@ impl Recorded {
 }
 
 /// How this log ends, and the first condition that was not met.
-fn ending(log: &Replay<fs::File>, is_open: bool) -> (Ending, Option<String>) {
+pub(crate) fn ending<R>(log: &Replay<R>, is_open: bool) -> (Ending, Option<String>) {
     let Some(verdict) = log.verdict() else {
         let is = match log.was_cut_off() {
             true if is_open => Ending::Open,
@@ -517,6 +528,11 @@ fn files(folder: &Path, ending: &str) -> io::Result<Vec<PathBuf>> {
     Ok(files)
 }
 
+/// Whether this is the name of a recording.
+pub fn is_recording(path: &Path) -> bool {
+    ends_with(path, RECORDING)
+}
+
 fn ends_with(path: &Path, ending: &str) -> bool {
     let found = path.extension();
     found.is_some_and(|found| found.eq_ignore_ascii_case(ending))
@@ -549,7 +565,7 @@ fn name_of(path: &Path) -> String {
 }
 
 /// A file's name without its ending, by which its recordings go.
-fn stem(path: &Path) -> String {
+pub(crate) fn stem(path: &Path) -> String {
     let stem = path.file_stem().unwrap_or_default();
     stem.to_string_lossy().into_owned()
 }
