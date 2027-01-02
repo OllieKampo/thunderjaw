@@ -228,9 +228,11 @@ test("a person takes the robot over, drives it by the arrow keys, and sets it", 
     // At its fastest it is now half as fast, and the run goes on.
     await other.put("Max speed", "0.5");
     await other.hold("Shift");
-    await other.hold("ArrowUp");
+    await other.hold("ArrowDown");
+    await other.hold("ArrowRight");
     await goes("0.50");
-    await other.letGo("ArrowUp");
+    await other.letGo("ArrowRight");
+    await other.letGo("ArrowDown");
     await other.letGo("Shift");
     await other.press("Next seed");
     await other.until("it has the next seed", async () =>

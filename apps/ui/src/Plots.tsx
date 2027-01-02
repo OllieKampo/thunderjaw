@@ -13,10 +13,13 @@ interface Props {
 
 /** How the selected robot drives, and how far its sensors are off. */
 export function Plots({ session, stage, robot }: Props) {
-  // They come with the frames for as long as they are looked at.
+  // They come with the frames for as long as they are looked at. A scenario
+  // may have no robot at all.
+  const about = stage.robots[robot];
+  const plotted = about ? robot : null;
   useEffect(() => {
-    session.plot(robot);
-  }, [session, robot]);
+    session.plot(plotted);
+  }, [session, plotted]);
   useEffect(
     () => () => {
       session.plot(null);
@@ -36,7 +39,7 @@ export function Plots({ session, stage, robot }: Props) {
             plot={plot}
             spots={frame.lines.slice(first, next)}
             now={frame.time}
-            takenOver={stage.robots[robot]?.takenOver ?? []}
+            takenOver={about?.takenOver ?? []}
           />
         );
       })}
@@ -87,9 +90,10 @@ function Chart({ plot, spots, now, takenOver }: ChartProps) {
           {lines.map(
             ({ name, kind }, index) =>
               kind === "measured" &&
-              points[index]?.map(([along, up]) => (
+              points[index]?.map(([along, up], at) => (
                 <circle
-                  key={`${name} ${along}`}
+                  // By its own time, which stays as the others move on.
+                  key={`${name} ${spots[index]?.[2 * at]}`}
                   cx={`${along}%`}
                   cy={`${up}%`}
                   r="1.7"

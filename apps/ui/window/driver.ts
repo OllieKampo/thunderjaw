@@ -38,7 +38,13 @@ const PATIENCE = 30_000;
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
 
 /** What WebDriver calls these keys. */
-const KEYS = { ArrowUp: "\uE013", ArrowLeft: "\uE012", Shift: "\uE008" };
+const KEYS = {
+  ArrowLeft: "\uE012",
+  ArrowUp: "\uE013",
+  ArrowRight: "\uE014",
+  ArrowDown: "\uE015",
+  Shift: "\uE008",
+};
 
 export class Driver {
   #app: ChildProcess;

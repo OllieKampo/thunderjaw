@@ -549,8 +549,27 @@ test("the plots are those of the selected robot, while they are looked at", asyn
   expect(document.querySelectorAll(".plot circle").length).toBe(4);
   expect(way(".taken")).toBe("M25 0V100");
 
+  // The dots move on with the time, and none is made anew.
+  const dots = [...document.querySelectorAll(".plot circle")];
+  const at = dots.map((dot) => dot.getAttribute("cx"));
+  rust.send(2, 2400, "running");
+  await screen();
+  expect([...document.querySelectorAll(".plot circle")]).toEqual(dots);
+  expect(dots.every((dot) => dot.isConnected)).toBe(true);
+  expect(dots.map((dot) => dot.getAttribute("cx"))).not.toEqual(at);
+
   await press("Log");
   expect(rust.plotted).toEqual([0, 2, null]);
+});
+
+test("a scenario without a robot has no plots, and nothing goes wrong", async () => {
+  await act(async () =>
+    rust.again((stage) => {
+      stage.robots = [];
+    }),
+  );
+  await press("Plots");
+  expect(rust.plotted).toEqual([null]);
 });
 
 test("the log has what happened and the last reading of each sensor", async () => {
