@@ -60,7 +60,7 @@ pub(crate) fn sensor(spec: &SensorSpec) -> (&'static str, Vec<Fact>) {
     let faults = [
         fact("Delay", [spec.faults.delay.as_secs()], "s"),
         fact("Jitter", [spec.faults.jitter.as_secs()], "s"),
-        fact("Lost readings", [spec.faults.loss], ""),
+        fact("Chance of a loss", [spec.faults.loss], ""),
     ];
     facts.extend(faults.into_iter().filter(|fault| fault.value != [0.0]));
     (kind, facts)
@@ -126,7 +126,7 @@ pub(crate) fn reading(reading: &Reading) -> Vec<Fact> {
             let (moved, twist) = (odometry.pose.to_planar(), &odometry.twist);
             let along = [moved.translation.x, moved.translation.y];
             vec![
-                fact("Counted way", along, "m"),
+                fact("Counted place", along, "m"),
                 fact("Counted heading", [moved.angle], "rad"),
                 fact("Velocity", [twist.linear.x, twist.linear.y], "m/s"),
                 fact("Turn", [twist.angular.z], "rad/s"),
@@ -143,7 +143,7 @@ pub(crate) fn reading(reading: &Reading) -> Vec<Fact> {
         Reading::Scan(scan) => {
             let met = scan.ranges.iter().filter(|range| range.is_finite());
             let nearest = met.clone().copied().reduce(Float::smaller);
-            let mut facts = vec![fact("Beams that met something", [met.count() as f64], "")];
+            let mut facts = vec![fact("Beams that hit", [met.count() as f64], "")];
             facts.extend(nearest.map(|range| fact("Nearest", [range], "m")));
             facts
         }

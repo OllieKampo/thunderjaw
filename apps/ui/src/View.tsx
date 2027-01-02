@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Vector3, WebGLRenderer } from "three";
 import { AXES } from "./axes";
 import { Camera, type Look, type Way } from "./camera";
+import { Choice } from "./parts";
 import { boundsOf, type Layers, WorldScene } from "./scene";
 import { type Session, useSession } from "./session";
 import { formatPose } from "./text";
@@ -111,34 +112,6 @@ function Instead({ children }: { children: ReactNode }) {
     <div className="without" role="alert">
       {children}
     </div>
-  );
-}
-
-interface ChoiceProps<T> {
-  label: string;
-  /** Each with what it says, and what it does. */
-  options: [T, string, string][];
-  chosen: T;
-  choose: (option: T) => void;
-}
-
-/** A few buttons, one of which is on. */
-function Choice<T>({ label, options, chosen, choose }: ChoiceProps<T>) {
-  return (
-    <fieldset className="choice" aria-label={label}>
-      {options.map(([option, name, what]) => (
-        <button
-          type="button"
-          key={name}
-          aria-label={name}
-          aria-pressed={option === chosen}
-          title={what}
-          onClick={() => choose(option)}
-        >
-          {name}
-        </button>
-      ))}
-    </fieldset>
   );
 }
 

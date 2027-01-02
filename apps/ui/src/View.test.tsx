@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { Camera, Scene } from "three";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { LAYERS } from "./scene";
+import { LAYERS, type Layers } from "./scene";
 import { type Link, Session } from "./session";
 import { storedBytes, storedStage } from "./stored";
 import { View } from "./View";
@@ -32,6 +32,7 @@ vi.mock("three", async (original) => ({
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 let root: Root;
+let session: Session;
 let waiting: FrameRequestCallback[];
 let send: Parameters<Link["open"]>[0];
 /** What moves the camera by itself. */
@@ -45,6 +46,10 @@ const screen = () =>
     }
   });
 
+const show = (layers: Layers) =>
+  act(async () =>
+    root.render(<View session={session} theme="light" layers={layers} selected={0} />),
+  );
 const pressed = () =>
   [...document.querySelectorAll('[aria-pressed="true"]')].map(
     ({ textContent }) => textContent,
@@ -59,7 +64,7 @@ beforeEach(async () => {
   vi.stubGlobal("requestAnimationFrame", (draw: FrameRequestCallback) =>
     waiting.push(draw),
   );
-  const session = new Session({
+  session = new Session({
     async open(message) {
       send = message;
     },
@@ -68,9 +73,7 @@ beforeEach(async () => {
   });
   await session.start();
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () =>
-    root.render(<View session={session} theme="light" layers={LAYERS} selected={0} />),
-  );
+  await show(LAYERS);
   const canvas = document.querySelector("canvas");
   zoom = () => canvas?.dispatchEvent(new WheelEvent("wheel", { deltaY: 100 }));
   await act(async () => send({ stage: storedStage() }));
@@ -124,6 +127,18 @@ test("the robots are there from the first frame on", async () => {
   expect(document.querySelector("output")?.textContent).toMatch(
     /^rover · x \d+\.\d\d m/,
   );
+});
+
+test("a layer that is off is neither drawn nor explained", async () => {
+  send(storedBytes().buffer);
+  await screen();
+  const all = drawn.at(-1)?.things ?? 0;
+  const legend = () => document.querySelector(".legend")?.textContent;
+  expect(legend()).toContain("Driven path");
+  await show({ ...LAYERS, driven: false });
+  await screen();
+  expect(drawn.at(-1)?.things).toBeLessThan(all);
+  expect(legend()).not.toContain("Driven path");
 });
 
 test("the view from the top is free once the mouse moves it", async () => {

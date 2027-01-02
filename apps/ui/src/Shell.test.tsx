@@ -32,8 +32,13 @@ class Rust implements Link {
   }
 
   /** Sends the stored frame with other values in it. */
-  send(number: number, step: number, state: Frame["state"]) {
-    this.#send(bytesWith({ number, step, time: step * 0.002, state }));
+  send(
+    number: number,
+    step: number,
+    state: Frame["state"],
+    changed: Partial<Frame> = {},
+  ) {
+    this.#send(bytesWith({ number, step, time: step * 0.002, state, ...changed }));
   }
 
   sendBytes(bytes: ArrayBuffer) {
@@ -61,6 +66,24 @@ const button = (label: string) => {
   return found;
 };
 const press = (label: string) => act(async () => button(label).click());
+/** What each of these says, in the order of the page. */
+const texts = (selector: string) =>
+  [...document.querySelectorAll(selector)].map(({ textContent }) => textContent);
+/** Picks one line of the scene, by all that it says. */
+const pick = (says: string) =>
+  act(async () =>
+    [...document.querySelectorAll<HTMLButtonElement>(".tree button")]
+      .find(({ textContent }) => textContent === says)
+      ?.click(),
+  );
+/** The values at the right, by name. */
+const values = () =>
+  Object.fromEntries(
+    [...document.querySelectorAll(".side.right .row")].map((row) => [
+      row.firstChild?.textContent,
+      row.lastChild?.textContent,
+    ]),
+  );
 
 beforeEach(async () => {
   waiting = [];
@@ -134,6 +157,100 @@ test("a frame that cannot be read says why, and is not called drawn", async () =
   await screen();
   expect(text(".problem")).toContain("the window reads frames of version");
   expect(rust.drawnFrames).toEqual([]);
+});
+
+test("the scene lists the robots, each with its sensors", () => {
+  expect(texts(".tree button")).toEqual([
+    "World 4 shapes",
+    "rover Differential drive",
+    "wheels Wheel odometry, 50 Hz",
+    "lidar Lidar 2D, 10 Hz",
+    "car Ackermann steering",
+    "imu IMU, 100 Hz",
+    "platform Omnidirectional",
+    "gps GPS, 2 Hz",
+  ]);
+  expect(texts('.tree [aria-pressed="true"]')).toEqual(["rover Differential drive"]);
+});
+
+test("the values are those of what is selected", async () => {
+  // Before the first frame there is only what the scenario says.
+  expect(values()).toMatchObject({ Robot: "rover", "Wheel base": "0.3 m" });
+  expect(values()).not.toHaveProperty("Place");
+  rust.send(1, 1000, "running");
+  await screen();
+  expect(values()).toMatchObject({
+    Place: "5001.99, -3999.26 m",
+    Heading: "0.46 rad (26°)",
+    Speed: "0.99 m/s",
+    Order: "1 m/s, turn 0.1 rad/s",
+    Collisions: "0",
+  });
+  expect(texts(".side.right h2")).toEqual(["Selected", "wheels", "lidar", "Run"]);
+
+  await pick("car Ackermann steering");
+  expect(values()).toMatchObject({
+    Robot: "car",
+    Since: "00:01.000",
+    "Max steering angle": "0.6 rad (34.4°)",
+  });
+  await pick("gps GPS, 2 Hz");
+  expect(values()).toMatchObject({ Sensor: "gps", On: "platform", Rate: "2 Hz" });
+  await pick("World 4 shapes");
+  expect(values()).toMatchObject({ Shapes: "4", Robots: "3" });
+  // The run is there whatever is selected.
+  expect(values()).toMatchObject({ Seed: "18446744073709551615", Length: "4 s" });
+});
+
+test("a side folds away and comes back", async () => {
+  await press("Hide the scene");
+  expect(document.querySelector(".tree")).toBeNull();
+  await press("Show the scene");
+  expect(document.querySelector(".tree")).not.toBeNull();
+  await press("Hide the values");
+  expect(values()).toEqual({});
+});
+
+test("the script shows the order that was given last", async () => {
+  const given = () => texts(".script [aria-current] .order");
+  expect(given()).toEqual([]);
+  // At exactly 1 s the order of that moment is still to come.
+  rust.send(1, 500, "running");
+  await screen();
+  expect(given()).toEqual(["0.2 m/s, sideways 0.4 m/s"]);
+  rust.send(2, 501, "running");
+  await screen();
+  expect(given()).toEqual(["0.5 m/s, turn 0.3 rad/s"]);
+});
+
+test("each condition shows how it stands, and at the end the runner's words", async () => {
+  expect(new Set(texts(".check .badge"))).toEqual(new Set(["Open"]));
+  rust.send(1, 1000, "running");
+  await screen();
+  expect(texts(".check .badge")).toEqual(["Open", "Fail", "Pass", "So far", "Open"]);
+  expect(texts(".check small")[0]).toBe("0.74 m away, at most 3 at the end");
+  rust.send(2, 2000, "failed", {
+    checks: [
+      { is: "passed", value: 0.573, answer: "0.573 at 4 s, with 2.43 to spare" },
+    ],
+  });
+  await screen();
+  expect(texts(".check .badge")[0]).toBe("Pass");
+  expect(texts(".check small")[0]).toBe(
+    "0.573 at 4 s, with 2.43 to spare; at most 3 at the end",
+  );
+  expect(text(".top .badge")).toBe("Failed");
+});
+
+test("the log has what happened and the last reading of each sensor", async () => {
+  await press("Log");
+  expect(texts(".log ul li")[0]).toBe("--:--.--- rover/wheels ");
+  rust.send(1, 1000, "running", { events: [{ time: 0.5, robot: 2, what: "stop" }] });
+  await screen();
+  expect(texts(".log ol li")).toEqual(["00:00.500 platform stop"]);
+  expect(texts(".log ul li")[1]).toMatch(
+    /^00:0\d\.\d00 rover\/lidar beams that hit 11, nearest \d\.\d\d m$/,
+  );
 });
 
 test("the theme is the system's at the start", async () => {

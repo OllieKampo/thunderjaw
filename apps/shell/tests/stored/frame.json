@@ -436,7 +436,7 @@
     {
       "facts": [
         {
-          "name": "Counted way",
+          "name": "Counted place",
           "unit": "m",
           "value": [
             2.1309258931956747,
@@ -471,7 +471,7 @@
     {
       "facts": [
         {
-          "name": "Beams that met something",
+          "name": "Beams that hit",
           "unit": "",
           "value": [
             11.0

@@ -72,16 +72,15 @@ export class Paint {
     for (const live of [this.driven, this.ray, this.hit]) {
       live.color.set(cyan);
     }
-    // The sides of an arrowhead are fainter than its top, and so is one that
-    // is not selected.
-    const behind = new Color(background);
-    for (const [material, faint] of [
-      [this.selected[0], 0],
-      [this.selected[1], 0.45],
-      [this.others[0], 0.45],
-      [this.others[1], 0.7],
+    // One that is not selected is fainter, and the sides are darker.
+    for (const [arrow, faint] of [
+      [this.selected, 0],
+      [this.others, 0.5],
     ] as const) {
-      material?.color.set(cyan).lerp(behind, faint);
+      const [top, side] = arrow;
+      const colour = new Color(cyan).lerp(new Color(background), faint);
+      top?.color.copy(colour);
+      side?.color.copy(colour).multiplyScalar(0.55);
     }
   }
 
