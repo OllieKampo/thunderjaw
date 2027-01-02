@@ -1,6 +1,6 @@
 # Plan: `claude/project-thread-v2ijy6`
 
-**Status:** Draft
+**Status:** Agreed 2027-01-02
 
 **Part of:** G20 of [0.2.0](../../milestones/0.2.md), phase 5 of the [app's roadmap](../../roadmaps/app.md)
 
@@ -52,7 +52,7 @@ A recording can be listed and its scenario played anew, but nobody can see what 
 
 ## Next step
 
-The plan waits for the developer's agreement. Then the first commit point.
+The first commit point.
 
 ## In progress
 
@@ -60,6 +60,7 @@ Nothing.
 
 ## Decisions
 
+- 2027-01-02: the developer agreed the plan as it was, and with it the four lines below that were proposed.
 - 2027-01-02, proposed: in World, the Replay tab plays back the run that is there, and stands at the moment that World shows. Any other recording opens from Scenarios. There, two presses on one now play it back, and its scenario can still be played anew.
 - 2027-01-02, proposed: Replay stands still only on moments with saved poses, so what a person reads while it is paused is always from the log. While it plays, a robot goes straight from one to the next. Without this, slow motion at 0.1× would show five pictures a second. The alternative was to simulate the run again for the steps in between. That would show what this build does and not what the log holds, and could never work for a real robot.
 - 2027-01-02, proposed: the buttons beside Play go to the mark before and the next one. In a recording of ten minutes, one pixel of the timeline is almost a second, so a mark needs a way to be met exactly.
