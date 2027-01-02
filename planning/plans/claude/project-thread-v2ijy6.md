@@ -37,7 +37,7 @@ A recording can be listed and its scenario played anew, but nobody can see what 
 
 ## Commit points
 
-- [ ] `feat(sim): give the part of a log that is not written yet`: step 1
+- [x] `feat(sim): give the part of a log that is not written yet`: step 1
 - [ ] `feat(shell): play a log back from any moment`: steps 2 and 3
 - [ ] `feat(app): play a run back in Replay`: steps 4 and 5, without the timeline
 - [ ] `feat(app): show a recording on a timeline`: the rest of step 5
@@ -52,7 +52,7 @@ A recording can be listed and its scenario played anew, but nobody can see what 
 
 ## Next step
 
-The first commit point.
+The second commit point: `apps/shell/src/past.rs`, and `Watch` takes its steps from a run or a log.
 
 ## In progress
 

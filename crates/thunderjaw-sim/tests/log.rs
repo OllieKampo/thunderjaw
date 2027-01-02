@@ -588,6 +588,45 @@ fn a_run_that_ends_early_has_a_log_that_says_so() {
 }
 
 #[test]
+fn a_run_that_goes_on_can_be_looked_back_at() {
+    let scenario = random::<f64>(&mut Rng::new(4), 1.3);
+    let taken = Shared::default();
+    let mut run = Run::new(scenario.clone()).expect("it makes sense");
+    assert!(run.log_rest().is_empty());
+    run.record(taken.clone(), Keep::default())
+        .expect("there is room");
+    let mut steps = Vec::new();
+    while !run.is_over() {
+        let now = run.simulation().clock().now();
+        // Also right before, at and after the step that ends a second.
+        let about = (now - Time::ZERO).as_nanos() % 1_000_000_000;
+        if steps.len() % 29 == 0 || !(20_000_000..=980_000_000).contains(&about) {
+            let so_far = [taken.taken(), run.log_rest()].concat();
+            let mut log = open::<f64>(&so_far).expect("it is a log");
+            assert!(log.was_cut_off());
+            assert_eq!(log.ends(), now);
+            for (report, fingerprint) in &steps {
+                let entry = log.step().expect("it is as it was written");
+                let entry = entry.expect("it is there");
+                assert_eq!((&entry.report, entry.fingerprint), (report, *fingerprint));
+            }
+            assert!(log.step().expect("there is no more").is_none());
+            if steps.len() % 290 == 0 {
+                let found = log.rerun().expect("it has a scenario");
+                assert_eq!((found.difference, found.until), (None, now));
+            }
+        }
+        let report = run.step().expect("nothing goes wrong").clone();
+        steps.push((report, run.simulation().fingerprint()));
+    }
+    assert!(steps.len() > 290);
+    run.close_log().expect("there is room");
+    assert!(run.log_rest().is_empty());
+    // Whoever looked has changed nothing.
+    assert_eq!(taken.taken(), of_a_run_alone(&scenario));
+}
+
+#[test]
 fn a_program_that_steps_by_hand_has_a_log_too() {
     let scenario = a_crash::<f64>();
     let mut simulation = scenario.build().expect("it makes sense");

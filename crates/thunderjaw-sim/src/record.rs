@@ -219,6 +219,15 @@ impl<W: Write, T: Float> Recorder<W, T> {
         }
     }
 
+    /// The block that is being filled, as it would be written now.
+    pub(crate) fn rest(&self) -> Vec<u8> {
+        // One that is too long is refused when it is written.
+        let head = Head::of(&self.block, self.began);
+        head.map_or_else(Vec::new, |head| {
+            [&head.to_bytes()[..], &self.block].concat()
+        })
+    }
+
     /// Takes down how the robots are.
     fn look(&mut self, simulation: &Simulation<T>) {
         let robots = simulation.robots();
