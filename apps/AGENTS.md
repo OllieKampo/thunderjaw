@@ -1,6 +1,6 @@
 # Working on the app
 
-The app is one window in three parts, and none of them is published.
+The app is one window in three parts, none of them published.
 
 - `shell/`: what runs behind the window, without Tauri: the run and its
   log, the frames and their layout, and which goes when. It is tested
@@ -12,7 +12,7 @@ The app is one window in three parts, and none of them is published.
 
 `just check-app` checks all of it, in the real window too. The `run-app`
 skill opens the window and looks at it, also without a screen. Do that
-for every change that can be seen.
+for every visible change.
 
 ## Rules
 
@@ -26,18 +26,20 @@ for every change that can be seen.
 - What is drawn is `f32`, measured from the stage's origin. What is read
   is `f64`, as JSON.
 - An order to a robot or to the clock is a `Command` of `core`, as JSON.
-  The app has none of its own. What is no order has a command of the
-  window each, such as a recording, a setting and who drives.
+  What is no order has a command of the window each, such as a recording,
+  a setting and who drives.
 - A setting is one line of a table in `shell/src/setting.rs`, which gives
   its value, its slider and its place in the scenario.
 - React draws the panels. The view is drawn outside React, and only when
   something changed.
 - Colours come from `ui/src/palette.css`, each in the one role that
   [the design](../docs/app.md#colours) gives it.
-- The window works without a network. Fonts and everything else are
-  bundled, and the content policy in `tauri.conf.json` refuses the rest.
+- The window works without a network. Everything is bundled, and the
+  content policy in `tauri.conf.json` refuses the rest.
 - The window may call only the commands in
   `desktop/capabilities/window.json`.
+- Only Rust opens files and the system's dialogs. The front end names a
+  file by its list.
 - The feature `driver` opens a port, for the test. It stays off in what
   people start, and `just check-app` holds it to that.
 - `desktop` needs a newer Rust than the crates promise, so what compiles

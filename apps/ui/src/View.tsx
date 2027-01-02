@@ -1,10 +1,10 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type Vector3, WebGLRenderer } from "three";
 import { AXES } from "./axes";
-import { Camera, type Look, type Way } from "./camera";
+import { Camera, type Edge, type Look, type Way } from "./camera";
 import { Choice } from "./parts";
 import { boundsOf, type Layers, WorldScene } from "./scene";
-import { type Session, useSession } from "./session";
+import { type Session, useSession, type Watched } from "./session";
 import { formatPose } from "./text";
 import type { Theme } from "./theme";
 
@@ -22,23 +22,37 @@ const WAYS: [Way, string, string][] = [
   ["free", "Free", "Where the mouse takes you"],
 ];
 
-/** The world in 2D or 3D. It is drawn outside React, and only when it changed. */
-export function View({ session, theme, layers, selected }: Props) {
+/** What is drawn of a world, and from where. */
+interface Drawn {
+  theme: Theme;
+  layers: Layers;
+  selected: number;
+  look: Look;
+  /** What stays free round the world, if other than usual. It never changes. */
+  edge?: Edge;
+}
+
+/**
+ * Draws a world into the element that this gives a place for. It is drawn
+ * outside React, and only when it changed. Gives why it can't be, if so.
+ */
+function useDrawing(
+  session: Watched,
+  { theme, layers, selected, look, edge }: Drawn,
+  moved: () => void,
+) {
   const place = useRef<HTMLDivElement>(null);
   const drawing = useRef<Drawing>(null);
   const [problem, setProblem] = useState<string>();
-  const [look, setLook] = useState<Look>({ flat: true, way: "top" });
-  const refused = useSession(session, ({ refused }) => refused);
+  const tell = useRef(moved);
+  tell.current = moved;
 
   useEffect(() => {
     if (!place.current) {
       return;
     }
     try {
-      drawing.current = new Drawing(place.current, session, () =>
-        // Who moves the camera wants it to stay there.
-        setLook((look) => (look.way === "top" ? { ...look, way: "free" } : look)),
-      );
+      drawing.current = new Drawing(place.current, session, () => tell.current(), edge);
     } catch (reason) {
       // Without WebGL there is nothing to draw with. The rest works.
       setProblem(reason instanceof Error ? reason.message : String(reason));
@@ -48,7 +62,7 @@ export function View({ session, theme, layers, selected }: Props) {
       drawing.current?.dispose();
       drawing.current = null;
     };
-  }, [session]);
+  }, [session, edge]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the theme sets the page's colours, which are read here, and a session has its own drawing
   useEffect(() => drawing.current?.take(), [theme, session]);
@@ -58,6 +72,42 @@ export function View({ session, theme, layers, selected }: Props) {
   useEffect(() => drawing.current?.select(selected), [selected, session]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a session has its own drawing
   useEffect(() => drawing.current?.look(look), [look, session]);
+  return { place, problem };
+}
+
+const ABOVE: Look = { flat: true, way: "top" };
+/** Nothing lies over a picture. */
+const NARROW: Edge = { x: 10, y: 10 };
+
+/** The world of a preview from above, which nobody moves. */
+export function Picture({
+  session,
+  theme,
+  layers,
+}: Omit<Props, "session" | "selected"> & { session: Watched }) {
+  const drawn = { theme, layers, selected: 0, look: ABOVE, edge: NARROW };
+  const { place } = useDrawing(session, drawn, () => {});
+  return (
+    <div className="picture" ref={place} role="img" aria-label="The world from above" />
+  );
+}
+
+/** The world in 2D or 3D. */
+export function View({ session, theme, layers, selected }: Props) {
+  const [look, setLook] = useState<Look>(ABOVE);
+  const refused = useSession(session, ({ refused }) => refused);
+  // Another world is seen whole at first.
+  const openings = useSession(session, ({ openings }) => openings);
+  const [seen, see] = useState(openings);
+  if (seen !== openings) {
+    see(openings);
+    setLook({ ...look, way: "top" });
+  }
+  const drawn = { theme, layers, selected, look };
+  const { place, problem } = useDrawing(session, drawn, () =>
+    // Who moves the camera wants it to stay there.
+    setLook((look) => (look.way === "top" ? { ...look, way: "free" } : look)),
+  );
 
   return (
     <main className="view" ref={place} aria-label="World">
@@ -162,13 +212,13 @@ class Drawing {
   #camera: Camera;
   #size: ResizeObserver;
   #stop: () => void;
-  #session: Session;
-  #stage: Session["stage"];
+  #session: Watched;
+  #stage: Watched["stage"];
   #selected = 0;
   #areAxesShown = true;
   #due = false;
 
-  constructor(place: HTMLElement, session: Session, moved: () => void) {
+  constructor(place: HTMLElement, session: Watched, moved: () => void, edge?: Edge) {
     this.#renderer = new WebGLRenderer({ antialias: true });
     this.#place = place;
     this.#session = session;
@@ -176,10 +226,14 @@ class Drawing {
     // More than twice as fine is not seen, and costs as much again.
     this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     place.prepend(this.#renderer.domElement);
-    this.#camera = new Camera(this.#renderer.domElement, () => {
-      moved();
-      this.#ask();
-    });
+    this.#camera = new Camera(
+      this.#renderer.domElement,
+      () => {
+        moved();
+        this.#ask();
+      },
+      edge,
+    );
     this.#size = new ResizeObserver(() => this.#resize());
     this.#size.observe(place);
     this.#stop = session.subscribe(() => {

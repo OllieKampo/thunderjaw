@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Standing } from "./frame";
 import { Plots } from "./Plots";
-import { type Session, useSession } from "./session";
+import { type Session, useSession, type Watched } from "./session";
 import type { Condition, Stage } from "./stage";
 import { formatFact, formatStanding, formatTime } from "./text";
 
@@ -113,12 +113,13 @@ function Conditions({ session, stage: { checks } }: Props) {
 }
 
 interface CheckProps {
-  session: Session;
+  session: Watched;
   check: Condition;
   index: number;
 }
 
-function Check({ session, check, index }: CheckProps) {
+/** How a condition stands. */
+export function Check({ session, check, index }: CheckProps) {
   const is = useSession(session, ({ frame }) => frame?.checks[index]?.is) ?? "open";
   const how = useSession(session, ({ frame }) =>
     formatStanding(check, frame?.checks[index]),

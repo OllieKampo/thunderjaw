@@ -64,8 +64,8 @@ wasm:
 package:
     {{ python }} tools/package.py
 
-# Build the app and open its window, which plays a scenario: `just app`, or
-# `just app scenarios/route.toml`. It says what is missing, if anything is.
+# Build the app and open its window, which lists what it can open: `just app`.
+# `just app scenarios/route.toml` plays that. It says if anything is missing.
 app file="":
     {{ python }} tools/app.py run {{ if file == "" { "" } else { quote(file) } }}
 

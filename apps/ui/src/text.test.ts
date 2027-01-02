@@ -2,14 +2,18 @@ import { expect, test } from "vitest";
 import type { Moving } from "./frame";
 import type { Condition } from "./stage";
 import {
+  formatCondition,
   formatCount,
   formatFact,
   formatFile,
   formatLength,
+  formatMany,
   formatPose,
+  formatRobots,
   formatSetting,
   formatStanding,
   formatTime,
+  formatWhen,
 } from "./text";
 
 test("a time rounds to a millisecond, and the seconds never read 60", () => {
@@ -69,7 +73,35 @@ test("a condition says what is measured and what is asked", () => {
     `2 collisions, ${asked}`,
   );
   expect(formatStanding(check)).toBe(`not measured yet, ${asked}`);
+  expect(formatCondition(check)).toBe(
+    "at least 1 and at most 3 collisions all the time",
+  );
   expect(formatStanding(check, { ...standing, answer: "never measured" })).toBe(
     `never measured; ${asked}`,
   );
+});
+
+test("one of something is not many", () => {
+  expect(formatMany(1, "order")).toBe("1 order");
+  expect(formatMany(0, "order")).toBe("0 orders");
+});
+
+test("robots are counted, with what moves them if that is one thing", () => {
+  expect(formatRobots([])).toBe("0");
+  expect(formatRobots(["Ackermann steering"])).toBe("1 · Ackermann steering");
+  expect(formatRobots(["Ackermann steering", "Ackermann steering"])).toBe(
+    "2 · Ackermann steering",
+  );
+  expect(formatRobots(["Ackermann steering", "Omnidirectional"])).toBe("2 of 2 kinds");
+});
+
+test("a moment goes by the calendar, and not by hours", () => {
+  const at = (day: number, hour: number, minute = 0) =>
+    new Date(2027, 0, day, hour, minute).getTime();
+  const now = at(3, 0, 10);
+  expect(formatWhen(at(3, 0, 5), now)).toBe("today, 00:05");
+  expect(formatWhen(at(2, 23, 50), now)).toBe("yesterday, 23:50");
+  expect(formatWhen(at(1, 23, 50), now)).toBe("1 Jan 2027");
+  // A file from a computer whose clock is ahead.
+  expect(formatWhen(at(5, 9), now)).toBe("5 Jan 2027");
 });

@@ -1,0 +1,105 @@
+# A car that cannot turn on the spot parks between two others. It drives past
+# the gap, backs into it in an S, and pulls up to its middle.
+#
+# The street is 2 m wide and seen from above, with x to the right. The car
+# starts at o and ends at x. Both are the middle of its rear axle.
+#
+#     +-----------------------------+  y = 1
+#     |                             |
+#     |  o ->                       |
+#     |         [    ]  x    [    ] |
+#     +-----------------------------+  y = -1
+#   x = -1                        x = 6
+#
+# The gap is 1.4 m long, the car is 0.7 m, and it keeps 5 cm from the one in
+# front. Turning within 83 cm of its rear axle it gets 50 cm to the side in an S
+# that is 1.54 m long, so it starts from x = 4.04 and ends at x = 2.5. The times
+# of the script are for that:
+# - Its front wheels turn by 1.5 rad/s, so they take 0.36 s to the left and
+#   twice that to the other side. The S has two halves that are the same, so
+#   the second begins 0.36 s after the order for it, and it is told to go
+#   straight 0.36 s before the end.
+# - Each half then lasts as long as it takes for 25 cm to the side, which comes
+#   to 2.484 s from one order to the next.
+format = 1
+seed = 20
+duration = 18.0
+
+[world]
+solids = [
+    # The street's two sides and its ends.
+    { shape = { box = { size = [7.4, 0.2, 1.0] } }, at = { x = 2.5, y = -1.1, z = 0.5 } },
+    { shape = { box = { size = [7.4, 0.2, 1.0] } }, at = { x = 2.5, y = 1.1, z = 0.5 } },
+    { shape = { box = { size = [0.2, 2.0, 1.0] } }, at = { x = -1.1, z = 0.5 } },
+    { shape = { box = { size = [0.2, 2.0, 1.0] } }, at = { x = 6.1, z = 0.5 } },
+    # The two that are parked already.
+    { shape = { box = { size = [0.8, 0.35, 0.5] } }, at = { x = 1.9, y = -0.5, z = 0.25 } },
+    { shape = { box = { size = [0.8, 0.35, 0.5] } }, at = { x = 4.1, y = -0.5, z = 0.25 } },
+]
+
+[[robots]]
+name = "car"
+model = { ackermann = { wheel_base = 0.5, max_steer = 0.6, steer_rate = 1.5 } }
+sensors = [
+    { name = "wheels", hz = 50.0, sensor = { wheel_odometry = {} } },
+    { name = "lidar", hz = 10.0, at = { x = 0.25, z = 0.35 }, sensor = { lidar2 = { beams = 360 } } },
+]
+
+# Past the gap.
+[[script]]
+time = 0.0
+robot = "car"
+order = { velocity = { forward = 0.5 } }
+
+[[script]]
+time = 8.08
+robot = "car"
+order = "stop"
+
+# Back, and then to the left, to the right and straight again.
+[[script]]
+time = 9.0
+robot = "car"
+order = { velocity = { forward = -0.25 } }
+
+[[script]]
+time = 9.5
+robot = "car"
+order = { velocity = { forward = -0.25, turn = 0.3 } }
+
+[[script]]
+time = 11.984
+robot = "car"
+order = { velocity = { forward = -0.25, turn = -0.3 } }
+
+[[script]]
+time = 14.828
+robot = "car"
+order = { velocity = { forward = -0.25 } }
+
+[[script]]
+time = 15.688
+robot = "car"
+order = "stop"
+
+# To the middle of the gap.
+[[script]]
+time = 16.2
+robot = "car"
+order = { velocity = { forward = 0.25 } }
+
+[[script]]
+time = 17.2
+robot = "car"
+order = "stop"
+
+[[pass]]
+name = "stands in the gap"
+measure = { distance = { robot = "car", to = [2.75, -0.5, 0.0] } }
+at_most = 0.01
+because = "the lengths and times above are rounded, which is worth less than 2 mm"
+
+[[pass]]
+name = "touches nothing"
+measure = { collisions = { robot = "car" } }
+at_most = 0

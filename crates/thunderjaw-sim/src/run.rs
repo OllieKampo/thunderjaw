@@ -57,7 +57,8 @@ pub struct Run<T: Float = f64> {
     /// The orders that are still to come, the next one first.
     script: VecDeque<(Time, RobotId, Action<T>)>,
     judge: Judge<T>,
-    end: Time,
+    /// How many steps it takes in all.
+    steps: i64,
     log: Option<Recorder<Box<dyn Write + Send>, T>>,
     /// What was noted before the first step, for a log that starts after it.
     first_notes: Vec<(String, T)>,
@@ -97,11 +98,9 @@ impl<T: Float> Run<T> {
             return Err(Error::NoTimeToRun { duration });
         }
         // The last step is the first one that reaches the end.
-        let begins = step * duration.div_steps(step);
-        let last = match begins < duration {
-            true => begins,
-            false => begins - step,
-        };
+        let whole = duration.div_steps(step);
+        let steps = whole + i64::from(step * whole < duration);
+        let last = step * (steps - 1);
 
         let mut script = Vec::with_capacity(scenario.script.len());
         for (place, cue) in (1..).zip(&scenario.script) {
@@ -124,7 +123,7 @@ impl<T: Float> Run<T> {
         Ok(Self {
             judge: Judge::new(&scenario.pass, &simulation)?,
             script: script.into(),
-            end: Time::ZERO + duration,
+            steps,
             simulation,
             scenario,
             log: None,
@@ -213,10 +212,16 @@ impl<T: Float> Run<T> {
         Ok(then.orders.ends_with(&due))
     }
 
-    /// Whether the duration of the scenario is over. If it is not a number of
-    /// whole steps, the last one goes beyond it.
+    /// How many steps the run takes in all. If the duration of the scenario is
+    /// not a number of whole steps, the last one goes beyond it.
+    pub fn total_steps(&self) -> i64 {
+        self.steps
+    }
+
+    /// Whether all of them were made, and with that the duration of the
+    /// scenario is over.
     pub fn is_over(&self) -> bool {
-        self.simulation.clock().now() >= self.end
+        self.simulation.clock().steps() >= self.steps
     }
 
     /// Makes all the steps that are left, with nobody but the script at the

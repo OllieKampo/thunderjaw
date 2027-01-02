@@ -4,9 +4,9 @@ description = "The Thunderjaw app: one window on the simulator and the algorithm
 publish = false
 version.workspace = true
 edition.workspace = true
-# What Tauri asks for. The app is built with the Rust of rust-toolchain.toml,
-# and only the published crates promise an older one.
-rust-version = "1.92"
+# What Tauri's plugin for dialogs asks for. The app is built with the Rust of
+# rust-toolchain.toml, and only the published crates promise an older one.
+rust-version = "1.94"
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
@@ -22,6 +22,7 @@ tauri-build = "2.8"
 [dependencies]
 # Without custom-protocol, Tauri looks for the front end on a server.
 tauri = { version = "2.13", features = ["custom-protocol"] }
+tauri-plugin-dialog = "2.9"
 tauri-plugin-wdio-webdriver = { version = "2", optional = true }
 thunderjaw-core = { workspace = true, features = ["std", "serde"] }
 thunderjaw-shell.workspace = true

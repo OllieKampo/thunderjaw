@@ -46,6 +46,11 @@ Workspace names are working titles. The app is not a published crate.
 - **The live run waits.** Opening Replay pauses it, and going back to the view finds it where it was.
 - **A recording can be checked.** Replay runs it again and compares, or compares it with another log, and names the first step where the two part.
 - **Scenarios lists files:** the examples, one folder that the person chooses, and the recordings with their verdicts. A preview shows the world from above, the robots, the script and the pass conditions before anything runs. A file with a mistake is listed with the line and the reason, and a recording that was cut off is marked as one.
+- **What a file shows** (2 January 2027) is the first sentence of the comment at its top, so a person's own files say it too. The lists are read anew whenever the view is shown and the window gets the focus. That takes less than 0.1 s with 500 files.
+- **The preview is a second run** that stands at its start, drawn by the same code from the same messages as the one in the World view. **Run headless** plays it to its end as fast as the computer can, and the preview then has the path and how each condition came out. One press on a file previews it, and two open it.
+- **Opening a file** ends the run before, with its recording. A file with a mistake is never opened, and leaves that run alone. While Scenarios is shown the run waits, and no key drives. Without a file to play the app starts here, with the first example in the preview and nothing playing.
+- **A recording** shows its scenario and its verdict. Until Replay is there, that scenario can be played anew, without the orders that were given by hand.
+- **A run can be saved as a scenario** (2 January 2027). The file has what was set, and each order by hand as a line of the script, so it gives the same run in the window and from the command line. It is written anew, so the comments of the first file are gone. The app therefore always asks for a name.
 - **Later.** The showcase worlds, the world generator and video export join in 0.4.0.
 
 ### Localisation

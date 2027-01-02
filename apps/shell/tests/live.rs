@@ -215,7 +215,6 @@ fn what_is_wrong_with_a_file_is_told_with_its_path() {
         assert_eq!(told.matches(&start).count(), 1, "{told}");
         assert!(told.starts_with(&start) && told.contains(why), "{told}");
     }
-    assert!(Live::built_in().is_ok());
 }
 
 #[test]

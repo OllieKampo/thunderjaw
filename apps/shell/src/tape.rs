@@ -5,6 +5,8 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use crate::library::RECORDING;
+
 /// Takes a log into memory from its first byte, and from
 /// [`keep`](Self::keep) on into a file as well.
 ///
@@ -84,7 +86,7 @@ fn new_file(
     fs::create_dir_all(folder).map_err(|error| about(error, folder))?;
     let mut number = 1;
     let (path, mut file) = loop {
-        let path = folder.join(format!("{name}-{number}.tjlog"));
+        let path = folder.join(format!("{name}-{number}.{RECORDING}"));
         match File::create_new(&path) {
             Ok(file) => break (path, file),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => number += 1,

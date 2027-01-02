@@ -4,6 +4,14 @@ Choices that constrain later work, newest first. This file covers the app: its w
 
 Entries up to 2026-12-26 were made while the design was written, before this repository held it. Each is the developer's own decision unless it says a proposal was accepted, and each keeps the wording it was recorded in, with its reason in its own sentences and any later change noted inside it. What an entry leaves as a proposal is settled when its release opens.
 
+2027-01-02 · A run is saved as a scenario with the orders by hand as lines of its script, so that the file gives the whole run again and not only its settings. Saving the settings alone was the alternative. The simulator writes the file anew and no comment survives that, so the app always asks for a name. Accepted by the developer, with the plan of the branch.
+
+2027-01-02 · Without a file the app starts on Scenarios, with an example in the preview and nothing playing. So far it played the scenario of the gate. The run waits while Scenarios is shown, as it was decided for Replay on 28 December 2026. Accepted by the developer, with the plan of the branch.
+
+2027-01-02 · What a scenario shows is the first sentence of the comment at the top of its file. The format needs no new field, and a person's own files say it as the examples do. A field in the format, and a list in the app for the examples alone, were the alternatives. Accepted by the developer, with the plan of the branch.
+
+2027-01-02 · The dialogs in which a person picks a file, a folder or a name are the system's own, through Tauri's `tauri-plugin-dialog`. Only Rust opens them, so the front end gets no right to any file and names one by its list. The plugin asks for Rust 1.94, which the app then needs to be built, while the crates keep their promise. Accepted by the developer, with the plan of the branch.
+
 2027-01-02 · A run that a person drives still ends at the scenario's length, and the length is a setting. Its pass conditions then mean what they did, and a run that is over goes on once it is made longer. A run without an end, whose conditions are never decided, was the alternative. Accepted by the developer, with the plan of the branch.
 
 2027-01-02 · Who takes a robot over from the script changes the scenario, as a setting does: the orders that the script still had for that robot leave it, and the run starts again and catches up. What is on screen then follows from one scenario and the orders in its log, so a log repeats by itself and a scenario that is saved needs no list of who drove when. An order that wins over the script's, which the simulator and its log would have to know of, was the alternative. A recording under way goes on in a second file, since a log holds one scenario. Accepted with the plan of the branch.

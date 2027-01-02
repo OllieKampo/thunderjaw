@@ -5,7 +5,7 @@ import type { Camera, Scene } from "three";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { LAYERS, type Layers } from "./scene";
 import { type Link, Session } from "./session";
-import { storedBytes, storedStage } from "./stored";
+import { quiet, storedBytes, storedStage } from "./stored";
 import { View } from "./View";
 
 /** What was drawn: for each time, how many things there were and the camera. */
@@ -65,17 +65,10 @@ beforeEach(async () => {
     waiting.push(draw),
   );
   session = new Session({
+    ...quiet,
     async open(message) {
       send = message;
     },
-    async drawn() {},
-    async tell() {},
-    async handOver() {},
-    async change() {},
-    async startAgain() {},
-    async plot() {},
-    async compare() {},
-    async keep() {},
   });
   await session.start();
   root = createRoot(document.body.appendChild(document.createElement("div")));

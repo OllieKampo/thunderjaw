@@ -11,6 +11,14 @@ fn main() {
         "compare",
         "plot",
         "keep",
+        "wait",
+        "lists",
+        "preview",
+        "play_to_end",
+        "play",
+        "pick",
+        "choose",
+        "save",
     ];
     let commands = tauri_build::AppManifest::new().commands(COMMANDS);
     let attributes = tauri_build::Attributes::new().app_manifest(commands);

@@ -6,8 +6,9 @@
  * few words of it that are needed. It is the same on every system.
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -72,9 +73,17 @@ export class Driver {
     environment: Record<string, string> = {},
   ): Promise<Driver> {
     const port = await freePort();
+    // Nothing of a test is left among a person's own.
+    const data = mkdtempSync(join(tmpdir(), "thunderjaw-"));
     const app = spawn(built("thunderjaw-app", "debug"), file ? [file] : [], {
-      env: { ...process.env, ...environment, TAURI_WEBDRIVER_PORT: String(port) },
+      env: {
+        ...process.env,
+        THUNDERJAW_DATA: data,
+        ...environment,
+        TAURI_WEBDRIVER_PORT: String(port),
+      },
     });
+    app.once("exit", () => rmSync(data, { recursive: true, force: true }));
     const driver = new Driver(app, port);
     try {
       await driver.until("the app answers", () => driver.#ask("GET", "/status"));
@@ -140,6 +149,19 @@ export class Driver {
     );
     const element = (found as Record<string, string>)[ELEMENT];
     await this.#ask("POST", `${this.#session}/element/${element}/click`, {});
+  }
+
+  /**
+   * Presses this button twice at once. What of that is a double press is for
+   * the browser to say, and no driver can, so the page is told.
+   */
+  async pressTwice(label: string): Promise<void> {
+    await this.press(label);
+    await this.page(
+      `document.querySelector(\`button[aria-label="\${arguments[0]}"]\`)
+         .dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));`,
+      label,
+    );
   }
 
   /**

@@ -200,6 +200,7 @@ fn a_run_ends_with_the_first_step_that_reaches_its_end() {
         };
         // An order as the last step begins still acts.
         let mut run = timed(last).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(run.total_steps(), count);
         for made in 0..count {
             assert!(!run.is_over(), "after {made} of {count}");
             let report = run.step().expect("nothing goes wrong");

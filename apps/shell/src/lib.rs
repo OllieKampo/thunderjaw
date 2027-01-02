@@ -11,6 +11,8 @@
 //!   It goes once more when something of it is new.
 //! - [`Frame`] packs what is drawn and what is read at one moment into bytes,
 //!   and the front end in `apps/ui` takes them apart again.
+//! - [`Library`] lists what can be opened: the examples, a folder of the
+//!   person's own, the recordings and what was opened last.
 //! - [`Feed`] says which [`Message`] goes to the window and when, so that none
 //!   pile up in front of a slow one.
 
@@ -22,6 +24,7 @@ mod flow;
 mod frame;
 mod hand;
 mod keys;
+mod library;
 mod live;
 mod plot;
 mod setting;
@@ -34,6 +37,10 @@ pub use fact::Fact;
 pub use feed::{Feed, Message};
 pub use frame::{Frame, Judged, Moving, Read, State, Values};
 pub use keys::Keys;
+pub use library::{
+    Ending, File, Folder, Library, List, Listed, Lists, RECORDING, Recent, Recorded, SCENARIO,
+    save_scenario, since_1970,
+};
 pub use live::Live;
 pub use plot::{Kind, Plot, Plotted, Spot};
 pub use setting::{Change, Range};

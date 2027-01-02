@@ -22,8 +22,17 @@ export interface Look {
  */
 export type Way = "top" | "follow" | "free";
 
-/** How much of the view's edge stays free round the world, in pixels. */
-const EDGE = { x: 28, y: 52 };
+/** So many pixels at each side, and above and below. */
+export interface Edge {
+  x: number;
+  y: number;
+}
+
+/**
+ * How much of the view's edge stays free round the world, in pixels: room for
+ * what lies over the view.
+ */
+const EDGE: Edge = { x: 28, y: 52 };
 /** How much of the world is seen around a robot at the most, in metres. */
 const AROUND = 12;
 /** From where the world is seen in 3D: from the south, and from high up. */
@@ -46,11 +55,16 @@ export class Camera {
   #bounds = new Box3(new Vector3(), new Vector3());
   #robot = new Vector3();
   #size = { x: 1, y: 1 };
+  #edge: Edge;
   /** Whether the camera is being moved by this, and not by the mouse. */
   #isMine = false;
 
-  /** `moved` is called when the mouse moved the camera. */
-  constructor(place: HTMLElement, moved: () => void) {
+  /**
+   * `moved` is called when the mouse moved the camera. `edge` is what stays
+   * free round the world, in pixels.
+   */
+  constructor(place: HTMLElement, moved: () => void, edge = EDGE) {
+    this.#edge = edge;
     this.#deep.up.set(0, 0, 1);
     this.#over = new OrbitControls(this.#flat, place);
     this.#over.enableRotate = false;
@@ -193,8 +207,8 @@ export class Camera {
   #showAll(): void {
     const middle = this.#bounds.getCenter(new Vector3());
     const room = {
-      x: Math.max(this.#size.x - 2 * EDGE.x, this.#size.x / 2),
-      y: Math.max(this.#size.y - 2 * EDGE.y, this.#size.y / 2),
+      x: Math.max(this.#size.x - 2 * this.#edge.x, this.#size.x / 2),
+      y: Math.max(this.#size.y - 2 * this.#edge.y, this.#size.y / 2),
     };
     if (this.#look.flat) {
       const size = this.#bounds.getSize(new Vector3());

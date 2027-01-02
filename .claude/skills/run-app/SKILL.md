@@ -7,9 +7,9 @@ description: Open the desktop app's window, look at it and press its buttons, on
 
 ## With a screen
 
-`just app` builds the app and opens its window, which plays the scenario
-of the gate of 0.2.0. `just app scenarios/route.toml` plays a file. It
-says what is missing and how to get it. The first build takes minutes.
+`just app` builds the app and opens its window, on the list of what it can
+open. `just app scenarios/route.toml` plays a file. It says what is
+missing and how to get it. The first build takes minutes.
 
 ## Without a screen, as in a cloud session
 
@@ -23,13 +23,13 @@ says what is missing and how to get it. The first build takes minutes.
    work its window, and runs the window's test. Look at its pictures in
    `target/window/`.
 
-3. To look at something the test does not, write a script outside the
+3. To look at something else, write a script outside the
    repository, such as `/tmp/look.mts`. Put the repository's path in:
 
    ```ts
    import { writeFileSync } from "node:fs";
    const { Driver } = await import("/path/to/thunderjaw/apps/ui/window/driver.ts");
-   const window = await Driver.start();
+   const window = await Driver.start("/path/to/thunderjaw/scenarios/route.toml");
    try {
      await window.press("Pause");
      await window.press("Switch to the dark theme");
@@ -46,29 +46,29 @@ says what is missing and how to get it. The first build takes minutes.
    xvfb-run -a -s "-screen 0 1440x900x24" node /tmp/look.mts
    ```
 
-   `Driver.start` takes a scenario's file, if it should play another.
+   Without a file, `Driver.start` opens the window on Scenarios.
    `press` takes a button's label, `pick` that of a list and what to pick,
    `put` that of a slider or a field and its value, `hold` and `letGo` an
    arrow key or Shift, `text` a CSS selector, `page` the body of a
    function to run in the page, and `until` waits for something.
-   Recordings go among a person's own, unless
-   `{ THUNDERJAW_RECORDINGS: "/tmp/recordings" }` comes after the file.
+   What the app keeps, such as recordings, is gone afterwards, unless
+   `{ THUNDERJAW_DATA: "/tmp/data" }` comes after the file. No driver can
+   press a dialog of the system, so `THUNDERJAW_ANSWERS: "/tmp/mine"`
+   answers each: with that folder, or a file in it.
 
-After a change, build again first: `npm run build` in `apps/ui` for the
-front end, then
-`cargo build --package thunderjaw-app --features driver`, which takes the
-built front end in. A front end that was not built again is the usual
-reason why a change does not show. `npm run window` in `apps/ui` then
+After a change, build again first, or it does not show: `npm run build` in
+`apps/ui`, then `cargo build --package thunderjaw-app --features driver`,
+which takes the built front end in. `npm run window` in `apps/ui` then
 runs the window's test alone, under `xvfb-run` if there is no screen.
 
 ## What to look at
 
 - The window has both themes. It starts in the system's.
 - If something went wrong, the status bar says so.
-- Without a graphics card it is slower and looks the same.
+- Without a graphics card it is slower.
 - To drive a robot, pick "You, by the arrow keys" in "Who drives".
 - On Linux, this shows the window without WebGL:
-  `Driver.start(undefined, { MESA_GLES_VERSION_OVERRIDE: "2.0" })`.
+  `Driver.start(file, { MESA_GLES_VERSION_OVERRIDE: "2.0" })`.
 
 ## When it does not work
 

@@ -1,9 +1,16 @@
 import { Icon, Pick } from "./parts";
 import { type Session, useSession } from "./session";
 
+interface Props {
+  session: Session;
+  /** Whether the run waits, because the window shows something else. */
+  waits: boolean;
+}
+
 /** What the person does with the time of the run. */
-export function Controls({ session }: { session: Session }) {
-  const state = useSession(session, ({ frame }) => frame?.state);
+export function Controls({ session, waits }: Props) {
+  const is = useSession(session, ({ frame }) => frame?.state);
+  const state = waits ? undefined : is;
   const stage = useSession(session, ({ stage }) => stage);
   const speed = useSession(session, ({ frame }) => frame?.speed) ?? 1;
   const paused = state === "paused";
@@ -16,7 +23,7 @@ export function Controls({ session }: { session: Session }) {
       <Icon
         label="Start again"
         // Once the run has ended, there is nothing else to press.
-        main={!goes && state !== "behind"}
+        main={state !== undefined && !goes && state !== "behind"}
         off={!state}
         press={() => session.startAgain()}
       >
@@ -44,14 +51,14 @@ export function Controls({ session }: { session: Session }) {
 }
 
 /** Keeps a recording of the run, which then has all of it. */
-export function Record({ session }: { session: Session }) {
+export function Record({ session, waits }: Props) {
   const isThere = useSession(session, ({ frame }) => frame !== undefined);
   const isKept = useSession(session, ({ frame }) => Boolean(frame?.recording));
   return (
     <Icon
       label={isKept ? "This run is recorded" : "Record this run, from its start"}
       on={isKept}
-      off={!isThere || isKept}
+      off={!isThere || isKept || waits}
       press={() => session.keep()}
     >
       <circle cx="8" cy="8" r="3.5" />
