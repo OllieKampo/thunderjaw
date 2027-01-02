@@ -304,7 +304,7 @@ impl Library {
     /// that is still written, if there is one.
     pub fn written(&self, file: &File, open: Option<&Path>) -> Result<Written, String> {
         match self.find(file)? {
-            Source::File(path) => Ok(Written::in_file(&path, open == Some(&path))),
+            Source::File(path) => Ok(Written::in_file(&path, open)),
             Source::Example(name) => Err(format!("{name} is no recording")),
         }
     }

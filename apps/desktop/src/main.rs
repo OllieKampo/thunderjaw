@@ -147,8 +147,7 @@ fn drawn(number: u64, part: Part, link: State<'_, Shared>) {
     }
 }
 
-/// Has the plots of this robot in each frame of that part from now on, or
-/// none.
+/// Has the plots of this robot in that part from now on, or none.
 #[tauri::command(async)]
 fn plot(robot: Option<RobotId>, part: Part, link: State<'_, Shared>) -> Result<(), String> {
     let mut link = link.lock();
@@ -333,7 +332,7 @@ fn pick(app: AppHandle, link: State<'_, Shared>, shelf: State<'_, Shelf>) -> Opt
 fn show_file(path: &Path, link: &Shared) -> Result<Picked, String> {
     if is_recording(path) {
         let open = link.lock().run.feed.is_writing();
-        let written = Written::in_file(path, open.as_deref() == Some(path));
+        let written = Written::in_file(path, open.as_deref());
         let past = Past::new(written).map_err(|why| why.to_string())?;
         link.lock().replay.feed.show(Ok(past));
         Ok(Picked::Replayed)

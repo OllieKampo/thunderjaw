@@ -1,3 +1,4 @@
+import type { Plot, Spot } from "./frame";
 import type { Ending } from "./library";
 
 /**
@@ -57,6 +58,13 @@ export interface Recording {
   /** What the robots were told, and what they ran into. */
   orders: Mark[];
   collisions: Mark[];
+  /**
+   * The plots of the robot that the window asked for, over the whole of it, and
+   * the points of their lines: the time, then how much it was. They stand
+   * still, so no frame has them.
+   */
+  plots: Plot[];
+  lines: Spot[][];
 }
 
 /** How a condition came out. */

@@ -4,12 +4,12 @@ use std::collections::VecDeque;
 use std::path::Path;
 
 use crate::ahead::Ways;
-use crate::compare::Again;
+use crate::compare::{Again, Compared};
 use crate::frame::{State, Values};
 use crate::hand::Hands;
 use crate::library::{WITHOUT_A_SCENARIO, ending};
 use crate::stage::{Decided, Recording};
-use crate::watch::{Event, Watch};
+use crate::watch::{self, Event, Watch};
 use crate::written::{Log, Origin, Written};
 use crate::{Frame, Show, Stage, fact, plot};
 use serde::{Deserialize, Serialize};
@@ -34,18 +34,19 @@ pub struct Past {
     stage: Stage,
     now: Moment,
     /// The steps that were read and come next. The last of them has the
-    /// places, unless the log ends before there are any.
+    /// places, as the last one of a log does.
     ahead: VecDeque<Entry>,
     /// What was there at some moments, from the start on and equally far
     /// apart. To go anywhere, one is taken and read on from.
     copies: Vec<Moment>,
     /// What was seen of it all.
     whole: Moment,
-    /// After how many steps time can stand still: at the start, wherever the
-    /// log has the places, and at the end.
+    /// After how many steps time can stand still: at the start, and wherever
+    /// the log has the places. That includes the end.
     stops: Vec<i64>,
     pacer: Pacer,
     plotted: Option<usize>,
+    has_new_stage: bool,
     again: Option<Again>,
     problem: Option<String>,
     changed: bool,
@@ -152,6 +153,7 @@ impl Past {
             ahead: VecDeque::new(),
             pacer: Pacer::new(),
             plotted: None,
+            has_new_stage: false,
             again: None,
             problem: None,
             changed: true,
@@ -178,19 +180,16 @@ impl Past {
             let Some(Entry { report, .. }) = self.step()? else {
                 break;
             };
-            let step = self.now.clock.steps();
-            let count = report.orders.len() + report.collisions.len();
-            let events = &self.now.watch.events;
-            let new = events.iter().skip(events.len().saturating_sub(count));
-            for (at, event) in new.enumerate() {
-                let marks = match at < report.orders.len() {
-                    true => &mut orders,
-                    false => &mut collisions,
-                };
-                let is_apart = mark(marks, event, step, between_marks);
-                if is_apart && at < report.orders.len() {
-                    places[event.robot].push(before[event.robot]);
+            let clock = &self.now.clock;
+            let step = clock.steps();
+            for event in watch::orders(clock, &report) {
+                let robot = event.robot;
+                if mark(&mut orders, event, step, between_marks) {
+                    places[robot].push(before[robot]);
                 }
+            }
+            for event in watch::collisions(&self.scenario, &report) {
+                mark(&mut collisions, event, step, between_marks);
             }
             if self.stands() {
                 self.stops.push(step);
@@ -206,7 +205,7 @@ impl Past {
         });
         // Time may not stand still in the step that a mark is of.
         for mark in orders.iter_mut().chain(&mut collisions) {
-            mark.step = self.stop_from(mark.step);
+            mark.step = stop_from(&self.stops, mark.step);
         }
         let results = self.log.verdict().into_iter();
         let results = results.flat_map(|verdict| &verdict.results);
@@ -216,7 +215,10 @@ impl Past {
                 passed: result.passed,
                 reason: result.reason(),
                 time: time.map(Duration::as_secs),
-                step: time.map(|time| self.stop_from(time.div_steps(self.now.clock.step()))),
+                step: time.map(|time| {
+                    let step = time.div_steps(self.now.clock.step());
+                    stop_from(&self.stops, step)
+                }),
             }
         });
         let header = self.log.header();
@@ -231,16 +233,11 @@ impl Past {
             results: results.collect(),
             orders,
             collisions,
+            plots: Vec::new(),
+            lines: Vec::new(),
         });
         self.whole = self.now.clone();
         Ok(())
-    }
-
-    /// The first moment after so many steps or later at which time can stand
-    /// still.
-    fn stop_from(&self, step: i64) -> i64 {
-        let at = self.stops.partition_point(|stop| *stop < step);
-        self.stops[at.min(self.stops.len() - 1)]
     }
 
     /// Goes on by one step, and gives it. None at the end.
@@ -404,17 +401,19 @@ impl Show for Past {
     }
 
     fn has_new_stage(&mut self) -> bool {
-        false
+        std::mem::take(&mut self.has_new_stage)
     }
 
     fn frame(&mut self, number: u64) -> Frame<'_> {
         self.changed = false;
         let Moment { clock, watch } = &mut self.now;
         watch.see();
-        let (all, stage) = (&self.whole, &self.stage);
-        let plotted = self.plotted;
-        let plotted = plotted.map(|robot| plot::plots(&all.watch, stage, robot, &all.clock));
-        let (plots, lines) = plotted.unwrap_or_default();
+        // Another log can go on behind the end of this one.
+        let compared = self.again.as_ref().map(|again| {
+            let found = again.found().clone();
+            let step = stop_from(&self.stops, found.step);
+            Compared { step, ..found }
+        });
         let values = Values {
             number,
             step: clock.steps().unsigned_abs(),
@@ -432,11 +431,12 @@ impl Show for Past {
             given: 0,
             events: watch.events.iter().cloned().collect(),
             recording: None,
-            plots,
-            compared: self.again.as_ref().map(|again| again.found().clone()),
+            // They stand still, so the stage has them.
+            plots: Vec::new(),
+            compared,
             problem: self.problem.clone(),
         };
-        Frame::new(values, &self.stage, watch, lines)
+        Frame::new(values, &self.stage, watch, Vec::new())
     }
 
     fn changed(&self) -> bool {
@@ -454,8 +454,15 @@ impl Show for Past {
             _ => Err(Error::NoSuchRobot { robot, count }),
         });
         let plotted = plotted.transpose()?;
-        self.changed |= plotted != self.plotted;
-        self.plotted = plotted;
+        if plotted != self.plotted {
+            self.plotted = plotted;
+            let Moment { watch, clock } = &self.whole;
+            let plots = plotted.map(|robot| plot::plots(watch, &self.stage, robot, clock));
+            if let Some(recording) = &mut self.stage.recording {
+                (recording.plots, recording.lines) = plots.unwrap_or_default();
+            }
+            self.has_new_stage = true;
+        }
         Ok(())
     }
 
@@ -483,10 +490,16 @@ impl Show for Past {
     }
 }
 
+/// The first of these moments after so many steps or later, or the last one.
+fn stop_from(stops: &[i64], step: i64) -> i64 {
+    let at = stops.partition_point(|stop| *stop < step);
+    stops[at.min(stops.len() - 1)]
+}
+
 /// Takes down what happened in this step. Says whether it is a mark of its own,
 /// and not too close to the one before.
-fn mark(marks: &mut Vec<Mark>, event: &Event, step: i64, apart: f64) -> bool {
-    let Event { time, robot, what } = event.clone();
+fn mark(marks: &mut Vec<Mark>, event: Event, step: i64, apart: f64) -> bool {
+    let Event { time, robot, what } = event;
     let mut before = marks.iter_mut().rev().filter(|mark| mark.robot == robot);
     if let Some(mark) = before.next()
         && time - mark.time < apart

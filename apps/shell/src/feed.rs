@@ -30,7 +30,8 @@ pub trait Show {
     /// it.
     fn show_again(&mut self);
 
-    /// Has the plots of this robot in each frame from now on, or none.
+    /// Has the plots of this robot from now on, or none: in each frame, or once
+    /// in the stage if they stand still.
     fn plot(&mut self, robot: Option<RobotId>) -> sim::Result<()>;
 
     /// Goes on by this much real time.
@@ -164,7 +165,7 @@ impl<S: Show> Feed<S> {
         self.run().is_some_and(|run| run.catch_up(steps))
     }
 
-    /// Has the plots of this robot in each frame from now on, or none.
+    /// Has the [plots](Show::plot) of this robot from now on, or none.
     pub fn plot(&mut self, robot: Option<RobotId>) -> Result<(), String> {
         let run = self.shown()?;
         run.plot(robot).map_err(|why| why.to_string())

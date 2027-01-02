@@ -4,6 +4,7 @@ use crate::ahead::Ways;
 use crate::fact::{self, Fact};
 use crate::hand::Hands;
 use crate::keys::{self, Keys};
+use crate::plot::{Plot, Spot};
 use crate::setting;
 use crate::watch::Trail;
 use crate::{Ending, Live, Mark};
@@ -85,6 +86,11 @@ pub struct Recording {
     pub orders: Vec<Mark>,
     /// What they ran into.
     pub collisions: Vec<Mark>,
+    /// The plots of a robot over all of it, if the window shows them. They
+    /// stand still, so no frame has them.
+    pub plots: Vec<Plot>,
+    /// The points of their lines, those of the first plot first.
+    pub lines: Vec<Vec<Spot>>,
 }
 
 /// How a condition came out.

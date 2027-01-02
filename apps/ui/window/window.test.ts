@@ -451,6 +451,13 @@ test("a run and a recording are played back, from any moment", async () => {
       const half = Number(held.slice(3)) / 2;
       return Math.abs(Number((await clock()).slice(3)) - half) < 0.1;
     });
+    await other.press("Plots");
+    // The moment in all three, and how it went in two.
+    await other.until("the plots show the whole and the moment", async () => {
+      const lines =
+        "return document.querySelectorAll('.plot .now, .plot path.true').length";
+      return Number(await other.page(lines)) === 5;
+    });
 
     // World is where it was, and goes on.
     await other.press("World");
@@ -475,6 +482,11 @@ test("a run and a recording are played back, from any moment", async () => {
     writeFileSync(
       join(pictures, `${process.platform}-replay.png`),
       await other.picture(),
+    );
+    await other.press("To the mark before");
+    await other.until(
+      "it is at the start",
+      async () => (await clock()) === "00:00.000",
     );
 
     // One that can't be read says why, and leaves this one alone.

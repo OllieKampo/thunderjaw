@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { Compared, Frame } from "./frame";
+import type { Compared, Frame, Spot } from "./frame";
 import { Shell } from "./Shell";
 import { type Link, type Playback, Session } from "./session";
 import type { Looks, Recording } from "./stage";
@@ -37,6 +37,16 @@ class End implements Playback {
     told.push("ask for a log");
   }
 }
+
+/** What a comparison begins with. */
+const FOUND: Compared = {
+  with: null,
+  is: "busy",
+  time: 0,
+  step: 0,
+  why: null,
+  leftOut: [],
+};
 
 let run: End;
 let replay: End;
@@ -328,7 +338,16 @@ test("its plots are asked for, and show the moment in the whole of it", async ()
   const lines = [{ name: "true", kind: "true" }] as const;
   const plot = { name: "Speed", unit: "m/s", heights: [0, 1], times: [0, 2, 4] };
   const plots = [{ ...plot, lines: [...lines] }];
-  await frame(replay, { time: 1, plots });
+  await frame(replay, { time: 1 });
+  expect(all(".plot")).toEqual([]);
+  const spots: Spot[] = [
+    [0, 0],
+    [2, 1],
+    [4, 0.5],
+  ];
+  await show(replay, { again: storedPast({ plots, lines: [spots] }) });
+  const way = () => all(".plot path.true")[0]?.getAttribute("d");
+  expect(way()).toBe("M0.00 100.00L50.00 0.00L100.00 50.00");
   expect(all(".plot .time").map(({ style }) => style.left)).toEqual([
     "0%",
     "50%",
@@ -337,8 +356,9 @@ test("its plots are asked for, and show the moment in the whole of it", async ()
   expect(all(".plot .now").map((line) => line.getAttribute("d"))).toEqual([
     "M25 0V100",
   ]);
-  await frame(replay, { time: 4, plots });
+  await frame(replay, { time: 4 });
   expect(all(".plot .now")).toEqual([]);
+  expect(way()).toContain("L50.00 0.00");
 });
 
 test("a press on the timeline goes there, or to the mark it is close to", async () => {
@@ -469,7 +489,7 @@ test("it is compared, and the moment where the two part is marked", async () => 
   const compared = (changed: Partial<Compared>) =>
     frame(replay, {
       step: 0,
-      compared: { with: null, is: "busy", time: 0, step: 0, why: null, ...changed },
+      compared: { ...FOUND, ...changed },
     });
   await press("Run again and compare");
   await press("Compare with another log…");
@@ -480,15 +500,31 @@ test("it is compared, and the moment where the two part is marked", async () => 
   expect(button("Compare with another log…").disabled).toBe(true);
   await compared({ is: "whole", time: 4, with: "/a/b.tjlog" });
   expect(note()).toBe("The same as b.tjlog to its end.");
+  await compared({ is: "whole", time: 4, leftOut: ["rover/mine"] });
+  expect(note()).toBe(
+    "The same to its end, run again without the window. Not compared: rover/mine.",
+  );
   expect(all(".cursor .other")).toEqual([]);
 
   // They part before the first thing that happened after the start.
-  const part = { time: 0.006, step: 3, why: "an order to rover" };
+  const part = { time: 0.006, step: 10, why: "an order to rover" };
   await compared({ is: "different", ...part, with: "/a/b.tjlog" });
   expect(note()).toBe("Another run than b.tjlog from 00:00.006 on: an order to rover.");
   expect(all(".cursor .other")[0]?.style.left).toBe("0.15%");
   told.length = 0;
   await press("Go to where they part");
   await press("To the next mark");
-  expect(told).toEqual([{ to: 3 }, "pause", { to: 3 }]);
+  expect(told).toEqual([{ to: 10 }, "pause", { to: 10 }]);
+  // From there, the mark before is another one.
+  told.length = 0;
+  const there = { ...FOUND, is: "different", ...part } as const;
+  await frame(replay, { time: 0.02, step: 10, compared: there });
+  await press("To the mark before");
+  expect(told).toEqual(["pause", { to: 0 }]);
+
+  // The other log goes on behind the end of this one.
+  const behind = { ...there, time: 4.002, step: 2000 };
+  await frame(replay, { time: 4, step: 2000, compared: behind });
+  expect(all(".cursor .other")[0]?.style.left).toBe("100%");
+  expect(button("To the next mark").disabled).toBe(true);
 });

@@ -71,7 +71,8 @@ pub struct Values {
     pub events: Vec<Event>,
     /// Where the recording of this run is kept, if it is.
     pub recording: Option<String>,
-    /// The plots of a robot, if the window shows them.
+    /// The plots of a robot, if the window shows them and they go on. Those of
+    /// a recording are in its [stage](crate::Recording::plots).
     pub plots: Vec<Plot>,
     /// What came of running it again without the window, if the person asked.
     pub compared: Option<Compared>,

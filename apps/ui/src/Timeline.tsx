@@ -54,9 +54,12 @@ export function Timeline({ replay, stage, robot }: Props) {
   );
 }
 
-/** How far along the timeline a moment is, in hundredths. */
+/**
+ * How far along the timeline a moment is, in hundredths. Another log can part
+ * from it behind its end.
+ */
 function along(time: number, { length }: Recording): number {
-  return (100 * time) / (length || 1);
+  return Math.min((100 * time) / (length || 1), 100);
 }
 
 function Lane({ name, children }: { name: string; children: ReactNode }) {

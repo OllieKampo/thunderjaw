@@ -38,7 +38,10 @@ export interface Source {
   open(message: (message: Looks | ArrayBuffer) => void): Promise<void>;
   /** Says that this frame was drawn, so that another may come. */
   drawn(number: number): Promise<void>;
-  /** Has the plots of this robot in each frame from now on, or none. */
+  /**
+   * Has the plots of this robot from now on, or none. They come with each frame
+   * of a run, and once with the stage of a recording.
+   */
   plot(robot: number | null): Promise<void>;
 }
 
@@ -194,7 +197,7 @@ export class Watched {
     });
   }
 
-  /** Has the plots of this robot in each frame, and says whether Rust does it. */
+  /** Has the plots of this robot, and says whether Rust does it. */
   plot(robot: number | null): Promise<boolean> {
     return this.order(() => this.#source.plot(robot));
   }

@@ -43,7 +43,7 @@ interface Values {
   events: { time: number; robot: number; what: string }[];
   /** The file that this run is recorded in. */
   recording: string | null;
-  /** The plots of a robot, if the window asked for them. */
+  /** The plots of a robot, if the window asked for them. None in Replay. */
   plots: Plot[];
   /** What came of running it again without the window, if anybody asked. */
   compared: Compared | null;
@@ -73,6 +73,9 @@ export interface Plot {
   lines: Plotted[];
 }
 
+/** A point of a line: the time, and how much it was then. */
+export type Spot = [number, number];
+
 /** A line of a plot. `ordered` stays until its next point. */
 export interface Plotted {
   name: string;
@@ -90,10 +93,12 @@ export interface Compared {
   is: "busy" | "same" | "whole" | "different" | "failed";
   /** Up to when they are the same, or when they part. */
   time: number;
-  /** The same as a number of steps. */
+  /** The same as a number of steps, or in Replay the moment to go to for it. */
   step: number;
   /** What is different then, or why they cannot be compared. */
   why: string | null;
+  /** The sensors whose readings were not compared. */
+  leftOut: string[];
 }
 
 /** How a condition of the scenario stands. */

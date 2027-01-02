@@ -6,7 +6,7 @@ use crate::fact;
 use crate::frame::{Moving, Read};
 use crate::plot::{Drive, Off};
 use serde::Serialize;
-use thunderjaw_core::{Point3, Reading, RobotId, Stamped, Time, Transform3, Vector3};
+use thunderjaw_core::{Duration, Point3, Reading, RobotId, Stamped, Time, Transform3, Vector3};
 use thunderjaw_sim::{BodyState, Clock, Report, Result, Run, Scenario, SolidId};
 
 /// The way that something went, as points that lie apart.
@@ -70,10 +70,13 @@ pub(crate) struct Heard {
     at: Transform3,
     /// It measures every so many steps.
     every: i64,
-    /// Where it was at each of its readings that has not come yet.
+    /// How long a reading can take to come. One that takes longer is lost.
+    latest: Duration,
+    /// Where it was at each of its readings that can still come.
     places: VecDeque<(Time, Transform3)>,
-    /// Its newest reading, and where it was then.
-    pub(crate) last: Option<(Transform3, Stamped<Reading>)>,
+    /// Its newest reading, and where it was then. That is not known of one
+    /// that came later than its scenario allows, as a program can have it.
+    last: Option<(Option<Transform3>, Stamped<Reading>)>,
     /// The same as it is drawn, if it is a scan. It is worked out when it is
     /// first asked for: in slow motion there are many frames for each scan,
     /// and in fast motion many scans for each frame.
@@ -132,6 +135,8 @@ impl Watch {
                 off,
                 at: spec.at.transform(),
                 every: clock.steps_between(spec.hz)?,
+                // It is there with the first step that ends after that.
+                latest: spec.faults.delay + spec.faults.jitter + clock.step(),
                 places: VecDeque::new(),
                 last: None,
                 seen: None,
@@ -168,23 +173,15 @@ impl Watch {
         report: &Report,
         is_exact: bool,
     ) {
-        for (robot, order) in &report.orders {
-            let robot = usize::from(robot.0);
-            let (began, words) = (clock.now() - clock.step(), fact::order(order));
-            self.happened(began, robot, words.clone());
-            self.robots[robot].told = Some((began, words));
-            self.robots[robot].drive.is_told(order);
+        for (event, (_, order)) in orders(clock, report).zip(&report.orders) {
+            let driven = &mut self.robots[event.robot];
+            driven.told = Some((clock.now() - clock.step(), event.what.clone()));
+            driven.drive.is_told(order);
+            self.happened(event);
         }
-        for collision in &report.collisions {
-            let robot = usize::from(collision.robot.0);
-            let (at, speed) = (&collision.touch.point, collision.touch.speed);
-            let what = solid(scenario, collision.touch.solid);
-            let words = format!(
-                "ran into {what} at {:.2}, {:.2} m, {speed:.2} m/s",
-                at.x, at.y
-            );
-            self.happened(collision.time, robot, words);
-            self.robots[robot].collisions += 1;
+        for event in collisions(scenario, report) {
+            self.robots[event.robot].collisions += 1;
+            self.happened(event);
         }
 
         for (driven, state) in self.robots.iter_mut().zip(&self.states) {
@@ -201,6 +198,11 @@ impl Watch {
                 let place = state.pose * sensor.at;
                 sensor.places.push_back((clock.now(), place));
             }
+            // Of some, no reading ever comes.
+            let is_lost = |(time, _): &(Time, _)| clock.now() - *time > sensor.latest;
+            while sensor.places.front().is_some_and(is_lost) {
+                sensor.places.pop_front();
+            }
         }
         for (sensor, reading) in &report.readings {
             // A program may have put in one that the scenario does not have.
@@ -208,17 +210,17 @@ impl Watch {
                 continue;
             };
             // Those before it were lost, for none overtakes another.
-            while let Some((time, place)) = sensor.places.pop_front() {
-                if time == reading.time {
-                    if let Some(off) = &mut sensor.off {
-                        let step = (time - Time::ZERO).div_steps(clock.step());
-                        off.reads(step, &reading.value, &place, &sensor.start);
-                    }
-                    sensor.last = Some((place, reading.clone()));
-                    sensor.seen = None;
-                    break;
-                }
+            let is_over = |(time, _): &(Time, _)| *time <= reading.time;
+            let over = sensor.places.partition_point(is_over);
+            let place = sensor.places.drain(..over).next_back();
+            let place = place.filter(|(time, _)| *time == reading.time);
+            let place = place.map(|(_, place)| place);
+            if let (Some(off), Some(place)) = (&mut sensor.off, &place) {
+                let step = (reading.time - Time::ZERO).div_steps(clock.step());
+                off.reads(step, &reading.value, place, &sensor.start);
             }
+            sensor.last = Some((place, reading.clone()));
+            sensor.seen = None;
         }
     }
 
@@ -261,13 +263,38 @@ impl Watch {
         sensors.collect()
     }
 
-    fn happened(&mut self, time: Time, robot: usize, what: String) {
+    fn happened(&mut self, event: Event) {
         if self.events.len() == Self::EVENTS {
             self.events.pop_front();
         }
-        let time = fact::seconds(time);
-        self.events.push_back(Event { time, robot, what });
+        self.events.push_back(event);
     }
+}
+
+/// What the robots were told in the step that was just made, in words.
+pub(crate) fn orders(clock: &Clock, report: &Report) -> impl Iterator<Item = Event> {
+    let time = fact::seconds(clock.now() - clock.step());
+    (report.orders.iter()).map(move |(robot, order)| Event {
+        time,
+        robot: usize::from(robot.0),
+        what: fact::order(order),
+    })
+}
+
+/// What they ran into in this step, in words.
+pub(crate) fn collisions(scenario: &Scenario, report: &Report) -> impl Iterator<Item = Event> {
+    (report.collisions.iter()).map(|collision| {
+        let (at, speed) = (&collision.touch.point, collision.touch.speed);
+        let what = solid(scenario, collision.touch.solid);
+        Event {
+            time: fact::seconds(collision.time),
+            robot: usize::from(collision.robot.0),
+            what: format!(
+                "ran into {what} at {:.2}, {:.2} m, {speed:.2} m/s",
+                at.x, at.y
+            ),
+        }
+    })
 }
 
 fn states(run: &Run) -> impl Iterator<Item = BodyState> {
@@ -313,7 +340,9 @@ pub struct Scan {
 impl Heard {
     /// Where the beams of its last reading went, if that is a scan.
     fn scan(&self, sensor: usize) -> Option<Scan> {
-        let (place, reading) = self.last.as_ref()?;
+        let (Some(place), reading) = self.last.as_ref()? else {
+            return None;
+        };
         let Reading::Scan(scan) = &reading.value else {
             return None;
         };
@@ -341,6 +370,8 @@ impl Heard {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use thunderjaw_core::LaserScan;
+    use thunderjaw_sim::Faults;
 
     #[test]
     fn a_long_trail_has_fewer_points_and_the_same_way() {
@@ -356,5 +387,56 @@ mod tests {
             assert!((0.399..0.41).contains(&(two[1].x - two[0].x)), "{two:?}");
         }
         assert!(points[points.len() - 1].x > 999.5);
+    }
+
+    /// A run of this scenario in which the lidar of its first robot has these
+    /// faults, whatever the scenario says.
+    fn watched(text: &str, set: impl Fn(&mut Faults), does: impl Fn(&mut Faults)) -> (Watch, Run) {
+        let mut scenario = Scenario::from_toml(text).unwrap();
+        let sensors = &mut scenario.robots[0].sensors;
+        let at = sensors
+            .iter()
+            .position(|spec| spec.name == "lidar")
+            .unwrap();
+        set(&mut sensors[at].faults);
+        let mut faults = sensors[at].faults;
+        does(&mut faults);
+        let mut simulation = scenario.build().unwrap();
+        let lidar = simulation.find_sensor::<LaserScan>("rover/lidar").unwrap();
+        simulation.set_faults(lidar, faults).unwrap();
+        let mut run = Run::with_simulation(scenario, simulation).unwrap();
+        let mut watch = Watch::new(&run).unwrap();
+        for _ in 0..2_000 {
+            run.step().unwrap();
+            watch.look(&run);
+        }
+        watch.sensors.swap(0, at);
+        (watch, run)
+    }
+
+    const ROUTE: &str = include_str!("../../../scenarios/route.toml");
+
+    #[test]
+    fn nothing_piles_up_of_readings_that_never_come() {
+        let (lost, _) = watched(ROUTE, |faults| faults.loss = 1.0, |_| {});
+        assert!(lost.sensors[0].last.is_none());
+        assert!(lost.sensors[0].places.len() <= 1);
+        // 40 scans in 4 s, of which three can be on their way.
+        let late = |faults: &mut Faults| faults.delay = Duration::from_millis(250);
+        let (late, _) = watched(ROUTE, late, |_| {});
+        assert!((1..=3).contains(&late.sensors[0].places.len()));
+        assert!(late.sensors[0].scan(0).is_some());
+    }
+
+    #[test]
+    fn a_scan_later_than_any_can_be_is_read_and_not_drawn_elsewhere() {
+        let late = |faults: &mut Faults| faults.delay = Duration::from_millis(250);
+        let (watch, run) = watched(ROUTE, |_| {}, late);
+        let (place, reading) = watch.sensors[0].last.as_ref().unwrap();
+        assert_eq!(*place, None);
+        let behind = run.simulation().clock().now() - reading.time;
+        assert!(behind >= Duration::from_millis(250));
+        assert!(watch.readings().iter().all(Option::is_some));
+        assert_eq!(watch.sensors[0].scan(0), None);
     }
 }

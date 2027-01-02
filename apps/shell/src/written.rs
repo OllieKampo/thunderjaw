@@ -53,12 +53,13 @@ pub struct Written {
 }
 
 impl Written {
-    /// The run in this file. `goes_on` says whether it is still written.
-    pub fn in_file(path: &Path, goes_on: bool) -> Self {
+    /// The run in this file. `open` is the recording that is still written, if
+    /// there is one.
+    pub fn in_file(path: &Path, open: Option<&Path>) -> Self {
         Self {
             name: stem(path),
             origin: Origin::File(path.to_owned()),
-            goes_on,
+            goes_on: open == Some(path),
             is_watched: false,
         }
     }

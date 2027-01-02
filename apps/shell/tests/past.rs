@@ -7,12 +7,12 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use common::{ROVER, advance, arrive, go, open, run_alone, scenario, steps, tell};
-use thunderjaw_core::{ClockCommand, Duration, Float, Rng, RobotId, Transform3};
+use thunderjaw_core::{ClockCommand, Duration, Float, Point3, Rng, RobotId, Transform3};
 use thunderjaw_shell::{
     Driver, Ending, Event, File, Frame, Jump, Library, List, Live, Mark, Moving, Outcome, Past,
     Read, Scan, Show, State, Written,
 };
-use thunderjaw_sim::Scenario;
+use thunderjaw_sim::{Lidar2, RobotSpec, Run, Scenario};
 
 const STEP: Duration = Duration::from_millis(2);
 const EXAMPLES: [&str; 4] = [
@@ -22,13 +22,14 @@ const EXAMPLES: [&str; 4] = [
     "parking.toml",
 ];
 
-/// What somebody sees at a moment, apart from the way so far.
+/// What somebody sees at a moment.
 struct Seen {
     robots: Vec<Moving>,
     sensors: Vec<Option<Read>>,
     events: Vec<Event>,
     poses: Vec<Transform3>,
     scans: Vec<Scan>,
+    paths: Vec<Vec<Point3<f64>>>,
 }
 
 fn seen(frame: &Frame) -> Seen {
@@ -39,6 +40,7 @@ fn seen(frame: &Frame) -> Seen {
         events: values.events,
         poses: frame.robots.clone(),
         scans: frame.scans.iter().copied().cloned().collect(),
+        paths: frame.paths.iter().map(|path| path.to_vec()).collect(),
     }
 }
 
@@ -109,6 +111,15 @@ fn at_every_step_it_shows_what_the_live_run_showed() {
             let scans = scans.map(|(now, then)| (now.from - then.from).norm());
             furthest = off.chain(scans).fold(furthest, Float::larger);
             past.pass(STEP);
+            // The way so far has places from in between.
+            if number % 97 == 0 || number == all.len() - 1 {
+                for (now, then) in now.paths.iter().zip(&then.paths) {
+                    // One may have its next point a step before the other.
+                    assert!(now.len().abs_diff(then.len()) <= 1, "{about}");
+                    let off = now.iter().zip(then).map(|(now, then)| (now - then).norm());
+                    furthest = off.fold(furthest, Float::larger);
+                }
+            }
         }
         assert!(furthest <= 0.005, "{name}: {furthest} m");
         assert_eq!(state(&mut past), State::Paused);
@@ -204,7 +215,7 @@ fn time_passes_as_it_is_told_and_stands_still_only_where_the_log_has_the_places(
 #[test]
 fn the_run_somebody_watches_is_played_back_up_to_its_last_step() {
     let mut random = Rng::new(3);
-    for _ in 0..2 {
+    for extra in [3, 8] {
         let mut live = open("everything.toml");
         live.tell(&thunderjaw_core::Command::Clock(ClockCommand::Pause))
             .unwrap();
@@ -214,6 +225,9 @@ fn the_run_somebody_watches_is_played_back_up_to_its_last_step() {
             tell(&mut live, ROVER, go(random.uniform::<f64>() - 0.5, 0.4));
         }
         arrive(&mut live);
+        // Where a log alone does not have the places.
+        let extra = (extra - steps(&live)).rem_euclid(10);
+        advance(&mut live, extra as u64);
         let (now, then) = (steps(&live), seen(&live.frame(0)));
         let (log, print) = (live.tape().bytes(), live.run().simulation().fingerprint());
 
@@ -223,6 +237,8 @@ fn the_run_somebody_watches_is_played_back_up_to_its_last_step() {
         let there = seen(&past.frame(0));
         assert_eq!(there.sensors, then.sensors);
         assert_eq!(there.events, then.events);
+        assert_eq!(there.robots, then.robots, "after {now} steps");
+        assert_eq!(there.poses, then.poses);
         let recording = past.stage().recording.as_ref().unwrap();
         assert_eq!((recording.is, recording.steps), (Ending::Open, now));
         assert_eq!(recording.file, None);
@@ -368,6 +384,39 @@ fn a_timeline_has_what_happened_at_the_first_moment_with_it() {
 }
 
 #[test]
+fn a_timeline_has_all_that_happens_in_one_step() {
+    let mut scenario = Scenario::load(scenario("route.toml")).unwrap();
+    let robot = scenario.robots[0].clone();
+    // More than the log of the dock shows.
+    scenario.robots = (0..60)
+        .map(|number| RobotSpec {
+            name: format!("robot{number}"),
+            sensors: Vec::new(),
+            ..robot.clone()
+        })
+        .collect();
+    (scenario.script, scenario.pass) = (Vec::new(), Vec::new());
+    // They all stand in one place, so they meet the wall together.
+    let orders = (0..60).map(|robot| (5, RobotId(robot), go(1.0, 0.0)));
+    let path = folder("many").join("many.tjlog");
+    fs::write(&path, common::log(scenario, &orders.collect::<Vec<_>>())).unwrap();
+    let mut past = Past::new(Written::in_file(&path, None)).unwrap();
+    let recording = past.stage().recording.clone().unwrap();
+    for (marks, what) in [
+        (&recording.orders, "1 m/s"),
+        (&recording.collisions, "ran into"),
+    ] {
+        let robots: Vec<_> = marks.iter().map(|mark| mark.robot).collect();
+        assert!(robots.into_iter().eq(0..60), "{what}");
+        assert!(marks.iter().all(|mark| mark.what.contains(what)));
+        assert!(marks.iter().all(|mark| mark.time == marks[0].time));
+    }
+    past.jump(Jump::To(i64::MAX));
+    let events = past.frame(0).values.events;
+    assert!(events.iter().all(|event| event.what.contains("ran into")));
+}
+
+#[test]
 fn a_timeline_stays_small_however_much_happened() {
     let scenario = Scenario::load(scenario("route.toml")).unwrap();
     // Somebody's program steers 50 times a second.
@@ -377,7 +426,7 @@ fn a_timeline_stays_small_however_much_happened() {
     let steers = common::log(scenario.clone(), &orders);
     let path = folder("small").join("steers.tjlog");
     fs::write(&path, steers).unwrap();
-    let past = Past::new(Written::in_file(&path, false)).unwrap();
+    let past = Past::new(Written::in_file(&path, None)).unwrap();
     let recording = past.stage().recording.as_ref().unwrap();
     // 16 s in thousandths are less than 20 ms, so each is there.
     let all = recording.orders.len();
@@ -387,7 +436,7 @@ fn a_timeline_stays_small_however_much_happened() {
         .map(|number| (number, ROVER, go(0.1, 0.001 * (number % 7) as f64)))
         .collect();
     fs::write(&path, common::log(scenario, &orders)).unwrap();
-    let past = Past::new(Written::in_file(&path, false)).unwrap();
+    let past = Past::new(Written::in_file(&path, None)).unwrap();
     let recording = past.stage().recording.as_ref().unwrap();
     let few = recording.orders.len();
     assert!((800..=1_001).contains(&few), "{few}");
@@ -400,16 +449,21 @@ fn a_timeline_stays_small_however_much_happened() {
 fn the_plots_are_of_the_whole_run_wherever_it_stands() {
     let mut live = played("route.toml");
     let mut past = past(&live);
-    assert!(past.frame(0).lines.is_empty());
+    let plotted = |past: &Past| {
+        let recording = past.stage().recording.clone().unwrap();
+        (recording.plots, recording.lines)
+    };
+    assert!(plotted(&past).1.is_empty() && !past.has_new_stage());
     past.plot(Some(ROVER)).unwrap();
-    assert!(past.changed());
-    let first = past.frame(0);
-    let (plots, lines) = (first.values.plots.clone(), first.lines.clone());
+    // They go to the window once, and no frame has them.
+    assert!(past.has_new_stage() && !past.has_new_stage());
+    past.plot(Some(ROVER)).unwrap();
+    past.jump(Jump::To(4_000));
+    assert!(past.frame(0).lines.is_empty() && !past.has_new_stage());
+    let (plots, lines) = plotted(&past);
     for line in &lines {
         assert!(line[line.len() - 1][0] > 15.9);
     }
-    past.jump(Jump::To(4_000));
-    assert!(past.frame(0).lines == lines);
     // The heights and the times are those that World ends with.
     live.plot(Some(ROVER)).unwrap();
     let end = live.frame(0).values.plots;
@@ -423,6 +477,8 @@ fn the_plots_are_of_the_whole_run_wherever_it_stands() {
     let refused = past.plot(Some(robot));
     let expected = thunderjaw_sim::Error::NoSuchRobot { robot, count };
     assert_eq!(refused, Err(expected));
+    past.plot(None).unwrap();
+    assert!(past.has_new_stage() && plotted(&past).0.is_empty());
 }
 
 #[test]
@@ -437,10 +493,15 @@ fn a_recording_is_compared_with_a_new_run_and_with_another_log() {
     let one = write("one.tjlog", &common::log(route.clone(), &[]));
     let same = write("same.tjlog", &fs::read(&one).unwrap());
     let orders = [(3_001, ROVER, go(0.3, 0.0))];
-    let other = write("other.tjlog", &common::log(route, &orders));
+    let other = write("other.tjlog", &common::log(route.clone(), &orders));
+    let longer = Scenario {
+        duration: route.duration + STEP,
+        ..route.clone()
+    };
+    let longer = write("longer.tjlog", &common::log(longer, &[]));
     let none = write("none.tjlog", b"no log");
 
-    let mut past = Past::new(Written::in_file(&one, false)).unwrap();
+    let mut past = Past::new(Written::in_file(&one, None)).unwrap();
     let mut compare = |with: Option<&Path>| {
         match with {
             Some(path) => past.compare_with(path),
@@ -459,11 +520,36 @@ fn a_recording_is_compared_with_a_new_run_and_with_another_log() {
         assert_eq!((found.time, found.why), (16.0, None));
     }
     let found = compare(Some(&other));
-    assert_eq!((found.is, found.step), (Outcome::Different, 3_002));
+    // That is the first moment after step 3,002 at which time can stand still.
+    assert_eq!((found.is, found.step), (Outcome::Different, 3_010));
+    assert_eq!(found.time, 6.004);
     assert_eq!(found.why.unwrap(), "the robots are told something else");
+    let found = compare(Some(&longer));
+    assert_eq!((found.is, found.step), (Outcome::Different, 8_000));
+    assert_eq!(found.time, 16.002);
     let found = compare(Some(&none));
     assert_eq!(found.is, Outcome::Failed);
     assert!(found.why.is_some());
+}
+
+#[test]
+fn what_was_not_compared_is_told() {
+    let scenario: Scenario = Scenario::load(scenario("route.toml")).unwrap();
+    let mut simulation = scenario.build().unwrap();
+    let (at, lidar) = (Transform3::identity(), Lidar2::default());
+    simulation.mount(ROVER, "mine", at, 4.0, lidar).unwrap();
+    let mut run = Run::with_simulation(scenario, simulation).unwrap();
+    let path = folder("mine").join("mine.tjlog");
+    let file = fs::File::create(&path).unwrap();
+    run.record(file, thunderjaw_sim::Keep::default()).unwrap();
+    run.finish().unwrap();
+    drop(run);
+    let mut past = Past::new(Written::in_file(&path, None)).unwrap();
+    past.compare();
+    assert!(past.wait_for_comparison());
+    let found = past.frame(0).values.compared.unwrap();
+    assert_eq!(found.is, Outcome::Whole);
+    assert_eq!(found.left_out, ["rover/mine"]);
 }
 
 /// Prints how long a recording takes to open and a moment to be found.
@@ -478,13 +564,13 @@ fn how_long_an_hour_takes() {
     ] {
         let mut scenario: Scenario = Scenario::load(scenario(name)).unwrap();
         scenario.duration = Duration::from_millis(60_000 * minutes);
-        let mut run = thunderjaw_sim::Run::new(scenario).unwrap();
+        let mut run = Run::new(scenario).unwrap();
         let file = fs::File::create(&path).unwrap();
         run.record(file, thunderjaw_sim::Keep::default()).unwrap();
         run.finish().unwrap();
         drop(run);
         let before = Instant::now();
-        let mut past = Past::new(Written::in_file(&path, false)).unwrap();
+        let mut past = Past::new(Written::in_file(&path, None)).unwrap();
         let opened = before.elapsed();
         let mut random = Rng::new(1);
         let mut longest = std::time::Duration::ZERO;

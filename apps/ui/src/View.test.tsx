@@ -10,6 +10,8 @@ import { type Stand, View } from "./View";
 
 /** What was drawn: for each time, how many things there were and the camera. */
 const drawn = vi.hoisted(() => [] as { things: number; camera: string }[]);
+/** Gives back the room that a drawing has on the graphics card. */
+const giveBack = vi.hoisted(() => vi.fn());
 
 // There is no graphics here, so what draws only takes notes.
 vi.mock("three", async (original) => ({
@@ -19,7 +21,7 @@ vi.mock("three", async (original) => ({
     setPixelRatio() {}
     setSize() {}
     dispose() {}
-    forceContextLoss() {}
+    forceContextLoss = giveBack;
     render(scene: Scene, camera: Camera) {
       let things = 0;
       scene.traverseVisible(() => {
@@ -181,6 +183,14 @@ test("a scenario that was refused says why in place of the world", async () => {
     "route.toml: line 3: no",
   );
   expect(pressed()).toEqual([]);
+});
+
+test("a drawing that is gone gives its room on the graphics card back", async () => {
+  giveBack.mockClear();
+  await screen();
+  expect(giveBack).not.toHaveBeenCalled();
+  await act(async () => root.render(null));
+  expect(giveBack).toHaveBeenCalledOnce();
 });
 
 test("a recording is seen from where the run was, and its way is known", async () => {

@@ -12,6 +12,7 @@
   "file": null,
   "is": "failed",
   "length": 4.0,
+  "lines": [],
   "orders": [
     {
       "count": 1,
@@ -42,6 +43,7 @@
       "what": "stop"
     }
   ],
+  "plots": [],
   "results": [
     {
       "passed": true,

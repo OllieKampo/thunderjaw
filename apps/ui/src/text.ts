@@ -66,9 +66,11 @@ export function formatFact({ value, unit }: Fact, isLive = false): string {
 }
 
 /** What came of running a run again, or of comparing it with another log. */
-export function formatComparison({ with: other, is, time, why }: Compared): string {
+export function formatComparison(compared: Compared): string {
+  const { with: other, is, time, why, leftOut } = compared;
   const log = other && formatFile(other);
-  const how = log ? "" : ", run again without the window";
+  const but = leftOut.length > 0 ? `. Not compared: ${leftOut.join(", ")}` : "";
+  const how = `${log ? "" : ", run again without the window"}${but}`;
   switch (is) {
     case "busy":
       return log
@@ -79,7 +81,7 @@ export function formatComparison({ with: other, is, time, why }: Compared): stri
     case "whole":
       return `The same${log ? ` as ${log}` : ""} to its end${how}.`;
     case "different":
-      return `Another run${log ? ` than ${log}` : ""} from ${formatTime(time)} on: ${why}.`;
+      return `Another run${log ? ` than ${log}` : ""} from ${formatTime(time)} on: ${why}${but}.`;
     case "failed":
       return `It can't be compared${log ? ` with ${log}` : ""}: ${why}.`;
   }

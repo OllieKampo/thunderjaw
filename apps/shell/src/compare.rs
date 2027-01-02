@@ -11,6 +11,7 @@ use thunderjaw_sim::{Comparison, Result};
 /// What came of running the run again from its log, without the window, or of
 /// comparing it with another log.
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Compared {
     /// The other log. None if the run was run again.
     pub with: Option<String>,
@@ -19,10 +20,14 @@ pub struct Compared {
     /// Up to when they are the same, or when they part, in seconds since the
     /// start.
     pub time: f64,
-    /// The same as a number of steps.
+    /// The same as a number of steps. In a recording that is played back, it
+    /// is the first moment from there on at which time can stand still.
     pub step: i64,
     /// What is different then, or why they cannot be compared.
     pub why: Option<String>,
+    /// The sensors whose readings were not compared, because a program put
+    /// them in or the log does not have the readings.
+    pub left_out: Vec<String>,
 }
 
 /// Whether two runs are the same.
@@ -114,6 +119,7 @@ impl Compared {
             time: 0.0,
             step: 0,
             why: None,
+            left_out: Vec::new(),
         }
     }
 
@@ -128,6 +134,7 @@ impl Compared {
             time: fact::seconds(time),
             step: (time - Time::ZERO).div_steps(step),
             why: found.difference.map(|parts| parts.what.to_string()),
+            left_out: found.left_out.clone(),
             ..self
         }
     }

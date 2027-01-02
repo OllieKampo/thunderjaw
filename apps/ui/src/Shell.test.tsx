@@ -473,7 +473,14 @@ test("a seed is typed, or the next one is taken", async () => {
 });
 
 /** What is not said of a comparison. */
-const FOUND: Compared = { with: null, is: "busy", time: 0, step: 0, why: null };
+const FOUND: Compared = {
+  with: null,
+  is: "busy",
+  time: 0,
+  step: 0,
+  why: null,
+  leftOut: [],
+};
 
 test("the run is compared with one without the window, and the window says how", async () => {
   const again = "Run headless and compare";
