@@ -44,7 +44,7 @@ The window plays only the one file that it was started with. This branch adds th
 - [x] `feat(shell): list the scenarios and the recordings`: step 1
 - [x] `feat(app): open a scenario from a list`: steps 2, 3, 5 and 6, and step 4 behind the window
 - [x] `feat(app): save a run as a scenario`: the rest of step 4
-- [ ] `docs: show how to open and save scenarios`
+- [x] `docs: show how to open and save scenarios`
 
 ## Checks
 
@@ -54,7 +54,7 @@ The window plays only the one file that it was started with. This branch adds th
 
 ## Next step
 
-The guide: `docs/app.md`, `docs/views.md`, `planning/decisions/app.md` and `apps/AGENTS.md`. Then all checks, the two measurements, and the `finish-branch` skill.
+All checks once more, then the `finish-branch` skill.
 
 ## In progress
 
@@ -73,6 +73,7 @@ Nothing.
 - 2027-01-02: three commit points became one. The preview is a second `Feed` with the same messages as the run, which never plays by itself, and **Run headless** lets it catch up in the slices of the loop. So there is no `preview.rs` and no thread for it, and the lists, the dialogs and the headless run share their commands and their view.
 - 2027-01-02: a saved file begins with one comment, which says what it was made from, so that the lists show that.
 - 2027-01-02: `THUNDERJAW_DATA` takes the place of `THUNDERJAW_RECORDINGS`, and `THUNDERJAW_ANSWERS` stands in for the person in a dialog. Only a build for the test reads them.
+- 2027-01-02, measured with the branch's own code, in a release build on the same machine: 500 files are listed in 0.05 to 0.07 s. A recording of 10 minutes and 40 MB is listed within 1.6 ms and opens in the preview within 0.9 ms.
 - 2027-01-02: the developer wants saving a run in this branch, since no later phase has it.
 
 ## Tried and dropped

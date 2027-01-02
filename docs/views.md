@@ -24,7 +24,7 @@ As HTML: [`shell-layout.html`](views/shell-layout.html)
 
 ### Scenarios in 0.2.0
 
-As [decided on 28 December 2026](app.md#scenarios-and-replay): the examples, a folder of the person's own and the recordings, with a preview of what is selected. A file that is refused says why, with the line.
+As [decided on 28 December 2026](app.md#scenarios-and-replay): the examples, a folder of the person's own and the recordings, with a preview of what is selected. A file that is refused says why, with the line. As built (2 January 2027), the examples keep their names in the repository, the scenario's name in the top bar is no menu, and in place of the last run the preview says how **Run headless** ended.
 
 ![Scenarios in 0.2.0: a drawing of the view](views/shell-scenarios-0.2.png)
 
