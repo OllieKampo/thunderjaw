@@ -38,7 +38,7 @@ pub use feed::{Feed, Message};
 pub use frame::{Frame, Judged, Moving, Read, State, Values};
 pub use keys::Keys;
 pub use library::{
-    Ending, File, Folder, Library, List, Listed, Lists, Recent, Recorded, since_1970,
+    Ending, File, Folder, Library, List, Listed, Lists, Recent, Recorded, save_scenario, since_1970,
 };
 pub use live::Live;
 pub use plot::{Kind, Plot, Plotted, Spot};

@@ -36,16 +36,18 @@ export function Icon({ label, main, small, on, off, press, children }: IconProps
 interface WideProps {
   /** What it does, in words. */
   label: string;
+  /** The one that is used most, in the colour of controls. */
+  main?: boolean;
   off?: boolean;
   press: () => void;
 }
 
 /** A button with words on it, as wide as what it is in. */
-export function Wide({ label, off, press }: WideProps) {
+export function Wide({ label, main, off, press }: WideProps) {
   return (
     <button
       type="button"
-      className="wide"
+      className={main ? "wide main" : "wide"}
       aria-label={label}
       disabled={off}
       onClick={press}

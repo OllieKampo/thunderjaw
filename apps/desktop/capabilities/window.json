@@ -11,6 +11,14 @@
     "allow-start-again",
     "allow-compare",
     "allow-plot",
-    "allow-keep"
+    "allow-keep",
+    "allow-wait",
+    "allow-lists",
+    "allow-preview",
+    "allow-play-to-end",
+    "allow-play",
+    "allow-pick",
+    "allow-choose",
+    "allow-save"
   ]
 }

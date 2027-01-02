@@ -101,22 +101,11 @@ impl Live {
         })
     }
 
-    /// The scenario behind the gate of release 0.2.0, for a window that was
-    /// given no file, until it can open one.
-    pub fn built_in() -> Result<Self> {
-        let text = include_str!("../../../scenarios/route.toml");
-        Self::new("route", Scenario::from_toml(text)?)
-    }
-
     /// Notes that this much real time has gone, and makes the steps that are
     /// due. None are while the run [catches up](Self::catch_up).
     pub fn pass(&mut self, gone: Duration) {
-        self.look_again(false);
-        if self.has_ended() {
-            return;
-        }
-        if self.is_behind() {
-            self.behind_for += gone;
+        self.wait(gone);
+        if self.has_ended() || self.is_behind() {
             return;
         }
         let due = self.pacer.steps(gone, self.run.simulation().clock());
@@ -126,6 +115,27 @@ impl Live {
                 return;
             }
         }
+    }
+
+    /// Notes that this much real time has gone while the run waits where it is,
+    /// and so makes no step.
+    pub fn wait(&mut self, gone: Duration) {
+        self.look_again(false);
+        if self.is_behind() {
+            self.behind_for += gone;
+        }
+    }
+
+    /// Goes on to the end as fast as the computer can, whatever the pace is.
+    /// It [catches up](Self::catch_up) to there, as if the person had seen it.
+    pub fn play_to_end(&mut self) {
+        let duration = self.scenario.duration;
+        let step = self.run.simulation().clock().step();
+        let whole = duration.div_steps(step);
+        // The last step is the first one that reaches the end.
+        self.seen = whole + i64::from(step * whole < duration);
+        self.behind_for = Duration::ZERO;
+        self.changed = true;
     }
 
     /// Makes up to so many steps towards the moment that the person has seen
@@ -302,6 +312,30 @@ impl Live {
     pub fn keep(&mut self, folder: &Path) -> io::Result<PathBuf> {
         self.changed = true;
         self.tape.keep(folder, &self.stage.name)
+    }
+
+    /// Whether the other is of the same scenario, by the same name.
+    pub(crate) fn is_of_the_same_file(&self, other: &Self) -> bool {
+        self.stage.name == other.stage.name && self.file == other.file
+    }
+
+    /// The scenario that gives this run by itself: the one that is played, with
+    /// every order by hand as a line of its script. A robot that a person
+    /// drives now stops here, and would otherwise never do.
+    pub fn as_scenario(&self) -> Scenario {
+        self.hands.written_into(&self.scenario, self.seen)
+    }
+
+    /// The same as the text of a file, which says at its top where it is from.
+    pub fn as_file(&self) -> Result<String> {
+        let scenario = self.as_scenario();
+        // A name can have any character, and a comment ends with its line.
+        let name = self.stage.name.replace(char::is_control, " ");
+        let about = match scenario == self.file {
+            true => format!("The same as `{name}`, saved in the app."),
+            false => format!("`{name}` as it was set and driven by hand in the app."),
+        };
+        Ok(format!("# {about}\n{}", scenario.to_toml()?))
     }
 
     /// Has the plots of this robot in each frame from now on, or none.

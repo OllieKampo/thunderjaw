@@ -5,15 +5,20 @@
 // On Windows a release would open a console beside its window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ask;
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
+use ask::Ask;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, RunEvent, State};
 use thunderjaw_core::{Command, Duration, RobotId};
-use thunderjaw_shell::{Change, Driver, Feed, Live, Message};
+use thunderjaw_shell::{
+    Change, Driver, Feed, File, Library, Lists, Message, save_scenario, since_1970,
+};
 
 /// How long the loop rests before it looks at the clock again. Shorter than
 /// any screen's picture, so that one is ready whenever the window asks.
@@ -24,15 +29,29 @@ const REST: std::time::Duration = std::time::Duration::from_millis(4);
 const SLICE: std::time::Duration = std::time::Duration::from_millis(10);
 
 /// What the loop and the window's commands share.
+#[derive(Default)]
 struct Link {
+    /// The run that the person watches.
+    run: End,
+    /// What they look at in Scenarios before they open it. It never plays by
+    /// itself.
+    preview: End,
+}
+
+/// A feed, and where its messages go.
+#[derive(Default)]
+struct End {
     feed: Feed,
-    /// Where messages go, once the window has opened it.
+    /// None before the window has opened it.
     messages: Option<Channel<InvokeResponseBody>>,
 }
 
 /// The link, as Tauri hands it to a command.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 struct Shared(Arc<Mutex<Link>>);
+
+/// What can be opened. Whoever lists many files holds up no run meanwhile.
+struct Shelf(Mutex<Library>);
 
 impl Shared {
     fn lock(&self) -> MutexGuard<'_, Link> {
@@ -40,73 +59,194 @@ impl Shared {
     }
 }
 
-/// The window is ready for messages. A window that was loaded again says so
-/// once more, and the run goes on where it was.
+impl Shelf {
+    fn lock(&self) -> MutexGuard<'_, Library> {
+        self.0.lock().expect("nothing in the library panics")
+    }
+}
+
+impl Link {
+    fn end(&mut self, is_preview: bool) -> &mut End {
+        match is_preview {
+            true => &mut self.preview,
+            false => &mut self.run,
+        }
+    }
+}
+
+impl End {
+    /// Catches up for a while, and sends what is new. This much real time has
+    /// gone since the last one.
+    fn go_on(&mut self, gone: Duration) {
+        let began = Instant::now();
+        while began.elapsed() < SLICE && self.feed.catch_up(50) {}
+        // Both go through the one channel, which keeps their order.
+        let message = match self.feed.pass(gone) {
+            Some(Message::Stage(text)) => InvokeResponseBody::Json(text),
+            Some(Message::Frame(bytes)) => InvokeResponseBody::Raw(bytes),
+            None => return,
+        };
+        if let Some(messages) = &self.messages
+            && messages.send(message).is_err()
+        {
+            // The window is gone, or is being loaded again.
+            self.feed.close();
+        }
+    }
+}
+
+/// The window is ready for the messages of the run, or of the preview. A
+/// window that was loaded again says so once more, and the run goes on where
+/// it was.
 #[tauri::command(async)]
-fn open(messages: Channel<InvokeResponseBody>, link: State<'_, Shared>) {
+fn open(messages: Channel<InvokeResponseBody>, preview: bool, link: State<'_, Shared>) {
     let mut link = link.lock();
-    link.messages = Some(messages);
-    link.feed.open();
+    let end = link.end(preview);
+    end.messages = Some(messages);
+    end.feed.open();
 }
 
 /// The window drew this frame.
 #[tauri::command(async)]
-fn drawn(number: u64, link: State<'_, Shared>) {
-    link.lock().feed.drawn(number);
+fn drawn(number: u64, preview: bool, link: State<'_, Shared>) {
+    link.lock().end(preview).feed.drawn(number);
 }
 
 /// The person gives an order. What is wrong with it comes back as text.
 #[tauri::command(async)]
 fn tell(command: Command, link: State<'_, Shared>) -> Result<(), String> {
-    link.lock().feed.tell(&command)
+    link.lock().run.feed.tell(&command)
 }
 
 /// The person takes a robot over from the script, or gives it back.
 #[tauri::command(async)]
 fn hand_over(robot: RobotId, to: Driver, link: State<'_, Shared>) -> Result<(), String> {
-    link.lock().feed.hand_over(robot, to)
+    link.lock().run.feed.hand_over(robot, to)
 }
 
 /// The person sets something of the run or of what is in it.
 #[tauri::command(async)]
 fn change(change: Change, link: State<'_, Shared>) -> Result<(), String> {
-    link.lock().feed.change(&change)
+    link.lock().run.feed.change(&change)
 }
 
 /// Plays the scenario from its start again.
 #[tauri::command(async)]
 fn start_again(link: State<'_, Shared>) -> Result<(), String> {
-    link.lock().feed.start_again()
+    link.lock().run.feed.start_again()
 }
 
 /// Has the plots of this robot in each frame from now on, or none.
 #[tauri::command(async)]
 fn plot(robot: Option<RobotId>, link: State<'_, Shared>) -> Result<(), String> {
-    link.lock().feed.plot(robot)
+    link.lock().run.feed.plot(robot)
 }
 
 /// Runs the run so far again without the window, and compares the two.
 #[tauri::command(async)]
 fn compare(link: State<'_, Shared>) -> Result<(), String> {
-    link.lock().feed.compare()
+    link.lock().run.feed.compare()
 }
 
 /// Keeps the recording of this run.
 #[tauri::command(async)]
-fn keep(app: AppHandle, link: State<'_, Shared>) -> Result<(), String> {
-    let folder = recordings(&app).map_err(|why| why.to_string())?;
-    link.lock().feed.keep(&folder)
+fn keep(link: State<'_, Shared>, shelf: State<'_, Shelf>) -> Result<(), String> {
+    let folder = shelf.lock().recordings();
+    link.lock().run.feed.keep(&folder)
 }
 
-/// Where recordings go: the app's own folder for data, which it may write to
-/// without asking.
-fn recordings(app: &AppHandle) -> tauri::Result<PathBuf> {
+/// Lets the run wait while the window shows something else, or go on.
+#[tauri::command(async)]
+fn wait(waits: bool, link: State<'_, Shared>) {
+    link.lock().run.feed.wait(waits);
+}
+
+/// Gives every list of what can be opened, as they are now.
+#[tauri::command(async)]
+fn lists(link: State<'_, Shared>, shelf: State<'_, Shelf>) -> Lists {
+    let open = link.lock().run.feed.is_writing();
+    shelf.lock().lists(open.as_deref())
+}
+
+/// Shows what is in this file, or what is wrong with it, in the preview. If that
+/// is there already, it stays.
+#[tauri::command(async)]
+fn preview(file: File, link: State<'_, Shared>, shelf: State<'_, Shelf>) {
+    let found = shelf.lock().open(&file);
+    link.lock().preview.feed.look_at(found);
+}
+
+/// Plays what is in the preview to its end, as fast as the computer can.
+#[tauri::command(async)]
+fn play_to_end(link: State<'_, Shared>) -> Result<(), String> {
+    link.lock().preview.feed.play_to_end()
+}
+
+/// Plays this file in place of the run that is there. What is wrong with it
+/// comes back as text, and leaves that run alone.
+#[tauri::command(async)]
+fn play(file: File, link: State<'_, Shared>, shelf: State<'_, Shelf>) -> Result<(), String> {
+    let found = shelf.lock().open(&file)?;
+    link.lock().run.feed.show(Ok(found));
+    shelf.lock().note(&file, now());
+    Ok(())
+}
+
+/// Lets the person pick a file, and plays it. Says whether it did: if it can't
+/// be played, the preview says why. None if the person picked nothing.
+#[tauri::command(async)]
+fn pick(app: AppHandle, link: State<'_, Shared>, shelf: State<'_, Shelf>) -> Option<bool> {
+    let folder = shelf.lock().folder().map(PathBuf::from);
+    let path = Ask::Open.answer(&app, folder)?;
+    let found = Library::open_path(&path);
+    let is_fine = found.is_ok();
+    let mut link = link.lock();
+    link.end(!is_fine).feed.show(found);
+    drop(link);
+    if is_fine {
+        shelf.lock().note_path(&path, now());
+    }
+    Some(is_fine)
+}
+
+/// Lets the person choose the folder that is listed, and says whether they
+/// did.
+#[tauri::command(async)]
+fn choose(app: AppHandle, shelf: State<'_, Shelf>) -> bool {
+    let before = shelf.lock().folder().map(PathBuf::from);
+    let chosen = Ask::Folder.answer(&app, before);
+    chosen.map(|folder| shelf.lock().choose(folder)).is_some()
+}
+
+/// Saves what is on screen as a scenario, where the person says. Gives the
+/// file, or none if they said nothing.
+#[tauri::command(async)]
+fn save(
+    app: AppHandle,
+    link: State<'_, Shared>,
+    shelf: State<'_, Shelf>,
+) -> Result<Option<PathBuf>, String> {
+    // The run goes on behind the dialog, and the person saw it as it is now.
+    let (name, text) = link.lock().run.feed.as_file()?;
+    let folder = shelf.lock().folder().map(PathBuf::from);
+    let path = Ask::Save(&name).answer(&app, folder);
+    path.map(|path| save_scenario(&path, &text)).transpose()
+}
+
+/// The moment in which something is opened, in milliseconds since 1970.
+fn now() -> u64 {
+    since_1970(SystemTime::now()).unwrap_or_default()
+}
+
+/// Where the app keeps what it writes: its own folder for data, in which it
+/// may write without asking.
+fn place(app: &AppHandle) -> tauri::Result<PathBuf> {
     // A test leaves nothing among a person's own.
     #[cfg(feature = "driver")]
-    if let Some(folder) = std::env::var_os("THUNDERJAW_RECORDINGS") {
+    if let Some(folder) = std::env::var_os("THUNDERJAW_DATA") {
         return Ok(folder.into());
     }
-    Ok(app.path().app_local_data_dir()?.join("recordings"))
+    app.path().app_local_data_dir()
 }
 
 /// Lets time pass for the run as it does on the wall, for as long as the app
@@ -118,32 +258,24 @@ fn keep_time(link: &Shared) {
         let now = Instant::now();
         let gone = i64::try_from((now - before).as_nanos()).unwrap_or(i64::MAX);
         before = now;
+        let gone = Duration::from_nanos(gone);
         let mut link = link.lock();
-        while now.elapsed() < SLICE && link.feed.catch_up(50) {}
-        // Both go through the one channel, which keeps their order.
-        let message = match link.feed.pass(Duration::from_nanos(gone)) {
-            Some(Message::Stage(text)) => InvokeResponseBody::Json(text),
-            Some(Message::Frame(bytes)) => InvokeResponseBody::Raw(bytes),
-            None => continue,
-        };
-        if let Some(messages) = &link.messages
-            && messages.send(message).is_err()
-        {
-            // The window is gone, or is being loaded again.
-            link.feed.close();
-        }
+        link.run.go_on(gone);
+        link.preview.go_on(gone);
     }
 }
 
 fn main() {
     let file = std::env::args_os().nth(1).map(PathBuf::from);
-    let run = file.map_or_else(Live::built_in, |file| Live::open(&file));
-    let link = Shared(Arc::new(Mutex::new(Link {
-        feed: Feed::new(run.map_err(|why| why.to_string())),
-        messages: None,
-    })));
+    let link = Shared::default();
+    // Without a file, the window opens where one can be picked.
+    if let Some(file) = &file {
+        link.lock().run.feed.show(Library::open_path(file));
+    }
+    link.lock().preview.feed.wait(true);
     let (clock, last) = (link.clone(), link.clone());
     let app = tauri::Builder::default().manage(link);
+    let app = app.plugin(tauri_plugin_dialog::init());
     #[cfg(feature = "driver")]
     let app = app.plugin(tauri_plugin_wdio_webdriver::init());
     let app = app.invoke_handler(tauri::generate_handler![
@@ -155,9 +287,24 @@ fn main() {
         start_again,
         compare,
         plot,
-        keep
+        keep,
+        wait,
+        lists,
+        preview,
+        play_to_end,
+        play,
+        pick,
+        choose,
+        save
     ]);
-    app.setup(move |_| {
+    app.setup(move |app| {
+        let mut library = Library::new(place(app.handle())?);
+        if let Some(file) = file
+            && clock.lock().run.feed.run().is_some()
+        {
+            library.note_path(&file, now());
+        }
+        app.manage(Shelf(Mutex::new(library)));
         thread::spawn(move || keep_time(&clock));
         Ok(())
     })
@@ -166,7 +313,7 @@ fn main() {
     .run(move |_, event| {
         // The process ends without letting go of anything.
         if let RunEvent::Exit = event
-            && let Some(run) = last.lock().feed.run()
+            && let Some(run) = last.lock().run.feed.run()
         {
             run.end();
         }

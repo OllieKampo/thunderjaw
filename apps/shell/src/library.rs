@@ -513,6 +513,27 @@ fn ends_with(path: &Path, ending: &str) -> bool {
     found.is_some_and(|found| found.eq_ignore_ascii_case(ending))
 }
 
+/// Writes a [scenario's text](Live::as_file) to a file, over one that is
+/// there. A name without the ending of a scenario gets it, and then no file is
+/// written over, for the person was asked about another name. Gives the file,
+/// and what goes wrong as text.
+pub fn save_scenario(path: &Path, text: &str) -> Result<PathBuf, String> {
+    let mut whole = path.to_owned();
+    if !ends_with(path, SCENARIO) {
+        let mut name = path.file_name().unwrap_or_default().to_owned();
+        name.push(".");
+        name.push(SCENARIO);
+        whole.set_file_name(name);
+    }
+    let written = match whole == path {
+        true => fs::write(&whole, text),
+        false => fs::File::create_new(&whole)
+            .and_then(|mut file| io::Write::write_all(&mut file, text.as_bytes())),
+    };
+    written.map_err(|error| about(&whole, &error))?;
+    Ok(whole)
+}
+
 fn name_of(path: &Path) -> String {
     let name = path.file_name().unwrap_or_default();
     name.to_string_lossy().into_owned()

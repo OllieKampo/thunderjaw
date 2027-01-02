@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Frame, readFrame } from "./frame";
+import type { Link, Source } from "./session";
 import type { Stage } from "./stage";
 
 // For tests only. Rust stores what it sends of one run, with the numbers in
@@ -27,6 +28,34 @@ export function storedFrame(changed: Partial<Frame> = {}): Frame {
 export function storedNumbers(): unknown {
   return read("frame.json");
 }
+
+const silent: Source = { async open() {}, async drawn() {} };
+
+/** A way to Rust on which nothing comes of anything. */
+export const quiet: Link = {
+  ...silent,
+  preview: silent,
+  async tell() {},
+  async handOver() {},
+  async change() {},
+  async startAgain() {},
+  async plot() {},
+  async compare() {},
+  async keep() {},
+  async wait() {},
+  async lists() {
+    return { examples: [], folder: null, recordings: [], recent: [], problem: null };
+  },
+  async look() {},
+  async playToEnd() {},
+  async play() {},
+  async pick() {
+    return null;
+  },
+  async choose() {
+    return false;
+  },
+};
 
 /** The bytes of the stored frame with other values in its text. */
 export function bytesWith(changed: Partial<Frame>): ArrayBuffer {

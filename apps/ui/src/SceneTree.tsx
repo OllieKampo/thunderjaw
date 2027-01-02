@@ -3,7 +3,7 @@ import { Section } from "./parts";
 import type { Layers } from "./scene";
 import { type Session, useSession } from "./session";
 import type { Stage } from "./stage";
-import { formatSetting } from "./text";
+import { formatMany, formatSetting } from "./text";
 
 /** What is selected, whose values the other side shows. */
 export interface Selection {
@@ -70,7 +70,7 @@ function Tree({
     <ul className="tree">
       <Item
         name="World"
-        about={`${solids.length} ${solids.length === 1 ? "shape" : "shapes"}`}
+        about={formatMany(solids.length, "shape")}
         isSelected={isIt("world", 0)}
         select={() => select({ ...selected, what: "world" })}
       />

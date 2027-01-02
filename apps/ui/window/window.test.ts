@@ -162,9 +162,9 @@ function runner(...words: string[]) {
 // leave in the log is checked without a window, in `apps/shell`.
 test("the gate: the window's log of the route is the runner's", async () => {
   const route = join(scenarios, "route.toml");
-  const [ours, theirs] = [join(pictures, "recordings"), join(pictures, "runner.tjlog")];
+  const [ours, theirs] = [join(pictures, "gate"), join(pictures, "runner.tjlog")];
   rmSync(ours, { recursive: true, force: true });
-  const other = await Driver.start(route, { THUNDERJAW_RECORDINGS: ours });
+  const other = await Driver.start(route, { THUNDERJAW_DATA: ours });
   try {
     await other.until("it drives", async () =>
       (await other.text(".side.right")).includes("0.50 m/s"),
@@ -183,7 +183,7 @@ test("the gate: the window's log of the route is the runner's", async () => {
     await other.stop();
   }
   expect(runner(route, "--log", theirs)).toMatchObject({ status: 0 });
-  const compared = runner("--compare", join(ours, "route-1.tjlog"), theirs);
+  const compared = runner("--compare", join(ours, "recordings/route-1.tjlog"), theirs);
   expect(compared).toMatchObject({ status: 0 });
 });
 
@@ -191,7 +191,7 @@ test("a person takes the robot over, drives it by the arrow keys, and sets it", 
   const folder = join(pictures, "by-hand");
   rmSync(folder, { recursive: true, force: true });
   const file = join(pictures, "long.toml");
-  const other = await Driver.start(file, { THUNDERJAW_RECORDINGS: folder });
+  const other = await Driver.start(file, { THUNDERJAW_DATA: folder });
   const goes = (speed: string) =>
     other.until(`it goes at ${speed}`, async () =>
       (await other.text(".side.right")).includes(`Speed${speed} m/s`),
@@ -269,7 +269,7 @@ test("a person takes the robot over, drives it by the arrow keys, and sets it", 
   // The first has the run up to where the person took over, and each of the
   // next up to where something was set.
   for (const number of [1, 2, 3, 4, 5]) {
-    const again = runner("--again", join(folder, `long-${number}.tjlog`));
+    const again = runner("--again", join(folder, `recordings/long-${number}.tjlog`));
     expect(again, `${number}`).toMatchObject({ status: 0 });
   }
 });
@@ -278,7 +278,7 @@ test("a recording is whole when the window is closed in the middle of it", async
   const folder = join(pictures, "closed");
   rmSync(folder, { recursive: true, force: true });
   const file = join(pictures, "long.toml");
-  const other = await Driver.start(file, { THUNDERJAW_RECORDINGS: folder });
+  const other = await Driver.start(file, { THUNDERJAW_DATA: folder });
   try {
     await other.press("Record this run, from its start");
     await other.until("it records", async () =>
@@ -289,9 +289,93 @@ test("a recording is whole when the window is closed in the middle of it", async
     await other.stop();
   }
   // It answers 1 for a log that was cut off.
-  const again = runner("--again", join(folder, "long-1.tjlog"));
+  const again = runner("--again", join(folder, "recordings/long-1.tjlog"));
   expect(again).toMatchObject({ status: 0 });
 });
+
+test("a scenario is opened from the lists, and the run waits behind them", async () => {
+  const folder = join(pictures, "scenarios");
+  const [data, mine] = [join(folder, "data"), join(folder, "mine")];
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(mine, { recursive: true });
+  const wrong = "format = 1\nseed = 2\nduraton = 3.0\n";
+  writeFileSync(join(mine, "wrong.toml"), wrong);
+  writeFileSync(join(mine, "good.toml"), readFileSync(join(scenarios, "parking.toml")));
+  // What the person picks with "Open a file…".
+  writeFileSync(join(mine, "opened.toml"), wrong);
+  const other = await Driver.start(undefined, {
+    THUNDERJAW_DATA: data,
+    THUNDERJAW_ANSWERS: mine,
+  });
+  const says = (what: string, where: string) =>
+    other.until(`${where} says ${what}`, async () =>
+      (await other.text(where)).includes(what),
+    );
+  const clock = () => other.text("time");
+  try {
+    // Without a file there is nothing to play, and the first example to see.
+    await says("No scenario open", ".top");
+    await says("rover · Differential drive", '[aria-label="preview"]');
+    await other.press("everything.toml");
+    await says("car · Ackermann steering", '[aria-label="preview"]');
+    await other.press("Run headless");
+    await says("Headless runpassed", '[aria-label="preview"]');
+
+    await other.press("route.toml");
+    await says("gets there", '[aria-label="preview"]');
+    await other.press("Open");
+    await says("Running", ".status");
+    await other.press("You, by the arrow keys");
+    await other.press("Record this run, from its start");
+    await says("Recording to route-1.tjlog", ".status");
+    await other.hold("ArrowUp");
+    await says("Speed0.50 m/s", '[aria-label="values"]');
+
+    await other.press("Scenarios");
+    await says("Waits", ".top");
+    await says("the run goes on", '[aria-label="route-1.tjlog"]');
+    // A picture or two may be on their way still.
+    const held = await other.until("time stands still", async () => {
+      const before = await clock();
+      await sleep(300);
+      return (await clock()) === before && before;
+    });
+
+    await other.press("Choose a folder…");
+    await says("line 3", '[aria-label="wrong.toml"]');
+    await says("1 · Ackermann steering", '[aria-label="good.toml"]');
+    await other.press("Open a file…");
+    await says("unknown field `duraton`", '[aria-label="preview"] [role="alert"]');
+    writeFileSync(
+      join(pictures, `${process.platform}-scenarios.png`),
+      await other.picture(),
+    );
+    // The mistake left the run as it was, and the key no longer drives it.
+    expect(await other.text(".name")).toBe("route · seed 20");
+    expect(await clock()).toBe(held);
+    await other.press("World");
+    await says("Running", ".status");
+    await says("Speed0.00 m/s", '[aria-label="values"]');
+    await other.letGo("ArrowUp");
+
+    writeFileSync(
+      join(mine, "opened.toml"),
+      readFileSync(join(scenarios, "parking.toml")),
+    );
+    await other.press("Scenarios");
+    await other.press("Open a file…");
+    await says("opened · seed 20", ".top");
+    await says("Running", ".status");
+    await other.press("Scenarios");
+    // Its recording ended as another file was opened.
+    await says("stopped before its end", '[aria-label="route-1.tjlog"]');
+    await says("opened.toml", '[aria-label="library"]');
+  } finally {
+    await other.stop();
+  }
+  const again = runner("--again", join(data, "recordings/route-1.tjlog"));
+  expect(again).toMatchObject({ status: 0 });
+}, 60_000);
 
 test("a mistake in the file is shown with its line", async () => {
   const file = join(pictures, "mistake.toml");

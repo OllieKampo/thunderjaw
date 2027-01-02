@@ -86,23 +86,72 @@ export function formatFile(path: string): string {
   return path.split(/[\\/]/).at(-1) ?? path;
 }
 
+/** So many of something: `1 shape`, `8 shapes`. */
+export function formatMany(count: number, what: string): string {
+  return `${formatCount(count)} ${what}${count === 1 ? "" : "s"}`;
+}
+
+/** What moves the robots of a scenario, by how many there are. */
+export function formatRobots(kinds: string[]): string {
+  const [kind, ...others] = new Set(kinds);
+  const count = String(kinds.length);
+  return others.length > 0
+    ? `${count} of ${1 + others.length} kinds`
+    : [count, kind].filter(Boolean).join(" · ");
+}
+
+/** How many days ago a moment was, by the calendar. Both are in milliseconds. */
+function daysAgo(at: number, now: number): number {
+  const [day, today] = [at, now].map((moment) => new Date(moment).setHours(0, 0, 0, 0));
+  // A day can have 23 or 25 hours.
+  return Math.round(((today ?? 0) - (day ?? 0)) / 86_400_000);
+}
+
+/** When something was: `today, 18:40`, `yesterday, 09:05` or `2 Jan 2027`. */
+export function formatWhen(at: number, now: number): string {
+  const day = ["today", "yesterday"][daysAgo(at, now)];
+  const date = new Date(at);
+  return day
+    ? `${day}, ${date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`
+    : date.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+}
+
 const WHEN: Record<Condition["when"], string> = {
   at_end: "at the end",
   always: "all the time",
   once: "at some moment",
 };
 
+/** What is asked: `at most 0.01`, or both limits. */
+function formatLimits({ atLeast, atMost }: Condition): string {
+  const limits = [
+    atLeast === null ? [] : `at least ${formatSetting(atLeast)}`,
+    atMost === null ? [] : `at most ${formatSetting(atMost)}`,
+  ].flat();
+  return limits.join(" and ");
+}
+
+/** What is counted or measured, as it is said after this number of it. */
+function formatUnit({ unit }: Condition, number: number | null): string {
+  return unit === "collisions" && number === 1 ? "collision" : unit;
+}
+
+/** What is asked before a run: `at most 0.01 m away at the end`. */
+export function formatCondition(check: Condition): string {
+  const last = check.atMost ?? check.atLeast;
+  return `${formatLimits(check)} ${formatUnit(check, last)} ${WHEN[check.when]}`;
+}
+
 /**
  * How a condition stands, with what is asked: `5.10 m away, at most 0.01 at
  * the end`. Once the run is over, it says what the runner says.
  */
 export function formatStanding(check: Condition, standing?: Standing): string {
-  const { atLeast, atMost, when, unit } = check;
-  const limits = [
-    atLeast === null ? [] : `at least ${formatSetting(atLeast)}`,
-    atMost === null ? [] : `at most ${formatSetting(atMost)}`,
-  ].flat();
-  const asked = `${limits.join(" and ")} ${WHEN[when]}`;
+  const asked = `${formatLimits(check)} ${WHEN[check.when]}`;
   if (!standing || standing.value === null) {
     return `${standing?.answer ?? "not measured yet"}, ${asked}`;
   }
@@ -110,7 +159,6 @@ export function formatStanding(check: Condition, standing?: Standing): string {
     return `${standing.answer}; ${asked}`;
   }
   const { value } = standing;
-  const isCount = unit === "collisions";
-  const what = isCount && value === 1 ? "collision" : unit;
-  return `${formatLive(value, isCount ? 0 : 2)} ${what}, ${asked}`;
+  const digits = check.unit === "collisions" ? 0 : 2;
+  return `${formatLive(value, digits)} ${formatUnit(check, value)}, ${asked}`;
 }

@@ -116,6 +116,7 @@ export interface Condition {
 
 /**
  * What the window looks at, the same once more with something changed in it,
- * or why there is nothing to see.
+ * why there is nothing to see, or that nothing was opened yet.
  */
-export type Looks = { stage: Stage } | { again: Stage } | { refused: string };
+export type Looks =
+  { stage: Stage } | { again: Stage } | { refused: string } | "nothing";

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { Keys } from "./keys";
 import { type Command, Session } from "./session";
 import type { Driver, Looks } from "./stage";
-import { storedStage } from "./stored";
+import { quiet, storedStage } from "./stored";
 
 let told: Command[];
 /** Until when Rust is busy with something else. */
@@ -51,21 +51,15 @@ beforeEach(async () => {
   told = [];
   slow = undefined;
   session = new Session({
+    ...quiet,
     async open(message) {
       send = message;
       message({ stage: storedStage() });
     },
-    async drawn() {},
     async tell(command) {
       await slow;
       told.push(command);
     },
-    async handOver() {},
-    async change() {},
-    async startAgain() {},
-    async plot() {},
-    async compare() {},
-    async keep() {},
   });
   await session.start();
   stop = new Keys(session, 0).listen(window);

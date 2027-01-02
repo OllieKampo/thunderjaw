@@ -36,6 +36,12 @@ impl Flow {
             self.drawn = self.drawn.max(number);
         }
     }
+
+    /// Counts nothing as on its way any more: the window got something else to
+    /// look at, and passes over what it had not drawn yet.
+    pub fn forget(&mut self) {
+        self.drawn = self.sent;
+    }
 }
 
 #[cfg(test)]
@@ -62,6 +68,17 @@ mod tests {
         flow.drawn(1);
         flow.send();
         assert!(flow.may_send());
+    }
+
+    #[test]
+    fn what_is_forgotten_holds_up_nothing_and_settles_nothing_later() {
+        let mut flow = Flow::default();
+        flow.send();
+        flow.send();
+        flow.forget();
+        assert_eq!((flow.send(), flow.send()), (3, 4));
+        flow.drawn(2);
+        assert!(!flow.may_send());
     }
 
     #[test]

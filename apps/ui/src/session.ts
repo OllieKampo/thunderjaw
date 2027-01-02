@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { type Frame, readFrame } from "./frame";
+import type { File, Lists } from "./library";
 import type { Action, Driver, Looks, Stage } from "./stage";
 
 /** How something is told to a robot or to the clock: `Command` in `core`. */
@@ -20,8 +21,8 @@ export type Change =
   | "nextSeed"
   | "asInTheFile";
 
-/** The way to Rust. The window goes through Tauri, and a test has its own. */
-export interface Link {
+/** What the window draws, as it comes from Rust. */
+export interface Source {
   /**
    * Starts the messages, which come in order: first what the window looks at,
    * then the frames of that, each as bytes.
@@ -29,11 +30,20 @@ export interface Link {
   open(message: (message: Looks | ArrayBuffer) => void): Promise<void>;
   /** Says that this frame was drawn, so that another may come. */
   drawn(number: number): Promise<void>;
-  /** Passes an order on. Fails with the reason if it is refused. */
+}
+
+/**
+ * The way to Rust. The window goes through Tauri, and a test has its own. What
+ * is refused fails with the reason.
+ */
+export interface Link extends Source {
+  /** What is in a file, before it is opened. */
+  preview: Source;
+  /** Passes an order on. */
   tell(command: Command): Promise<void>;
   /** Lets the person drive this robot from now on, or the script. */
   handOver(robot: number, to: Driver): Promise<void>;
-  /** Sets something. Fails with the reason if it is refused. */
+  /** Sets something. */
   change(change: Change): Promise<void>;
   /** Plays the scenario from its start again. */
   startAgain(): Promise<void>;
@@ -43,29 +53,45 @@ export interface Link {
   compare(): Promise<void>;
   /** Keeps a recording of this run, from its start to its end. */
   keep(): Promise<void>;
+  /** Lets the run wait where it is, or go on. */
+  wait(waits: boolean): Promise<void>;
+  /** Gives what can be opened, as it is now. */
+  lists(): Promise<Lists>;
+  /** Shows what is in this file in the preview, or what is wrong with it. */
+  look(file: File): Promise<void>;
+  /** Plays what is in the preview to its end, without the window. */
+  playToEnd(): Promise<void>;
+  /** Plays this file in place of the run that is there. */
+  play(file: File): Promise<void>;
+  /**
+   * Lets the person pick a file, and plays it. Gives whether it did, for the
+   * preview says what is wrong with one. Null if they picked none.
+   */
+  pick(): Promise<boolean | null>;
+  /** Lets the person choose the folder that is listed, and says if they did. */
+  choose(): Promise<boolean>;
 }
 
 /**
- * What the window looks at, the newest frame of it, and whoever wants to know.
+ * What a part of the window looks at, the newest frame of it, and whoever
+ * wants to know.
  *
  * Frames come when Rust sends them, and are shown when the screen is drawn
  * anew. Only the newest is, and then Rust is told.
  */
-export class Session {
-  #link: Link;
+export class Watched {
+  #source: Source;
   #stage: Stage | undefined;
   #refused: string | undefined;
+  #isEmpty = false;
+  #openings = 0;
   #frame: Frame | undefined;
-  #refusal: string | undefined;
   #broken: string | undefined;
-  #starts = 0;
-  /** The last that was passed on, until Rust has dealt with it. */
-  #passing: Promise<unknown> = Promise.resolve();
   #waiting: ArrayBuffer | undefined;
   #listeners = new Set<() => void>();
 
-  constructor(link: Link) {
-    this.#link = link;
+  constructor(source: Source) {
+    this.#source = source;
   }
 
   /** What stands still, if there is anything to see yet. */
@@ -76,6 +102,16 @@ export class Session {
   /** Why there is nothing to see: what is wrong with the scenario. */
   get refused(): string | undefined {
     return this.#refused;
+  }
+
+  /** Whether nothing was opened yet. */
+  get isEmpty(): boolean {
+    return this.#isEmpty;
+  }
+
+  /** How often there was something else to look at. */
+  get openings(): number {
+    return this.#openings;
   }
 
   /** The frame on the screen, if any came yet. */
@@ -91,12 +127,9 @@ export class Session {
     return this.#waiting !== undefined;
   }
 
-  /**
-   * What is wrong, for the person to read: why no frame can be shown, or why
-   * the last order was refused.
-   */
+  /** What is wrong, for the person to read: why no frame can be shown. */
   get problem(): string | undefined {
-    return this.#broken ?? this.#refusal;
+    return this.#broken;
   }
 
   /** Calls `listener` after every change, until what this gives is called. */
@@ -106,7 +139,99 @@ export class Session {
   };
 
   async start(): Promise<void> {
-    await this.#link.open((message) => this.#receive(message)).catch(this.#break);
+    await this.#source.open((message) => this.#receive(message)).catch(this.#break);
+  }
+
+  #receive(message: Looks | ArrayBuffer): void {
+    if (message instanceof ArrayBuffer) {
+      if (!this.#waiting) {
+        requestAnimationFrame(() => this.#show());
+      }
+      this.#waiting = message;
+      return;
+    }
+    if (message !== "nothing" && "again" in message) {
+      this.#stage = message.again;
+      this.changed();
+      return;
+    }
+    // A frame from before belongs to another stage.
+    this.#frame = undefined;
+    this.#waiting = undefined;
+    this.#isEmpty = message === "nothing";
+    const { stage, refused }: { stage?: Stage; refused?: string } =
+      message === "nothing" ? {} : message;
+    this.#stage = stage;
+    this.#refused = refused;
+    this.#openings += 1;
+    this.changed();
+  }
+
+  #show(): void {
+    const bytes = this.#waiting;
+    this.#waiting = undefined;
+    if (!bytes) {
+      return;
+    }
+    try {
+      this.#frame = readFrame(bytes);
+    } catch (problem) {
+      // Rust is not told, so after two of these it sends no more.
+      this.#break(problem);
+      return;
+    }
+    this.changed();
+    this.#source.drawn(this.#frame.number).catch(this.#break);
+  }
+
+  readonly #break = (problem: unknown): void => {
+    this.#broken = inWords(problem);
+    this.changed();
+  };
+
+  protected changed(): void {
+    for (const listener of this.#listeners) {
+      listener();
+    }
+  }
+}
+
+/** The run that the person watches, and all that they do in the window. */
+export class Session extends Watched {
+  /** What is in a file, before it is opened. */
+  readonly preview: Watched;
+  #link: Link;
+  #refusal: string | undefined;
+  #starts = 0;
+  #lists: Lists | undefined;
+  #looked: File | undefined;
+  #isAsked = false;
+  /** The last that was passed on, until Rust has dealt with it. */
+  #passing: Promise<unknown> = Promise.resolve();
+
+  constructor(link: Link) {
+    super(link);
+    this.#link = link;
+    this.preview = new Watched(link.preview);
+  }
+
+  override async start(): Promise<void> {
+    await Promise.all([super.start(), this.preview.start()]);
+  }
+
+  /** The same, or why the last order was refused. */
+  override get problem(): string | undefined {
+    return super.problem ?? this.#refusal;
+  }
+
+  /** What can be opened, as it was last listed. */
+  get lists(): Lists | undefined {
+    return this.#lists;
+  }
+
+  /** The file in the preview, if it is in a list. */
+  get looked(): File | undefined {
+    return this.#looked;
   }
 
   /** Each of these says whether Rust did it. If not, `problem` says why. */
@@ -144,42 +269,49 @@ export class Session {
     return this.#order(() => this.#link.keep());
   }
 
-  #receive(message: Looks | ArrayBuffer): void {
-    if (message instanceof ArrayBuffer) {
-      if (!this.#waiting) {
-        requestAnimationFrame(() => this.#show());
-      }
-      this.#waiting = message;
-      return;
-    }
-    if ("again" in message) {
-      this.#stage = message.again;
-      this.#changed();
-      return;
-    }
-    // A frame from before belongs to another stage.
-    this.#frame = undefined;
-    this.#waiting = undefined;
-    this.#stage = "stage" in message ? message.stage : undefined;
-    this.#refused = "refused" in message ? message.refused : undefined;
-    this.#changed();
+  wait(waits: boolean): Promise<boolean> {
+    return this.#order(() => this.#link.wait(waits));
   }
 
-  #show(): void {
-    const bytes = this.#waiting;
-    this.#waiting = undefined;
-    if (!bytes) {
-      return;
+  playToEnd(): Promise<boolean> {
+    return this.#order(() => this.#link.playToEnd());
+  }
+
+  play(file: File): Promise<boolean> {
+    return this.#order(() => this.#link.play(file));
+  }
+
+  /** Shows this file in the preview. */
+  async look(file: File): Promise<boolean> {
+    this.#looked = file;
+    this.changed();
+    return this.#order(() => this.#link.look(file));
+  }
+
+  /** Lists anew what can be opened. */
+  list(): Promise<boolean> {
+    return this.#order(async () => {
+      this.#lists = await this.#link.lists();
+      this.changed();
+    });
+  }
+
+  /** Lets the person pick a file to play, and says whether it is played. */
+  async pick(): Promise<boolean> {
+    const isPlayed = await this.#ask(() => this.#link.pick());
+    if (isPlayed === false) {
+      // The preview has what is wrong with it, and no list has the file.
+      this.#looked = undefined;
+      this.changed();
     }
-    try {
-      this.#frame = readFrame(bytes);
-    } catch (problem) {
-      // Rust is not told, so after two of these it sends no more.
-      this.#break(problem);
-      return;
+    return isPlayed ?? false;
+  }
+
+  /** Lets the person choose the folder that is listed. */
+  async choose(): Promise<void> {
+    if (await this.#ask(() => this.#link.choose())) {
+      await this.list();
     }
-    this.#changed();
-    this.#link.drawn(this.#frame.number).catch(this.#break);
   }
 
   /**
@@ -189,31 +321,42 @@ export class Session {
    */
   #order(pass: () => Promise<void>): Promise<boolean> {
     const passed = this.#passing.then(async () => {
-      let refusal: string | undefined;
-      try {
-        await pass();
-      } catch (problem) {
-        refusal = inWords(problem);
-      }
-      if (refusal !== this.#refusal) {
-        this.#refusal = refusal;
-        this.#changed();
-      }
+      const [refusal] = await this.#try(pass);
       return refusal === undefined;
     });
     this.#passing = passed;
     return passed;
   }
 
-  readonly #break = (problem: unknown): void => {
-    this.#broken = inWords(problem);
-    this.#changed();
-  };
-
-  #changed(): void {
-    for (const listener of this.#listeners) {
-      listener();
+  /**
+   * Asks for something that the person answers in a dialog of the system,
+   * after what was ordered before. What is ordered next does not wait for the
+   * answer: a robot has to stop as the dialog takes the keys away.
+   */
+  async #ask<T>(ask: () => Promise<T>): Promise<T | undefined> {
+    if (this.#isAsked) {
+      return undefined;
     }
+    this.#isAsked = true;
+    await this.#passing;
+    const [, answer] = await this.#try(ask);
+    this.#isAsked = false;
+    return answer;
+  }
+
+  /** Gives why Rust refused this, or its answer. */
+  async #try<T>(ask: () => Promise<T>): Promise<[string | undefined, T?]> {
+    let result: [string | undefined, T?];
+    try {
+      result = [undefined, await ask()];
+    } catch (problem) {
+      result = [inWords(problem)];
+    }
+    if (result[0] !== this.#refusal) {
+      this.#refusal = result[0];
+      this.changed();
+    }
+    return result;
   }
 }
 
@@ -228,6 +371,9 @@ function inWords(problem: unknown): string {
  * frame belongs in a component of its own. A list or an object of a frame is
  * another one each time.
  */
-export function useSession<T>(session: Session, pick: (session: Session) => T): T {
+export function useSession<S extends Watched, T>(
+  session: S,
+  pick: (session: S) => T,
+): T {
   return useSyncExternalStore(session.subscribe, () => pick(session));
 }

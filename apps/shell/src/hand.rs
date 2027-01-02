@@ -1,5 +1,7 @@
 //! What a person does to the robots: who drives each, and by which orders.
 
+use std::collections::BTreeSet;
+
 use thunderjaw_core::{Action, RobotId};
 use thunderjaw_sim::{Cue, Scenario};
 
@@ -64,11 +66,16 @@ impl Hands {
         let at = usize::from(robot.0);
         if let Some(turn) = self.turns.iter_mut().find(|turn| turn.is_of(at)) {
             turn.to = Some(step);
-            let told = self.orders.iter().rev().find(|order| order.robot == robot);
-            if told.is_some_and(|order| order.action != Action::Stop) {
+            if self.goes(robot) {
                 self.order(robot, step, Action::Stop);
             }
         }
+    }
+
+    /// Whether the last order by hand for this robot was not to stop.
+    fn goes(&self, robot: RobotId) -> bool {
+        let told = self.orders.iter().rev().find(|order| order.robot == robot);
+        told.is_some_and(|order| order.action != Action::Stop)
     }
 
     /// The person gives this order. None comes at an earlier step than the one
@@ -116,6 +123,45 @@ impl Hands {
         let mut cut = scenario.clone();
         cut.script.retain(|cue| !self.leave_out(cue, scenario));
         cut
+    }
+
+    /// The scenario that gives the same run without these hands: the
+    /// [cut](Self::cut) one, with each order by hand as a line of its script.
+    /// Whoever drives at this step lets go of the keys.
+    pub(crate) fn written_into(&self, scenario: &Scenario, now: i64) -> Scenario {
+        let mut hands = self.clone();
+        for turn in self.turns.iter().filter(|turn| turn.to.is_none()) {
+            let robot = RobotId(turn.robot.try_into().expect("a robot's id gave it"));
+            if self.goes(robot) {
+                hands.order(robot, now, Action::Stop);
+            }
+        }
+        let by_hand = hands.orders.iter().map(|order| Cue {
+            time: scenario.step * order.step,
+            robot: scenario.robots[usize::from(order.robot.0)].name.clone(),
+            order: order.action,
+        });
+        // What was ordered after the last step began never acted.
+        let by_hand = by_hand.filter(|cue| cue.time < scenario.duration);
+        let mut script: Vec<_> = by_hand.collect();
+        let given = script.len();
+
+        let mut whole = self.cut(scenario);
+        whole.script.sort_by_key(|cue| cue.time);
+        script.append(&mut whole.script);
+        let (by_hand, rest) = script.split_at_mut(given);
+        // An order of the script comes after one by hand in the same step. It
+        // can have any time since the step before, and a run sorts by these.
+        let times: BTreeSet<_> = by_hand.iter().map(|cue| cue.time).collect();
+        for cue in rest {
+            let acts = scenario.step * cue.steps_before(scenario.step);
+            if times.contains(&acts) {
+                cue.time = acts;
+            }
+        }
+        script.sort_by_key(|cue| cue.time);
+        whole.script = script;
+        whole
     }
 }
 

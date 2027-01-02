@@ -6,7 +6,7 @@ import type { Frame } from "./frame";
 import { Shell } from "./Shell";
 import { type Change, type Command, type Link, Session } from "./session";
 import type { Driver, Stage } from "./stage";
-import { bytesWith, storedStage } from "./stored";
+import { bytesWith, quiet, storedStage } from "./stored";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -17,6 +17,15 @@ class Rust implements Link {
   told: (Command | Change | "start again" | "compare" | "keep" | [number, Driver])[] =
     [];
   refuse: string | undefined;
+  // `Scenarios.test.tsx` has what belongs to the files.
+  preview = quiet.preview;
+  wait = quiet.wait;
+  lists = quiet.lists;
+  look = quiet.look;
+  playToEnd = quiet.playToEnd;
+  play = quiet.play;
+  pick = quiet.pick;
+  choose = quiet.choose;
   #send: Parameters<Link["open"]>[0] = () => {};
 
   async open(message: Parameters<Link["open"]>[0]) {

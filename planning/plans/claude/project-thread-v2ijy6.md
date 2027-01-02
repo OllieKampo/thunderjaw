@@ -42,9 +42,7 @@ The window plays only the one file that it was started with. This branch adds th
 
 - [x] `feat(sim): add a late lidar and a parking car to the scenarios`: step 7
 - [x] `feat(shell): list the scenarios and the recordings`: step 1
-- [ ] `feat(app): open a scenario from a list`: steps 2, 3 and 6, without the dialogs
-- [ ] `feat(app): run a scenario without the window`: the rest of step 2
-- [ ] `feat(app): open files of one's own`: step 5
+- [x] `feat(app): open a scenario from a list`: steps 2, 3, 5 and 6, and step 4 behind the window
 - [ ] `feat(app): save a run as a scenario`: step 4
 - [ ] `docs: show how to open and save scenarios`
 
@@ -56,7 +54,7 @@ The window plays only the one file that it was started with. This branch adds th
 
 ## Next step
 
-The third commit point: the preview as a second `Feed` in `apps/desktop`, `Feed::play` and `Feed::wait`, and the view.
+**Save as a scenario…** in `Run.tsx`, with its tests. The window's command `save` and `Ask::Save` are there.
 
 ## In progress
 
@@ -72,6 +70,9 @@ Nothing.
 - 2027-01-02, otherwise than in the drawing: the examples keep their names in the repository, `route.toml` and `everything.toml`. The scenario's name in the top bar is no menu, since the recent files are one press away. The preview's "Last run" says what **Run headless** found, because a run that nobody recorded is not known. The Replay tab comes with phase 5.
 - 2027-01-02: new dependency `tauri-plugin-dialog` 2.9, from Tauri's own project. It adds four packages and changes the version of none. It asks for Rust 1.94, so `apps/desktop` asks for that in place of 1.92. The published crates stay at 1.89.
 - 2027-01-02, tried outside the repository, in a release build on a cloud machine with four cores: 500 files are read and checked in 0.05 s. A recording of 10 minutes and 40 MB opens in 0.25 ms. **Run headless** takes 15 ms for `route.toml` and 65 ms for `everything.toml`. The system's dialog opens on Linux.
+- 2027-01-02: three commit points became one. The preview is a second `Feed` with the same messages as the run, which never plays by itself, and **Run headless** lets it catch up in the slices of the loop. So there is no `preview.rs` and no thread for it, and the lists, the dialogs and the headless run share their commands and their view.
+- 2027-01-02: a saved file begins with one comment, which says what it was made from, so that the lists show that.
+- 2027-01-02: `THUNDERJAW_DATA` takes the place of `THUNDERJAW_RECORDINGS`, and `THUNDERJAW_ANSWERS` stands in for the person in a dialog. Only a build for the test reads them.
 - 2027-01-02: the developer wants saving a run in this branch, since no later phase has it.
 
 ## Tried and dropped
