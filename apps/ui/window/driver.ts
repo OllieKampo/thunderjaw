@@ -87,13 +87,28 @@ export class Driver {
     return driver;
   }
 
-  /** Closes the window. */
+  /** Ends the app, whatever it does. */
   async stop(): Promise<void> {
-    if (this.#app.exitCode === null && this.#app.signalCode === null) {
+    if (!this.#isGone()) {
       const gone = new Promise((done) => this.#app.once("exit", done));
       this.#app.kill();
       await gone;
     }
+  }
+
+  /** Closes the window as a person does, and waits until the app has ended. */
+  async close(): Promise<void> {
+    // The app may be gone before it answers.
+    await this.#ask("DELETE", `${this.#session}/window`).catch(() => {});
+    for (const end = Date.now() + PATIENCE; !this.#isGone(); await sleep(50)) {
+      if (Date.now() > end) {
+        throw new Error("the app goes on without its window");
+      }
+    }
+  }
+
+  #isGone(): boolean {
+    return this.#app.exitCode !== null || this.#app.signalCode !== null;
   }
 
   /** Runs the body of a function in the page, and gives what it returns. */
@@ -142,7 +157,7 @@ export class Driver {
     const end = Date.now() + PATIENCE;
     let last: unknown;
     while (Date.now() < end) {
-      if (this.#app.exitCode !== null || this.#app.signalCode !== null) {
+      if (this.#isGone()) {
         throw new Error(`the app ended before ${what}. It printed:\n${this.log}`);
       }
       try {

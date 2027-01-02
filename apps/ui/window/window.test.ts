@@ -145,6 +145,13 @@ test("it can be looked at in 3D", async () => {
   await expectTheScene("space");
 });
 
+/** Starts the runner with these words, and waits for its answer. */
+function runner(...words: string[]) {
+  const program = built("thunderjaw-run", "debug");
+  const { status, stdout, stderr } = spawnSync(program, words, { encoding: "utf8" });
+  return { status, said: stdout + stderr };
+}
+
 // The gate of release 0.2.0. What every speed and every moment of a new start
 // leave in the log is checked without a window, in `apps/shell`.
 test("the gate: the window's log of the route is the runner's", async () => {
@@ -169,17 +176,28 @@ test("the gate: the window's log of the route is the runner's", async () => {
   } finally {
     await other.stop();
   }
-  const runner = (...words: string[]) => {
-    const { status, stdout, stderr } = spawnSync(
-      built("thunderjaw-run", "debug"),
-      words,
-      { encoding: "utf8" },
-    );
-    return { status, said: stdout + stderr };
-  };
   expect(runner(route, "--log", theirs)).toMatchObject({ status: 0 });
   const compared = runner("--compare", join(ours, "route-1.tjlog"), theirs);
   expect(compared).toMatchObject({ status: 0 });
+});
+
+test("a recording is whole when the window is closed in the middle of it", async () => {
+  const folder = join(pictures, "closed");
+  rmSync(folder, { recursive: true, force: true });
+  const file = join(pictures, "long.toml");
+  const other = await Driver.start(file, { THUNDERJAW_RECORDINGS: folder });
+  try {
+    await other.press("Record this run, from its start");
+    await other.until("it records", async () =>
+      (await other.text(".status")).includes("Recording to long-1.tjlog"),
+    );
+    await other.close();
+  } finally {
+    await other.stop();
+  }
+  // It answers 1 for a log that was cut off.
+  const again = runner("--again", join(folder, "long-1.tjlog"));
+  expect(again).toMatchObject({ status: 0 });
 });
 
 test("a mistake in the file is shown with its line", async () => {
