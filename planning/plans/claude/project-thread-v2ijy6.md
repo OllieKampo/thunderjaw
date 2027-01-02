@@ -42,7 +42,7 @@ A recording can be listed and its scenario played anew, but nobody can see what 
 - [x] `feat(app): play a run back in Replay`: steps 4 and 5
 - [x] `feat(app): show a recording on a timeline`: what happened in it, the rest of step 5
 - [x] `feat(app): compare a recording`: step 6
-- [ ] `docs: show how to play a run back`
+- [x] `docs: show how to play a run back`
 
 ## Checks
 
@@ -52,7 +52,7 @@ A recording can be listed and its scenario played anew, but nobody can see what 
 
 ## Next step
 
-The sixth commit point: the design, the decisions, the changelog and the `run-app` skill. Then all checks, the measurements, and the `finish-branch` skill.
+The `finish-branch` skill: the description, then the review.
 
 ## In progress
 
