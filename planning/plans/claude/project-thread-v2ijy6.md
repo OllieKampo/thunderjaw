@@ -42,7 +42,7 @@ A person takes part in the run that the World view shows. They drive a robot wit
 - [x] `feat(app): change settings while a run goes`: step 4
 - [x] `feat(app): run again without the window, and compare`: step 5
 - [x] `feat(app): plot how a robot drives and how far its sensors are off`: step 6
-- [ ] `docs: show how to take part in a run`: the app's page, the roadmap, the milestone, the changelog and the `run-app` skill
+- [x] `docs: show how to take part in a run`: the app's page, the roadmap, the milestone, the changelog and the `run-app` skill
 
 ## Checks
 
@@ -53,7 +53,7 @@ A person takes part in the run that the World view shows. They drive a robot wit
 
 ## Next step
 
-The last commit point, the docs, then the `finish-branch` skill.
+The `finish-branch` skill. Then ask the developer about the pull request.
 
 ## In progress
 
