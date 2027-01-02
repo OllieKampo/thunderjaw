@@ -45,7 +45,16 @@ const KEYS = {
   ArrowRight: "\uE014",
   ArrowDown: "\uE015",
   Shift: "\uE008",
+  Home: "\uE011",
+  End: "\uE010",
+  Space: "\uE00D",
 };
+
+/**
+ * What fits this and is in the view that is shown. World and Replay have the
+ * same buttons, and the one that is not shown is there as well.
+ */
+const shown = (selector: string) => `:is(${selector}):not([hidden], [hidden] *)`;
 
 export class Driver {
   #app: ChildProcess;
@@ -135,15 +144,16 @@ export class Driver {
     return (await this.#ask("POST", `${this.#session}/execute/sync`, asked)) as T;
   }
 
-  /** The text of the first element that fits. */
+  /** The text of the first element that fits and is shown. */
   async text(selector: string): Promise<string> {
     const script = "return document.querySelector(arguments[0])?.textContent ?? ''";
-    return this.page(script, selector);
+    return this.page(script, shown(selector));
   }
 
   /** Presses the button with this label, with the mouse, once it is there. */
   async press(label: string): Promise<void> {
-    const asked = { using: "css selector", value: `button[aria-label="${label}"]` };
+    const value = shown(`button[aria-label="${label}"]`);
+    const asked = { using: "css selector", value };
     const found = await this.until(`there is a button ${label}`, () =>
       this.#ask("POST", `${this.#session}/element`, asked),
     );

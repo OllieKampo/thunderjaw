@@ -39,8 +39,8 @@ A recording can be listed and its scenario played anew, but nobody can see what 
 
 - [x] `feat(sim): give the part of a log that is not written yet`: step 1
 - [x] `feat(shell): play a log back from any moment`: steps 2 and 3
-- [ ] `feat(app): play a run back in Replay`: steps 4 and 5, without the timeline
-- [ ] `feat(app): show a recording on a timeline`: the rest of step 5
+- [x] `feat(app): play a run back in Replay`: steps 4 and 5
+- [ ] `feat(app): show a recording on a timeline`: what happened in it, the rest of step 5
 - [ ] `feat(app): compare a recording`: step 6
 - [ ] `docs: show how to play a run back`
 
@@ -52,7 +52,7 @@ A recording can be listed and its scenario played anew, but nobody can see what 
 
 ## Next step
 
-The third commit point: the commands in `apps/desktop`, then the view.
+The fourth commit point: the lanes of `apps/ui/src/Timeline.tsx`.
 
 ## In progress
 

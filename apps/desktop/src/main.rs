@@ -7,17 +7,19 @@
 
 mod ask;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Instant, SystemTime};
 
 use ask::Ask;
+use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, RunEvent, State};
-use thunderjaw_core::{Command, Duration, RobotId};
+use thunderjaw_core::{ClockCommand, Command, Duration, RobotId};
 use thunderjaw_shell::{
-    Change, Driver, Feed, File, Library, Lists, Message, save_scenario, since_1970,
+    Change, Driver, Feed, File, Jump, Library, Lists, Live, Message, Past, Show, Written,
+    is_recording, save_scenario, since_1970,
 };
 
 /// How long the loop rests before it looks at the clock again. Shorter than
@@ -31,19 +33,41 @@ const SLICE: std::time::Duration = std::time::Duration::from_millis(10);
 /// What the loop and the window's commands share.
 #[derive(Default)]
 struct Link {
-    /// The run that the person watches.
-    run: End,
-    /// What they look at in Scenarios before they open it. It never plays by
-    /// itself.
-    preview: End,
+    /// The run in the World view.
+    run: End<Live>,
+    /// What the person looks at in Scenarios before they open it. It never
+    /// plays by itself.
+    preview: End<Live>,
+    /// The recording in the Replay view.
+    replay: End<Past>,
+}
+
+/// What a part of the window looks at, by the name that the window has for it.
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Part {
+    Run,
+    Preview,
+    Replay,
 }
 
 /// A feed, and where its messages go.
-#[derive(Default)]
-struct End {
-    feed: Feed,
+struct End<S> {
+    feed: Feed<S>,
     /// None before the window has opened it.
     messages: Option<Channel<InvokeResponseBody>>,
+}
+
+/// What became of a file that the person picked.
+#[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Picked {
+    /// The scenario is played in the World view.
+    Played,
+    /// The recording is in the Replay view.
+    Replayed,
+    /// The preview says what is wrong with it.
+    Refused,
 }
 
 /// The link, as Tauri hands it to a command.
@@ -65,16 +89,21 @@ impl Shelf {
     }
 }
 
-impl Link {
-    fn end(&mut self, is_preview: bool) -> &mut End {
-        match is_preview {
-            true => &mut self.preview,
-            false => &mut self.run,
+impl<S> Default for End<S> {
+    fn default() -> Self {
+        Self {
+            feed: Feed::default(),
+            messages: None,
         }
     }
 }
 
-impl End {
+impl<S: Show> End<S> {
+    fn open(&mut self, messages: Channel<InvokeResponseBody>) {
+        self.messages = Some(messages);
+        self.feed.open();
+    }
+
     /// Catches up for a while, and sends what is new. This much real time has
     /// gone since the last one.
     fn go_on(&mut self, gone: Duration) {
@@ -95,21 +124,48 @@ impl End {
     }
 }
 
-/// The window is ready for the messages of the run, or of the preview. A
-/// window that was loaded again says so once more, and the run goes on where
-/// it was.
+/// A part of the window is ready for its messages. A window that was loaded
+/// again says so once more, and everything goes on where it was.
 #[tauri::command(async)]
-fn open(messages: Channel<InvokeResponseBody>, preview: bool, link: State<'_, Shared>) {
+fn open(messages: Channel<InvokeResponseBody>, part: Part, link: State<'_, Shared>) {
     let mut link = link.lock();
-    let end = link.end(preview);
-    end.messages = Some(messages);
-    end.feed.open();
+    match part {
+        Part::Run => link.run.open(messages),
+        Part::Preview => link.preview.open(messages),
+        Part::Replay => link.replay.open(messages),
+    }
 }
 
-/// The window drew this frame.
+/// That part of the window drew this frame.
 #[tauri::command(async)]
-fn drawn(number: u64, preview: bool, link: State<'_, Shared>) {
-    link.lock().end(preview).feed.drawn(number);
+fn drawn(number: u64, part: Part, link: State<'_, Shared>) {
+    let mut link = link.lock();
+    match part {
+        Part::Run => link.run.feed.drawn(number),
+        Part::Preview => link.preview.feed.drawn(number),
+        Part::Replay => link.replay.feed.drawn(number),
+    }
+}
+
+/// Has the plots of this robot in each frame of that part from now on, or
+/// none.
+#[tauri::command(async)]
+fn plot(robot: Option<RobotId>, part: Part, link: State<'_, Shared>) -> Result<(), String> {
+    let mut link = link.lock();
+    match part {
+        Part::Run => link.run.feed.plot(robot),
+        Part::Preview => link.preview.feed.plot(robot),
+        Part::Replay => link.replay.feed.plot(robot),
+    }
+}
+
+/// The window shows this part, or none of them if it is none. A run waits
+/// while the person does not see it, and so does a recording.
+#[tauri::command(async)]
+fn watch(part: Option<Part>, link: State<'_, Shared>) {
+    let mut link = link.lock();
+    link.run.feed.wait(part != Some(Part::Run));
+    link.replay.feed.wait(part != Some(Part::Replay));
 }
 
 /// The person gives an order. What is wrong with it comes back as text.
@@ -136,12 +192,6 @@ fn start_again(link: State<'_, Shared>) -> Result<(), String> {
     link.lock().run.feed.start_again()
 }
 
-/// Has the plots of this robot in each frame from now on, or none.
-#[tauri::command(async)]
-fn plot(robot: Option<RobotId>, link: State<'_, Shared>) -> Result<(), String> {
-    link.lock().run.feed.plot(robot)
-}
-
 /// Runs the run so far again without the window, and compares the two.
 #[tauri::command(async)]
 fn compare(link: State<'_, Shared>) -> Result<(), String> {
@@ -153,12 +203,6 @@ fn compare(link: State<'_, Shared>) -> Result<(), String> {
 fn keep(link: State<'_, Shared>, shelf: State<'_, Shelf>) -> Result<(), String> {
     let folder = shelf.lock().recordings();
     link.lock().run.feed.keep(&folder)
-}
-
-/// Lets the run wait while the window shows something else, or go on.
-#[tauri::command(async)]
-fn wait(waits: bool, link: State<'_, Shared>) {
-    link.lock().run.feed.wait(waits);
 }
 
 /// Gives every list of what can be opened, as they are now.
@@ -192,21 +236,89 @@ fn play(file: File, link: State<'_, Shared>, shelf: State<'_, Shelf>) -> Result<
     Ok(())
 }
 
-/// Lets the person pick a file, and plays it. Says whether it did: if it can't
-/// be played, the preview says why. None if the person picked nothing.
+/// Plays this recording back in the Replay view, or the run in the World view
+/// up to where it is if it is none. What is wrong with it comes back as text,
+/// and leaves what is in Replay alone.
 #[tauri::command(async)]
-fn pick(app: AppHandle, link: State<'_, Shared>, shelf: State<'_, Shelf>) -> Option<bool> {
+fn play_back(
+    file: Option<File>,
+    link: State<'_, Shared>,
+    shelf: State<'_, Shelf>,
+) -> Result<(), String> {
+    let past = match &file {
+        Some(file) => {
+            let open = link.lock().run.feed.is_writing();
+            let written = shelf.lock().written(file, open.as_deref())?;
+            Past::new(written)
+        }
+        None => {
+            // One that was started again is first where the person saw it.
+            while link.lock().run.feed.catch_up(50) {}
+            let mut now = link.lock();
+            let written = now.run.feed.written()?;
+            // It stays there until the window says what it shows.
+            let waited = now.run.feed.wait(true);
+            drop(now);
+            let past = Past::new(written);
+            if past.is_err() {
+                link.lock().run.feed.wait(waited);
+            }
+            past
+        }
+    };
+    let past = past.map_err(|why| why.to_string())?;
+    link.lock().replay.feed.show(Ok(past));
+    if let Some(file) = &file {
+        shelf.lock().note(file, now());
+    }
+    Ok(())
+}
+
+/// Goes to another moment of the recording.
+#[tauri::command(async)]
+fn jump(to: Jump, link: State<'_, Shared>) -> Result<(), String> {
+    link.lock().replay.feed.jump(to)
+}
+
+/// Does what the clock of the recording is told.
+#[tauri::command(async)]
+fn pace(command: ClockCommand, link: State<'_, Shared>) -> Result<(), String> {
+    link.lock().replay.feed.pace(command)
+}
+
+/// Lets the person pick a file, and plays it, or plays it back if it is a
+/// recording. None if the person picked nothing.
+#[tauri::command(async)]
+fn pick(app: AppHandle, link: State<'_, Shared>, shelf: State<'_, Shelf>) -> Option<Picked> {
     let folder = shelf.lock().folder().map(PathBuf::from);
     let path = Ask::Open.answer(&app, folder)?;
-    let found = Library::open_path(&path);
-    let is_fine = found.is_ok();
-    let mut link = link.lock();
-    link.end(!is_fine).feed.show(found);
-    drop(link);
-    if is_fine {
-        shelf.lock().note_path(&path, now());
+    let picked = match show_file(&path, &link) {
+        Ok(picked) => {
+            shelf.lock().note_path(&path, now());
+            picked
+        }
+        Err(why) => {
+            link.lock().preview.feed.show(Err(why));
+            Picked::Refused
+        }
+    };
+    Some(picked)
+}
+
+/// Shows this file in the view that it belongs to. What is wrong with it comes
+/// back as text, and leaves that view alone.
+fn show_file(path: &Path, link: &Shared) -> Result<Picked, String> {
+    if is_recording(path) {
+        let open = link.lock().run.feed.is_writing();
+        let written = Written::in_file(path, open.as_deref() == Some(path));
+        let past = Past::new(written).map_err(|why| why.to_string())?;
+        link.lock().replay.feed.show(Ok(past));
+        Ok(Picked::Replayed)
+    } else {
+        let run = Library::open_path(path)?;
+        link.lock().run.feed.show(Ok(run));
+        Ok(Picked::Played)
     }
-    Some(is_fine)
 }
 
 /// Lets the person choose the folder that is listed, and says whether they
@@ -262,6 +374,7 @@ fn keep_time(link: &Shared) {
         let mut link = link.lock();
         link.run.go_on(gone);
         link.preview.go_on(gone);
+        link.replay.go_on(gone);
     }
 }
 
@@ -269,9 +382,18 @@ fn main() {
     let file = std::env::args_os().nth(1).map(PathBuf::from);
     let link = Shared::default();
     // Without a file, the window opens where one can be picked.
-    if let Some(file) = &file {
-        link.lock().run.feed.show(Library::open_path(file));
-    }
+    let opened = file.filter(|file| match show_file(file, &link) {
+        Ok(_) => true,
+        Err(why) => {
+            // The window says so in the view that the file belongs to.
+            let mut link = link.lock();
+            match is_recording(file) {
+                true => link.replay.feed.show(Err(why)),
+                false => link.run.feed.show(Err(why)),
+            }
+            false
+        }
+    });
     link.lock().preview.feed.wait(true);
     let (clock, last) = (link.clone(), link.clone());
     let app = tauri::Builder::default().manage(link);
@@ -281,27 +403,28 @@ fn main() {
     let app = app.invoke_handler(tauri::generate_handler![
         open,
         drawn,
+        plot,
+        watch,
         tell,
         hand_over,
         change,
         start_again,
         compare,
-        plot,
         keep,
-        wait,
         lists,
         preview,
         play_to_end,
         play,
+        play_back,
+        jump,
+        pace,
         pick,
         choose,
         save
     ]);
     app.setup(move |app| {
         let mut library = Library::new(place(app.handle())?);
-        if let Some(file) = file
-            && clock.lock().run.feed.run().is_some()
-        {
+        if let Some(file) = opened {
             library.note_path(&file, now());
         }
         app.manage(Shelf(Mutex::new(library)));

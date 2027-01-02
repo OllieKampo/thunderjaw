@@ -74,6 +74,8 @@ pub struct Recording {
     pub steps: i64,
     /// How far it goes, in seconds.
     pub length: f64,
+    /// The round moments in it.
+    pub times: Vec<f64>,
     /// How it ends.
     pub is: Ending,
     /// How each condition of the scenario came out. Empty if the run did not

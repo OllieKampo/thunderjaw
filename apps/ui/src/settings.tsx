@@ -68,7 +68,7 @@ interface FactsProps {
   /** Whether they change all the while. */
   isLive?: boolean;
   /** Sets the one of this name, and says whether that was done. */
-  set?: (name: string, to: number) => Promise<boolean>;
+  set?: ((name: string, to: number) => Promise<boolean>) | undefined;
 }
 
 /** What there is to know, with a slider for what can be set. */

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Frame, readFrame } from "./frame";
 import type { Link, Source } from "./session";
-import type { Stage } from "./stage";
+import type { Recording, Stage } from "./stage";
 
 // For tests only. Rust stores what it sends of one run, with the numbers in
 // it, in `apps/shell/tests/frame.rs`.
@@ -12,6 +12,12 @@ const read = (name: string) => JSON.parse(readFileSync(join(stored, name), "utf8
 /** The stored stage, a new one each time. */
 export function storedStage(): Stage {
   return read("stage.json");
+}
+
+/** The same, as it is when the whole of that run is played back. */
+export function storedPast(changed: Partial<Recording> = {}): Stage {
+  const recording = { ...read("recording.json"), ...changed };
+  return { ...storedStage(), recording };
 }
 
 /** The bytes of a frame of it, a new copy each time. */
@@ -29,26 +35,34 @@ export function storedNumbers(): unknown {
   return read("frame.json");
 }
 
-const silent: Source = { async open() {}, async drawn() {} };
+const silent: Source = { async open() {}, async drawn() {}, async plot() {} };
 
 /** A way to Rust on which nothing comes of anything. */
 export const quiet: Link = {
   ...silent,
   preview: silent,
+  replay: {
+    ...silent,
+    async open(message) {
+      message("nothing");
+    },
+    async jump() {},
+    async pace() {},
+  },
+  async watch() {},
   async tell() {},
   async handOver() {},
   async change() {},
   async startAgain() {},
-  async plot() {},
   async compare() {},
   async keep() {},
-  async wait() {},
   async lists() {
     return { examples: [], folder: null, recordings: [], recent: [], problem: null };
   },
   async look() {},
   async playToEnd() {},
   async play() {},
+  async playBack() {},
   async pick() {
     return null;
   },

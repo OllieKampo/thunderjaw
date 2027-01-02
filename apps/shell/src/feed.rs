@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::flow::Flow;
-use crate::{Change, Driver, Frame, Jump, Live, Past, Stage};
+use crate::{Change, Driver, Frame, Jump, Live, Past, Stage, Written};
 use serde::Serialize;
 use thunderjaw_core::{ClockCommand, Command, Duration, RobotId};
 use thunderjaw_sim as sim;
@@ -120,9 +120,9 @@ impl<S: Show> Feed<S> {
     }
 
     /// Lets the run wait where it is, or go on. It waits while the window shows
-    /// something else.
-    pub fn wait(&mut self, waits: bool) {
-        self.waits = waits;
+    /// something else. Gives whether it did before.
+    pub fn wait(&mut self, waits: bool) -> bool {
+        std::mem::replace(&mut self.waits, waits)
     }
 
     /// The run, or why there is none.
@@ -260,6 +260,11 @@ impl Feed {
         let run = self.shown()?;
         let text = run.as_file().map_err(|why| why.to_string())?;
         Ok((format!("{}-2.toml", run.stage().name), text))
+    }
+
+    /// The run so far, to be played back.
+    pub fn written(&mut self) -> Result<Written, String> {
+        self.shown().map(|run| run.written())
     }
 
     /// Runs the run so far again without the window, and compares the two.

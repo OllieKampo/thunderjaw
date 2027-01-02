@@ -632,6 +632,11 @@ select {
   stroke-width: 1px;
 }
 
+.plot .now {
+  stroke: var(--cyan);
+  stroke-width: 1px;
+}
+
 .plot path.true {
   stroke: var(--cyan);
 }
@@ -778,6 +783,72 @@ select {
 ol.lines {
   display: flex;
   flex-direction: column-reverse;
+}
+
+.timeline {
+  --names: 150px;
+  overflow: auto;
+}
+
+.lanes {
+  position: relative;
+  min-height: 100%;
+  padding: 8px 40px 0 14px;
+}
+
+.lane {
+  display: grid;
+  grid-template-columns: var(--names) minmax(0, 1fr);
+  align-items: center;
+  height: 24px;
+  font: 400 11px / 1 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  position: relative;
+  grid-column: 2;
+  height: 100%;
+}
+
+.scale {
+  color: var(--muted);
+}
+
+.scale .at {
+  position: absolute;
+  top: 7px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* It lies over all the lanes, and takes what is pressed there. */
+.cursor {
+  position: absolute;
+  inset: 0 40px 0 calc(14px + var(--names));
+  cursor: pointer;
+  touch-action: none;
+}
+
+.cursor .line {
+  position: absolute;
+  top: 4px;
+  bottom: 0;
+  border-left: 2px solid var(--cyan);
+  transform: translateX(-1px);
+  pointer-events: none;
+}
+
+.cursor .says {
+  position: absolute;
+  bottom: 4px;
+  left: -1px;
+  padding: 3px 6px;
+  font: 500 10.5px / 1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--on-cyan);
+  background: var(--cyan);
+  transform: translateX(-50%);
 }
 
 .view {

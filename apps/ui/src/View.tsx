@@ -1,19 +1,40 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { type Vector3, WebGLRenderer } from "three";
 import { AXES } from "./axes";
-import { Camera, type Edge, type Look, type Way } from "./camera";
+import { Camera, type Edge, type Look, type Spot, type Way } from "./camera";
 import { Choice } from "./parts";
 import { boundsOf, type Layers, WorldScene } from "./scene";
-import { type Session, useSession, type Watched } from "./session";
+import { useSession, type Watched } from "./session";
 import { formatPose } from "./text";
 import type { Theme } from "./theme";
 
-interface Props {
-  session: Session;
+interface PictureProps {
+  session: Watched;
   theme: Theme;
   layers: Layers;
+}
+
+interface Props extends PictureProps {
   /** Which robot is selected, by its place in the list. */
   selected: number;
+  /** From where the world is seen at first, if not from the top. */
+  from?: Stand | undefined;
+  /** Gives from where it is seen now. */
+  ref?: Ref<() => Stand> | undefined;
+}
+
+/** How somebody looks at a world, and where their camera is. */
+export interface Stand {
+  look: Look;
+  /** None without a camera. */
+  spot: Spot | undefined;
 }
 
 const WAYS: [Way, string, string][] = [
@@ -30,6 +51,8 @@ interface Drawn {
   look: Look;
   /** What stays free round the world, if other than usual. It never changes. */
   edge?: Edge;
+  /** Where the camera is at first. It never changes either. */
+  spot?: Spot | undefined;
 }
 
 /**
@@ -38,7 +61,7 @@ interface Drawn {
  */
 function useDrawing(
   session: Watched,
-  { theme, layers, selected, look, edge }: Drawn,
+  { theme, layers, selected, look, edge, spot }: Drawn,
   moved: () => void,
 ) {
   const place = useRef<HTMLDivElement>(null);
@@ -72,7 +95,13 @@ function useDrawing(
   useEffect(() => drawing.current?.select(selected), [selected, session]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a session has its own drawing
   useEffect(() => drawing.current?.look(look), [look, session]);
-  return { place, problem };
+  // It comes last, for the way to look would move the camera.
+  useEffect(() => {
+    if (spot) {
+      drawing.current?.stand(spot);
+    }
+  }, [spot]);
+  return { place, problem, drawing };
 }
 
 const ABOVE: Look = { flat: true, way: "top" };
@@ -80,11 +109,7 @@ const ABOVE: Look = { flat: true, way: "top" };
 const NARROW: Edge = { x: 10, y: 10 };
 
 /** The world of a preview from above, which nobody moves. */
-export function Picture({
-  session,
-  theme,
-  layers,
-}: Omit<Props, "session" | "selected"> & { session: Watched }) {
+export function Picture({ session, theme, layers }: PictureProps) {
   const drawn = { theme, layers, selected: 0, look: ABOVE, edge: NARROW };
   const { place } = useDrawing(session, drawn, () => {});
   return (
@@ -93,8 +118,9 @@ export function Picture({
 }
 
 /** The world in 2D or 3D. */
-export function View({ session, theme, layers, selected }: Props) {
-  const [look, setLook] = useState<Look>(ABOVE);
+export function View({ session, theme, layers, selected, from, ref }: Props) {
+  const [first] = useState(from);
+  const [look, setLook] = useState(first?.look ?? ABOVE);
   const refused = useSession(session, ({ refused }) => refused);
   // Another world is seen whole at first.
   const openings = useSession(session, ({ openings }) => openings);
@@ -103,11 +129,16 @@ export function View({ session, theme, layers, selected }: Props) {
     see(openings);
     setLook({ ...look, way: "top" });
   }
-  const drawn = { theme, layers, selected, look };
-  const { place, problem } = useDrawing(session, drawn, () =>
+  const isPast = useSession(session, ({ stage }) => Boolean(stage?.recording));
+  const drawn = { theme, layers, selected, look, spot: first?.spot };
+  const { place, problem, drawing } = useDrawing(session, drawn, () =>
     // Who moves the camera wants it to stay there.
     setLook((look) => (look.way === "top" ? { ...look, way: "free" } : look)),
   );
+  useImperativeHandle(ref, () => () => ({ look, spot: drawing.current?.spot }), [
+    look,
+    drawing,
+  ]);
 
   return (
     <main className="view" ref={place} aria-label="World">
@@ -118,7 +149,7 @@ export function View({ session, theme, layers, selected }: Props) {
       ))}
       {refused ? (
         <Instead>
-          <p>This scenario can't be played.</p>
+          <p>This can't be played.</p>
           <pre>{refused}</pre>
         </Instead>
       ) : problem ? (
@@ -149,11 +180,19 @@ export function View({ session, theme, layers, selected }: Props) {
             />
           </div>
           <Pose session={session} robot={selected} />
-          <Legend layers={layers} />
+          <Legend layers={layers} isPast={isPast} />
         </>
       )}
     </main>
   );
+}
+
+/**
+ * What the dashed line is: the way that the script would take a robot, or the
+ * one that it took, which is then known.
+ */
+export function nameOfRoute(isPast: boolean): string {
+  return isPast ? "Path to come" : "Scripted route";
 }
 
 /** What is there in place of the world. */
@@ -166,7 +205,7 @@ function Instead({ children }: { children: ReactNode }) {
 }
 
 /** Where the selected robot is. */
-function Pose({ session, robot }: { session: Session; robot: number }) {
+function Pose({ session, robot }: { session: Watched; robot: number }) {
   const name = useSession(session, ({ stage }) => stage?.robots[robot]?.name);
   const pose = useSession(session, ({ frame }) => {
     const moving = frame?.robots[robot];
@@ -181,7 +220,7 @@ function Pose({ session, robot }: { session: Session; robot: number }) {
   );
 }
 
-function Legend({ layers }: { layers: Layers }) {
+function Legend({ layers, isPast }: { layers: Layers; isPast: boolean }) {
   return (
     <div className="over legend">
       {layers.driven && (
@@ -191,7 +230,7 @@ function Legend({ layers }: { layers: Layers }) {
       )}
       {layers.route && (
         <span>
-          <i className="key route" /> Scripted route
+          <i className="key route" /> {nameOfRoute(isPast)}
         </span>
       )}
       {layers.rays && (
@@ -274,6 +313,16 @@ class Drawing {
 
   look(look: Look): void {
     this.#camera.look = look;
+    this.#ask();
+  }
+
+  get spot(): Spot {
+    return this.#camera.spot;
+  }
+
+  /** Looks at the world from there. */
+  stand(spot: Spot): void {
+    this.#camera.spot = spot;
     this.#ask();
   }
 

@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 import type { Plot, Plotted } from "./frame";
-import { type Session, useSession } from "./session";
+import { useSession, type Watched } from "./session";
 import type { Stage } from "./stage";
 import { formatSetting } from "./text";
 
 interface Props {
-  session: Session;
+  session: Watched;
   stage: Stage;
   /** Which robot is selected, by its place in the list. */
   robot: number;
@@ -39,6 +39,7 @@ export function Plots({ session, stage, robot }: Props) {
             plot={plot}
             spots={frame.lines.slice(first, next)}
             now={frame.time}
+            length={stage.recording?.length ?? frame.time}
             takenOver={about?.takenOver ?? []}
           />
         );
@@ -51,18 +52,19 @@ interface ChartProps {
   plot: Plot;
   /** The points of each of its lines: the time, then how much it was. */
   spots: Float32Array[];
-  /** Where it ends at the right. */
   now: number;
+  /** Where it ends at the right. */
+  length: number;
   takenOver: number[];
 }
 
 /** One plot. It is as wide as there is room, and what is written in it is not. */
-function Chart({ plot, spots, now, takenOver }: ChartProps) {
+function Chart({ plot, spots, now, length, takenOver }: ChartProps) {
   const { name, unit, heights, times, lines } = plot;
   const [bottom = 0] = heights;
   const top = heights.at(-1) ?? 1;
   // In hundredths of the plot, from its left and from its top.
-  const x = (time: number) => (100 * time) / (now || 1);
+  const x = (time: number) => (100 * time) / (length || 1);
   const y = (value: number) => (100 * (top - value)) / (top - bottom);
   const points = lines.map((_, index) => {
     const all = spots[index] ?? new Float32Array();
@@ -114,6 +116,7 @@ function Chart({ plot, spots, now, takenOver }: ChartProps) {
             ))
             // The first one comes last, and so lies over the others.
             .reverse()}
+          {now < length && <path className="now" d={`M${x(now)} 0V100`} />}
         </svg>
         {heights.map((at) => (
           <span key={at} className="height" style={{ top: `${y(at)}%` }}>

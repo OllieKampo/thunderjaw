@@ -5,7 +5,7 @@ import { Facts, Seed } from "./settings";
 import type { Driver, Stage } from "./stage";
 import { formatComparison, formatFile } from "./text";
 
-export interface RobotProps {
+interface RobotProps {
   session: Session;
   stage: Stage;
   /** By its place in the stage's list. */

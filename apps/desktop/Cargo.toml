@@ -20,6 +20,7 @@ driver = ["dep:tauri-plugin-wdio-webdriver"]
 tauri-build = "2.8"
 
 [dependencies]
+serde.workspace = true
 # Without custom-protocol, Tauri looks for the front end on a server.
 tauri = { version = "2.13", features = ["custom-protocol"] }
 tauri-plugin-dialog = "2.9"

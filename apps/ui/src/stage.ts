@@ -46,6 +46,8 @@ export interface Recording {
   /** How many steps it has, and how many seconds these are. */
   steps: number;
   length: number;
+  /** The round moments in it. */
+  times: number[];
   is: Ending;
   /**
    * How each condition of the scenario came out. Empty if the run did not come

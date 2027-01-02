@@ -56,7 +56,16 @@ impl Ask<'_> {
     #[cfg(feature = "driver")]
     fn answer_of_a_test(self, answers: PathBuf) -> PathBuf {
         match self {
-            Self::Open => answers.join("opened.toml"),
+            Self::Open => {
+                let found =
+                    [RECORDING, SCENARIO].map(|kind| answers.join("opened").with_extension(kind));
+                let [recording, scenario] = found;
+                if recording.exists() {
+                    recording
+                } else {
+                    scenario
+                }
+            }
             Self::Folder => answers,
             Self::Save(name) => answers.join(name),
         }

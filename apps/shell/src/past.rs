@@ -226,6 +226,7 @@ impl Past {
             built_for: header.built_for.clone(),
             steps,
             length: length.as_secs(),
+            times: plot::moments(length.as_secs()),
             is: ending(&self.log, goes_on).0,
             results: results.collect(),
             orders,

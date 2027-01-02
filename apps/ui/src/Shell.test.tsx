@@ -19,11 +19,14 @@ class Rust implements Link {
   refuse: string | undefined;
   // `Scenarios.test.tsx` has what belongs to the files.
   preview = quiet.preview;
-  wait = quiet.wait;
+  watch = quiet.watch;
   lists = quiet.lists;
   look = quiet.look;
   playToEnd = quiet.playToEnd;
   play = quiet.play;
+  // And `Replay.test.tsx` what belongs to recordings.
+  replay = quiet.replay;
+  playBack = quiet.playBack;
   pick = quiet.pick;
   choose = quiet.choose;
   save: Link["save"] = quiet.save;

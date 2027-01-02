@@ -190,8 +190,7 @@ pub(crate) fn plots(
 ) -> (Vec<Plot>, Vec<Vec<Spot>>) {
     let (mut plots, mut all) = (Vec::new(), Vec::new());
     let (step, now) = (clock.step(), fact::seconds(clock.now()));
-    let times = ticks(0.0, now, 4);
-    let times: Vec<_> = times.into_iter().filter(|time| *time <= now).collect();
+    let times = moments(now);
     let mut plot = |name, unit, lines: Vec<(Plotted, &Curve)>| {
         let (lines, spots): (Vec<_>, Vec<_>) = (lines.into_iter())
             .map(|(line, curve)| (line, curve.spots(step)))
@@ -278,6 +277,12 @@ impl Off {
         self.curve
             .note(step, (told - place.translation).xy().norm());
     }
+}
+
+/// The round moments in so many seconds.
+pub(crate) fn moments(length: f64) -> Vec<f64> {
+    let all = ticks(0.0, length, 4).into_iter();
+    all.filter(|time| *time <= length).collect()
 }
 
 /// Round numbers that are equally far apart, from `low` or just below to

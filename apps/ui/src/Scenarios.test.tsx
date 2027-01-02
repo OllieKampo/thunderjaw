@@ -5,20 +5,23 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Frame } from "./frame";
 import type { File, Lists } from "./library";
 import { Shell } from "./Shell";
-import { type Link, Session, type Source } from "./session";
+import { type Link, type Playback, Session } from "./session";
 import type { Looks } from "./stage";
-import { bytesWith, quiet, storedStage } from "./stored";
+import { bytesWith, quiet, storedPast, storedStage } from "./stored";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
-/** One end of Rust, which the run has, and the preview as well. */
-class End implements Source {
+/** One end of Rust, which the run has, and the others as well. */
+class End implements Playback {
   send: (message: Looks | ArrayBuffer) => void = () => {};
 
   async open(message: End["send"]) {
     this.send = message;
   }
   async drawn() {}
+  async plot() {}
+  async jump() {}
+  async pace() {}
 }
 
 const LISTS: Lists = {
@@ -52,11 +55,13 @@ const ROUTE: File = { list: "examples", name: "route.toml" };
 
 let run: End;
 let preview: End;
+let replay: End;
 /** What Rust was asked for, in order. */
 let asked: unknown[];
 let lists: Lists;
 /** What Rust does when a file is played, and when the person picks one. */
 let play: () => Promise<void>;
+let playBack: () => Promise<void>;
 let pick: Link["pick"];
 let session: Session;
 let root: Root;
@@ -91,8 +96,8 @@ const pressTwice = (label: string) =>
   act(async () =>
     button(label).dispatchEvent(new MouseEvent("dblclick", { bubbles: true })),
   );
-const isWorldShown = () =>
-  !document.querySelector<HTMLElement>(".middle:not(.scenarios)")?.hidden;
+/** Which view is shown, by its tab. */
+const view = () => text('[aria-label="Views"] [aria-pressed="true"]');
 /** What the preview says of the file, by name. */
 const about = () =>
   Object.fromEntries(
@@ -109,8 +114,10 @@ beforeEach(async () => {
   );
   // There is no WebGL here, and three.js says so at length.
   vi.spyOn(console, "error").mockImplementation(() => {});
-  [run, preview, asked, lists] = [new End(), new End(), [], LISTS];
+  [run, preview, replay] = [new End(), new End(), new End()];
+  [asked, lists] = [[], LISTS];
   play = async () => run.send({ stage: storedStage() });
+  playBack = async () => replay.send({ stage: storedPast() });
   pick = async () => null;
   const note = async (what: unknown) => {
     asked.push(what);
@@ -119,13 +126,18 @@ beforeEach(async () => {
     ...quiet,
     open: (message) => run.open(message),
     preview,
+    replay,
     lists: async () => lists,
     tell: note,
-    wait: (waits) => note({ waits }),
+    watch: (part) => note({ watch: part }),
     look: (file) => note({ look: file }),
     async play(file) {
       await note({ play: file });
       await play();
+    },
+    async playBack(file) {
+      await note({ playBack: file });
+      await playBack();
     },
     playToEnd: () => note("to its end"),
     pick: () => pick(),
@@ -135,6 +147,7 @@ beforeEach(async () => {
   await act(async () => root.render(<Shell session={session} />));
   await session.start();
   await show(run, "nothing");
+  await show(replay, "nothing");
 });
 
 afterEach(async () => {
@@ -144,7 +157,7 @@ afterEach(async () => {
 });
 
 test("without a scenario the files are shown, and the first is looked at", async () => {
-  expect(isWorldShown()).toBe(false);
+  expect(view()).toBe("Scenarios");
   expect(button("World").disabled).toBe(true);
   expect(text(".name")).toBe("No scenario open");
   expect(text(".top .badge")).toBe("Idle");
@@ -156,13 +169,27 @@ test("without a scenario the files are shown, and the first is looked at", async
 
 test("one press looks into a file, and two play it", async () => {
   asked.length = 0;
-  await press("route-1.tjlog");
-  const looked = { list: "recordings", name: "route-1.tjlog" };
-  expect(asked).toEqual([{ look: looked }]);
-  expect(isWorldShown()).toBe(false);
-  await pressTwice("route-1.tjlog");
-  expect(asked.slice(1)).toEqual([{ play: looked }, { waits: false }]);
-  expect(isWorldShown()).toBe(true);
+  await press("route.toml");
+  expect(asked).toEqual([{ look: ROUTE }]);
+  expect(view()).toBe("Scenarios");
+  await pressTwice("route.toml");
+  expect(asked.slice(1)).toEqual([{ play: ROUTE }, { watch: "run" }]);
+  expect(view()).toBe("World");
+});
+
+test("two presses on a recording play it back", async () => {
+  const old = { list: "recent", name: "/home/a/old.tjlog" };
+  const listed = { list: "recordings", name: "route-1.tjlog" };
+  for (const [label, file] of [
+    ["Recent: old.tjlog", old],
+    ["route-1.tjlog", listed],
+  ] as const) {
+    asked.length = 0;
+    await pressTwice(label);
+    expect(asked).toEqual([{ playBack: file }, { watch: "replay" }]);
+    expect(view()).toBe("Replay");
+    await press("Scenarios");
+  }
 });
 
 test("the run waits while the files are shown, and then goes on", async () => {
@@ -170,12 +197,12 @@ test("the run waits while the files are shown, and then goes on", async () => {
   await frame(run, { state: "running" });
   asked.length = 0;
   await press("Scenarios");
-  expect(asked[0]).toEqual({ waits: true });
+  expect(asked[0]).toEqual({ watch: null });
   expect(text(".top .badge")).toBe("Waits");
   expect(button("Pause").disabled).toBe(true);
   asked.length = 0;
   await press("World");
-  expect(asked).toEqual([{ waits: false }]);
+  expect(asked).toEqual([{ watch: "run" }]);
   expect(text(".top .badge")).toBe("Running");
   expect(button("Pause").disabled).toBe(false);
 });
@@ -198,7 +225,7 @@ test("a key that is held is let go, and no key drives behind the files", async (
   await hold();
   expect(asked.slice(1, 3)).toEqual([
     { robot: { robot: 0, action: "stop" } },
-    { waits: true },
+    { watch: null },
   ]);
   expect(asked.slice(3).filter((what) => "robot" in Object(what))).toEqual([]);
 });
@@ -254,8 +281,18 @@ test("a file that can't be played leaves everything as it is", async () => {
   play = () => Promise.reject("route.toml is gone");
   await show(preview, { stage: storedStage() });
   await press("Open");
-  expect(isWorldShown()).toBe(false);
+  expect(view()).toBe("Scenarios");
   expect(text('.status [role="alert"]')).toBe("route.toml is gone");
+});
+
+test("a recording that can't be played back leaves everything as it is", async () => {
+  playBack = () => Promise.reject("route-1.tjlog is gone");
+  await press("route-1.tjlog");
+  await show(preview, { stage: storedStage() });
+  await press("Play back");
+  expect(view()).toBe("Scenarios");
+  expect(text('.status [role="alert"]')).toBe("route-1.tjlog is gone");
+  expect(button("Replay").disabled).toBe(true);
 });
 
 test("a recording has its verdict, and its scenario can be played", async () => {
@@ -272,7 +309,7 @@ test("a recent file is a recording if Rust says so", async () => {
   await press("Recent: old.toml");
   expect(button("Open")).toBeDefined();
   await press("Recent: old.tjlog");
-  expect(button("Open its scenario")).toBeDefined();
+  expect(button("Play back")).toBeDefined();
 });
 
 test("the library shows one list or all", async () => {
@@ -311,7 +348,7 @@ test("files are listed anew when the person comes back to the window", async () 
 });
 
 test("a dialog is asked for once, and holds up no order", async () => {
-  let answer: (isPlayed: boolean | null) => void = () => {};
+  let answer: (picked: Awaited<ReturnType<Link["pick"]>>) => void = () => {};
   let dialogs = 0;
   pick = () => {
     dialogs += 1;
@@ -325,17 +362,45 @@ test("a dialog is asked for once, and holds up no order", async () => {
   expect(await session.tell({ clock: "pause" })).toBe(true);
   // The person closes it without a file.
   await act(async () => answer(null));
-  expect(isWorldShown()).toBe(false);
+  expect(view()).toBe("Scenarios");
   expect(button("route.toml").getAttribute("aria-pressed")).toBe("true");
   // Then they pick one with a mistake in it, and then a good one.
   await press("Open a file…");
-  await act(async () => answer(false));
-  expect(isWorldShown()).toBe(false);
+  await act(async () => answer("refused"));
+  expect(view()).toBe("Scenarios");
   expect(button("route.toml").getAttribute("aria-pressed")).toBe("false");
   await press("Open a file…");
   await act(async () => {
     run.send({ stage: storedStage() });
-    answer(true);
+    answer("played");
   });
-  expect(isWorldShown()).toBe(true);
+  expect(view()).toBe("World");
+  await press("Scenarios");
+  await press("Open a file…");
+  await act(async () => {
+    answer("replayed");
+    replay.send({ stage: storedPast() });
+  });
+  expect(view()).toBe("Replay");
+});
+
+test("the preview stays with what is wrong with a file that was picked", async () => {
+  let listed = () => {};
+  await press("route.toml");
+  session.list = () =>
+    new Promise((done) => {
+      listed = () => done(true);
+    });
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  let answer = () => {};
+  pick = () =>
+    new Promise((done) => {
+      answer = () => done("refused");
+    });
+  await press("Open a file…");
+  asked.length = 0;
+  // The lists come while the person still has the dialog before them.
+  await act(async () => listed());
+  await act(async () => answer());
+  expect(asked).toEqual([]);
 });

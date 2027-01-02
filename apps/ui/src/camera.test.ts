@@ -155,3 +155,31 @@ test("in 2D both buttons of the mouse move the view along, and none turns it", (
     expect(down.z).toBeCloseTo(-1);
   }
 });
+
+test.each([
+  { flat: true, way: "free" },
+  { flat: false, way: "free" },
+  { flat: true, way: "follow" },
+  { flat: false, way: "follow" },
+] as const)("another camera can stand where one stands, $flat, $way", (look) => {
+  const one = camera(look);
+  one.camera.bounds = box;
+  one.camera.robot = new Vector3(3, 4, 0);
+  one.wheel(-500);
+  one.drag(40, 30, 2);
+  one.drag(70, 20, 0);
+  // The other one has no size yet when it is told.
+  const other = camera(look, [1, 1]);
+  other.camera.bounds = box;
+  other.camera.spot = one.camera.spot;
+  other.camera.resize(WIDE, HIGH);
+  other.camera.robot = new Vector3(3, 4, 0);
+  for (const [x, y] of [
+    [0, 0],
+    [7, -3],
+    [20, 15],
+  ] as const) {
+    expect(other.at(x, y).distanceTo(one.at(x, y))).toBeLessThan(1e-9);
+  }
+  expect(other.moved).not.toHaveBeenCalled();
+});
