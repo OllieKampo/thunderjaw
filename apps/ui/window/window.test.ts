@@ -245,9 +245,11 @@ test("a person takes the robot over, drives it by the arrow keys, and sets it", 
       /0[3-9]\.\d{3}/.test(await other.text(".top")),
     );
     await other.press("Run headless and compare");
-    await other.until("it is the same without the window", async () =>
-      (await other.text(".side.right")).includes("The same up to 00:0"),
-    );
+    const found = await other.until("it was run again", async () => {
+      const says = await other.text("output.note");
+      return says !== "It is run again without the window." && says;
+    });
+    expect(found).toContain("The same up to 00:0");
     await other.press("Plots");
     await other.until("it plots how the robot went", async () => {
       const way = "return document.querySelector('.plot path.true')?.getAttribute('d')";
