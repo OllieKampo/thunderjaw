@@ -208,6 +208,11 @@ test("a person takes the robot over, drives it by the arrow keys, and sets it", 
     await other.letGo("Shift");
     await other.letGo("ArrowUp");
     await goes("0.00");
+    // Back the way it came, where no wall is near.
+    await other.hold("ArrowDown");
+    await goes("0.50");
+    await other.letGo("ArrowDown");
+    await goes("0.00");
 
     // A list takes the arrows for itself.
     const focus = "document.querySelector(arguments[0]).focus()";
@@ -228,11 +233,9 @@ test("a person takes the robot over, drives it by the arrow keys, and sets it", 
     // At its fastest it is now half as fast, and the run goes on.
     await other.put("Max speed", "0.5");
     await other.hold("Shift");
-    await other.hold("ArrowDown");
-    await other.hold("ArrowRight");
+    await other.hold("ArrowUp");
     await goes("0.50");
-    await other.letGo("ArrowRight");
-    await other.letGo("ArrowDown");
+    await other.letGo("ArrowUp");
     await other.letGo("Shift");
     await other.press("Next seed");
     await other.until("it has the next seed", async () =>
