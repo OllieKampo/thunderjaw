@@ -394,3 +394,55 @@ test("while Rust goes to a moment, only the newest of the next ones counts", asy
   await act(async () => done());
   expect(told).toHaveLength(2);
 });
+
+/** What is in a lane of the timeline. */
+const lane = (name: string) => all(`.lane[aria-label="${name}"] .track > *`);
+
+test("the timeline has what the selected robot was told and ran into", async () => {
+  const stage = storedPast();
+  await start("nothing", { stage });
+  const { orders = [], collisions = [] } = stage.recording ?? {};
+  expect(lane("Orders").map(({ textContent }) => textContent)).toEqual([
+    orders[0]?.what,
+  ]);
+  const [hit] = lane("Collisions");
+  expect(hit?.textContent).toBe(collisions[0]?.what);
+  expect(Number.parseFloat(hit?.style.left ?? "")).toBeCloseTo(80.4);
+  // The platform had two orders, each until the next, and met nothing.
+  await select(`${stage.robots[2]?.name} `);
+  expect(lane("Orders").map(({ style }) => [style.left, style.right])).toEqual([
+    ["12.5%", "25%"],
+    ["75%", "0%"],
+  ]);
+  expect(lane("Collisions")[0]?.textContent).toBe("none");
+});
+
+test("several that are too close say how many they were", async () => {
+  const mark = { time: 1, step: 500, robot: 0, what: "stop", count: 7 };
+  await start("nothing", { stage: storedPast({ orders: [mark] }) });
+  expect(lane("Orders")[0]?.textContent).toBe("stop (the last of 7)");
+});
+
+test("each condition has its result where it was decided, and leads there", async () => {
+  const stage = storedPast();
+  await start("nothing", { stage });
+  for (const [index, { name }] of stage.checks.entries()) {
+    const result = stage.recording?.results[index];
+    const [said] = lane(name);
+    const badge = button(`What decided ${name}`);
+    expect(said?.textContent).toBe(
+      `${result?.passed ? "Pass" : "Fail"}${result?.reason}`,
+    );
+    expect(badge.disabled).toBe(result?.step === null);
+    told.length = 0;
+    await press(`What decided ${name}`);
+    expect(told).toEqual(badge.disabled ? [] : [{ to: result?.step }]);
+  }
+});
+
+test("without a verdict each condition says why there is none", async () => {
+  const stage = storedPast({ is: "stopped", results: [] });
+  await start("nothing", { stage });
+  const [said] = lane(stage.checks[0]?.name ?? "");
+  expect(said?.textContent).toBe("no verdict, for it was stopped before its end");
+});

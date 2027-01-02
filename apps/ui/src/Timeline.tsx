@@ -1,7 +1,8 @@
-import { type PointerEvent, useRef } from "react";
+import { type PointerEvent, type ReactNode, useRef } from "react";
 import { placesOf } from "./marks";
+import { ENDINGS } from "./Scenarios";
 import { type Replay, useSession } from "./session";
-import type { Recording, Stage } from "./stage";
+import type { Decided, Mark, Recording, Stage } from "./stage";
 import { formatSetting, formatTime } from "./text";
 
 interface Props {
@@ -16,13 +17,35 @@ const CLOSE = 6;
 /** How far the pointer moves before it drags, in pixels. A hand is not still. */
 const STILL = 3;
 
-/** A recording from its start to its end, and the moment that is shown. */
+/**
+ * A recording from its start to its end: what the selected robot was told and
+ * ran into, how each condition came out, and the moment that is shown.
+ */
 export function Timeline({ replay, stage, robot }: Props) {
-  const { recording } = stage;
+  const { recording, checks } = stage;
+  const isOwn = (mark: Mark) => mark.robot === robot;
   return (
     recording && (
       <div className="timeline">
         <div className="lanes">
+          <Lane name="Orders">
+            <Marks marks={recording.orders.filter(isOwn)} recording={recording} />
+          </Lane>
+          <Lane name="Collisions">
+            <Marks
+              marks={recording.collisions.filter(isOwn)}
+              recording={recording}
+              isHit
+            />
+          </Lane>
+          {checks.map(({ name }, index) => (
+            <Lane key={name} name={name}>
+              <Result
+                {...{ replay, recording, name }}
+                result={recording.results[index]}
+              />
+            </Lane>
+          ))}
           <Scale recording={recording} />
           <Cursor {...{ replay, recording, robot }} />
         </div>
@@ -31,9 +54,85 @@ export function Timeline({ replay, stage, robot }: Props) {
   );
 }
 
-/** How far along the timeline a moment is. */
-function along(time: number, { length }: Recording): string {
-  return `${(100 * time) / (length || 1)}%`;
+/** How far along the timeline a moment is, in hundredths. */
+function along(time: number, { length }: Recording): number {
+  return (100 * time) / (length || 1);
+}
+
+function Lane({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <section className="lane" aria-label={name}>
+      <h3 title={name}>{name}</h3>
+      <div className="track">{children}</div>
+    </section>
+  );
+}
+
+interface MarksProps {
+  /** Those of one robot. */
+  marks: Mark[];
+  recording: Recording;
+  isHit?: boolean;
+}
+
+/** What happened, each up to the next of them. */
+function Marks({ marks, recording, isHit }: MarksProps) {
+  if (marks.length === 0) {
+    return <span className="none">none</span>;
+  }
+  return marks.map(({ time, what, count }, index) => {
+    const next = marks[index + 1]?.time ?? recording.length;
+    const [left, right] = [along(time, recording), 100 - along(next, recording)];
+    return (
+      <span
+        key={time}
+        className={`mark ${isHit ? "hit" : ""}`}
+        style={{ left: `${left}%`, right: `${right}%` }}
+      >
+        {what}
+        {count > 1 && ` (the last of ${count})`}
+      </span>
+    );
+  });
+}
+
+interface ResultProps {
+  replay: Replay;
+  recording: Recording;
+  /** What the condition is called. */
+  name: string;
+  /** None if the run did not come to its end. */
+  result: Decided | undefined;
+}
+
+/** How a condition came out, at the moment that decided it. */
+function Result({ replay, recording, name, result }: ResultProps) {
+  if (!result) {
+    const [, , why] = ENDINGS[recording.is];
+    return <span className="none">{why ?? "no verdict"}</span>;
+  }
+  const { passed, reason, time, step } = result;
+  const at = along(time ?? recording.length, recording);
+  // What is said of it goes where there is more room.
+  const isLate = at > 50;
+  const [says, colour] = ENDINGS[passed ? "passed" : "failed"];
+  return (
+    <span
+      className={`result ${isLate ? "late" : ""}`}
+      style={isLate ? { right: `${100 - at}%` } : { left: `${at}%` }}
+    >
+      <button
+        type="button"
+        className={`badge ${colour}`}
+        aria-label={`What decided ${name}`}
+        disabled={step === null}
+        onClick={() => step !== null && replay.jump({ to: step })}
+      >
+        {says}
+      </button>
+      {reason}
+    </span>
+  );
 }
 
 function Scale({ recording }: { recording: Recording }) {
@@ -42,7 +141,11 @@ function Scale({ recording }: { recording: Recording }) {
     <div className="lane scale">
       <div className="track">
         {times.map((time, index) => (
-          <span key={time} className="at" style={{ left: along(time, recording) }}>
+          <span
+            key={time}
+            className="at"
+            style={{ left: `${along(time, recording)}%` }}
+          >
             {formatSetting(time)}
             {index === times.length - 1 && " s"}
           </span>
@@ -116,7 +219,7 @@ function Cursor({ replay, recording, robot }: CursorProps) {
       onPointerUp={letGo}
       onPointerCancel={letGo}
     >
-      <i className="line" style={{ left: along(time, recording) }}>
+      <i className="line" style={{ left: `${along(time, recording)}%` }}>
         <span className="says">{formatTime(time)}</span>
       </i>
     </div>

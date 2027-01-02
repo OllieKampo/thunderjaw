@@ -203,6 +203,24 @@ export class Driver {
     );
   }
 
+  /** Presses this with the mouse, so far along it: from 0 at its left to 1. */
+  async pressAt(selector: string, part: number): Promise<void> {
+    const [x, y] = await this.page<[number, number]>(
+      `const { left, top, width, height } =
+         document.querySelector(arguments[0]).getBoundingClientRect();
+       return [left + arguments[1] * width, top + height / 2].map(Math.round);`,
+      shown(selector),
+      part,
+    );
+    const actions = [
+      { type: "pointerMove", x, y },
+      { type: "pointerDown", button: 0 },
+      { type: "pointerUp", button: 0 },
+    ];
+    const mouse = { type: "pointer", id: "mouse", actions };
+    await this.#ask("POST", `${this.#session}/actions`, { actions: [mouse] });
+  }
+
   /** Presses a key down, and holds it until it is let go. */
   hold(key: keyof typeof KEYS): Promise<void> {
     return this.#key("keyDown", key);

@@ -413,19 +413,18 @@ test("a run and a recording are played back, from any moment", async () => {
   };
   try {
     await other.press("Record this run, from its start");
-    await other.pick("Speed", "4×");
     await says("rover · x", ".pose");
     await other.press("3D");
     await other.press("Follow");
-    await other.until("the robot drives", async () => (await clock()) > "00:03");
+    await other.until("the robot drives", async () => (await clock()) > "00:01");
     await other.press("Replay");
     await says("World waits at", ".status");
     // It stands at the very moment where the run is.
-    const held = await other.until("both are at one moment", async () => {
-      const now = await clock();
-      return (await other.text(".status")).includes(`World waits at ${now}`) && now;
-    });
-    expect(held > "00:03").toBe(true);
+    await other.until("both are at one moment", async () =>
+      (await other.text(".status")).includes(`World waits at ${await clock()}`),
+    );
+    const held = await clock();
+    expect(held > "00:01").toBe(true);
     await says("Stands", ".status");
     const pressed = () => other.text('[aria-label="Camera"] [aria-pressed="true"]');
     expect(await pressed()).toBe("Follow");
@@ -443,6 +442,12 @@ test("a run and a recording are played back, from any moment", async () => {
     await other.until("time passes", async () => (await clock()) > "00:00.3");
     await other.press("Pause");
     await says("Stands", ".status");
+    await says("0.5 m/s", '[aria-label="Orders"]');
+    await other.pressAt('[aria-label="Moment"]', 0.5);
+    await other.until("it is in the middle", async () => {
+      const half = Number(held.slice(3)) / 2;
+      return Math.abs(Number((await clock()).slice(3)) - half) < 0.1;
+    });
 
     // World is where it was, and goes on.
     await other.press("World");
