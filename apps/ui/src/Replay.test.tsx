@@ -167,6 +167,16 @@ test("from the files, what was played back last is there again", async () => {
   expect(selected()).toBe(before);
 });
 
+test("a scenario that is refused can't be played back", async () => {
+  await start({ refused: "line 3" }, "nothing");
+  expect(button("Replay").disabled).toBe(true);
+  // But what was played back before is there still.
+  await show(replay, { stage: storedPast() });
+  told.length = 0;
+  await press("Replay");
+  expect(told).toEqual([{ watch: "replay" }]);
+});
+
 test("the window begins with the recording that it is opened with", async () => {
   await start("nothing", { stage: storedPast() });
   expect(view()).toBe("Replay");

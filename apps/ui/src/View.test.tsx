@@ -19,6 +19,7 @@ vi.mock("three", async (original) => ({
     setPixelRatio() {}
     setSize() {}
     dispose() {}
+    forceContextLoss() {}
     render(scene: Scene, camera: Camera) {
       let things = 0;
       scene.traverseVisible(() => {

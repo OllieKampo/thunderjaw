@@ -66,6 +66,7 @@ export function Shell({ session }: { session: Session }) {
   const { view, open, isEmpty, hasPast } = useView(session);
   const [selected, select] = useSelection(session);
   const { robot } = selected;
+  const hasRun = useSession(session, ({ stage }) => stage !== undefined);
   const isWorld = view === "world";
   const isReplay = view === "replay";
   // From where a run was seen as it went from World to Replay.
@@ -126,10 +127,10 @@ export function Shell({ session }: { session: Session }) {
           <Tab
             name="Replay"
             isOn={isReplay}
-            off={isEmpty && !hasPast}
+            off={!hasRun && !hasPast}
             press={() => {
               // From World, it is the run there that the person wants to see.
-              if (isWorld || !hasPast) {
+              if ((isWorld && hasRun) || !hasPast) {
                 playBack();
               } else {
                 open("replay");

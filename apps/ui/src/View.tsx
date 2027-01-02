@@ -332,6 +332,9 @@ class Drawing {
     this.#camera.dispose();
     this.#world.dispose();
     this.#renderer.dispose();
+    // A web view has room for some 16 of these, and takes back the oldest, which
+    // is that of World. Each recording that is opened has a new one.
+    this.#renderer.forceContextLoss();
     this.#renderer.domElement.remove();
   }
 
