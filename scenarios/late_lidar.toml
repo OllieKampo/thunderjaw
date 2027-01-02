@@ -1,0 +1,68 @@
+# Scans that arrive late and at times not at all. A robot on two wheels drives
+# once around a pillar, and what it is told of the room is always from where it
+# was a moment ago.
+#
+# The room is 6 m by 5 m and seen from above, with x to the right. The robot
+# starts at o, goes around to the left and ends where it began.
+#
+#     +-----------------+  y = 2.5
+#     | []   .---.      |
+#     |    /       \  ()|
+#     |   |    ()   |   |
+#     |    \       /    |
+#     |      `-o->'  /  |
+#     +-----------------+  y = -2.5
+#   x = -3            x = 3
+#
+# The lidar reads 10 times a second. Each scan takes 0.15 s to 0.4 s, so some
+# have to wait for the one before and arrive right with it, and one in four is
+# lost. The wheels count without a fault, 50 times a second. When a scan arrives
+# the robot is up to 24 cm further, at 0.6 m/s, and has turned by 9 degrees.
+#
+# Around a round of 1.5 m at 0.4 rad/s it takes 2 pi / 0.4 s = 15.708 s.
+format = 1
+seed = 20
+duration = 18.0
+
+[world]
+solids = [
+    # The four walls.
+    { shape = { box = { size = [6.4, 0.2, 1.0] } }, at = { y = -2.6, z = 0.5 } },
+    { shape = { box = { size = [6.4, 0.2, 1.0] } }, at = { y = 2.6, z = 0.5 } },
+    { shape = { box = { size = [0.2, 5.0, 1.0] } }, at = { x = -3.1, z = 0.5 } },
+    { shape = { box = { size = [0.2, 5.0, 1.0] } }, at = { x = 3.1, z = 0.5 } },
+    # The pillar that it goes around, and what stands aside.
+    { shape = { cylinder = { radius = 0.3, height = 1.2 } }, at = { z = 0.6 } },
+    { shape = { cylinder = { radius = 0.2, height = 1.2 } }, at = { x = 2.4, y = 0.9, z = 0.6 } },
+    { shape = { box = { size = [0.5, 0.5, 0.5] } }, at = { x = -2.3, y = 1.8, z = 0.25, yaw = 0.3 } },
+    { shape = { box = { size = [0.15, 1.0, 1.0] } }, at = { x = 2.1, y = -1.6, z = 0.5, yaw = -0.6 } },
+]
+
+[[robots]]
+name = "rover"
+start = { y = -1.5 }
+model = { diff_drive = { wheel_base = 0.3 } }
+sensors = [
+    { name = "wheels", hz = 50.0, sensor = { wheel_odometry = {} } },
+    { name = "lidar", hz = 10.0, at = { x = 0.1, z = 0.3 }, sensor = { lidar2 = { beams = 360 } }, faults = { delay = 0.15, jitter = 0.25, loss = 0.25 } },
+]
+
+[[script]]
+time = 0.0
+robot = "rover"
+order = { velocity = { forward = 0.6, turn = 0.4 } }
+
+[[script]]
+time = 15.708
+robot = "rover"
+order = "stop"
+
+[[pass]]
+name = "comes back to where it began"
+measure = { distance = { robot = "rover", to = [0.0, -1.5, 0.0] } }
+at_most = 0.01
+
+[[pass]]
+name = "touches nothing"
+measure = { collisions = { robot = "rover" } }
+at_most = 0
