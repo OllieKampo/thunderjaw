@@ -346,7 +346,8 @@ impl Live {
 
     /// The run so far, to be played back.
     pub fn written(&self) -> Written {
-        let bytes = [self.tape.bytes(), self.run.log_rest()].concat();
+        let mut bytes = self.tape.bytes();
+        bytes.extend(self.run.log_rest());
         Written {
             name: self.stage.name.clone(),
             origin: Origin::Memory(bytes.into()),
