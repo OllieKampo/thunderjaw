@@ -42,10 +42,14 @@ function palette(...names: string[]): Promise<string[]> {
 
 /**
  * Takes a picture, keeps it, and gives the share of the view that each of
- * these colours has. Colours that are close count as the same, because a
- * screen may have a colour profile of its own.
+ * these colours has, and how many rows of pixels the view is high. Colours
+ * that are close count as the same, because a screen may have a colour profile
+ * of its own.
  */
-async function shares(name: string, colours: string[]): Promise<number[]> {
+async function shares(
+  name: string,
+  colours: string[],
+): Promise<{ found: number[]; rows: number }> {
   const bytes = await window.picture();
   writeFileSync(join(pictures, `${process.platform}-${name}.png`), bytes);
   const picture = PNG.sync.read(bytes);
@@ -72,7 +76,7 @@ async function shares(name: string, colours: string[]): Promise<number[]> {
       }
     }
   }
-  return counts.map((count) => count / (width * height));
+  return { found: counts.map((count) => count / (width * height)), rows: height };
 }
 
 /**
@@ -81,14 +85,16 @@ async function shares(name: string, colours: string[]): Promise<number[]> {
  */
 async function expectTheScene(name: string): Promise<void> {
   const colours = await palette("background", "line", "panel", "muted", "cyan");
-  const found = await shares(name, colours);
+  const { found, rows } = await shares(name, colours);
   const [floor, line, wall, edge, live] = found;
   const all = `${name}: ${found}`;
   expect(floor, all).toBeGreaterThan(0.5);
-  // Thin lines. Much more of their colour would be wide bands.
+  // Thin lines, which fill about 20 rows at most if laid side by side. Much
+  // more of their colour would be wide bands. It is counted in rows, because a
+  // line is as thin in a small window, and so takes a larger share of it.
   for (const thin of [line, edge, live]) {
     expect(thin, all).toBeGreaterThan(0.0001);
-    expect(thin, all).toBeLessThan(0.05);
+    expect(Number(thin) * rows, all).toBeLessThan(40);
   }
   expect(wall, all).toBeGreaterThan(0.01);
 }
