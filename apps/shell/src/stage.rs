@@ -1,5 +1,6 @@
 //! What stands still while a scenario is played.
 
+use crate::Live;
 use crate::fact::{self, Fact};
 use crate::watch::{self, Trail, Watch};
 use serde::Serialize;
@@ -23,6 +24,8 @@ pub struct Stage {
     pub step: f64,
     /// How long the run takes, in seconds.
     pub duration: f64,
+    /// The speeds to pick from: [`Live::SPEEDS`](crate::Live::SPEEDS).
+    pub speeds: [f64; 7],
     /// The place in the world that what is drawn is measured from. An `f32`
     /// has seven digits, so 1,000 km out it is off by 6 cm, but by no more
     /// than 0.03 mm within 500 m of this place.
@@ -187,6 +190,7 @@ impl Stage {
             seed: scenario.seed.to_string(),
             step: step.as_secs(),
             duration: scenario.duration.as_secs(),
+            speeds: Live::SPEEDS,
             origin: origin.coords.into(),
             bounds: [near(&from), near(&to)],
             solids: (scenario.world.solids.iter())

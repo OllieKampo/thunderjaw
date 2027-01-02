@@ -65,6 +65,11 @@ export function formatFact({ value, unit }: Fact, isLive = false): string {
     : text;
 }
 
+/** The name of a file, from a path as Windows or any other system has it. */
+export function formatFile(path: string): string {
+  return path.split(/[\\/]/).at(-1) ?? path;
+}
+
 const WHEN: Record<Condition["when"], string> = {
   at_end: "at the end",
   always: "all the time",

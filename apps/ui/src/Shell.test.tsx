@@ -12,7 +12,7 @@ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 /** Rust's end of the link: what it was told, and a way to send a frame. */
 class Rust implements Link {
   drawnFrames: number[] = [];
-  told: Command[] = [];
+  told: (Command | "start again" | "keep")[] = [];
   refuse: string | undefined;
   #send: Parameters<Link["open"]>[0] = () => {};
 
@@ -23,12 +23,18 @@ class Rust implements Link {
   async drawn(number: number) {
     this.drawnFrames.push(number);
   }
-  async tell(command: Command) {
+  async tell(command: Rust["told"][number]) {
     this.told.push(command);
     if (this.refuse) {
       // Tauri fails with the text itself, and not with an Error.
       throw this.refuse;
     }
+  }
+  startAgain() {
+    return this.tell("start again");
+  }
+  keep() {
+    return this.tell("keep");
   }
 
   /** Sends the stored frame with other values in it. */
@@ -47,6 +53,7 @@ class Rust implements Link {
 }
 
 let rust: Rust;
+let session: Session;
 let root: Root;
 /** What waits for the screen to be drawn anew, which here is by hand. */
 let waiting: FrameRequestCallback[];
@@ -92,7 +99,7 @@ beforeEach(async () => {
   );
   vi.spyOn(console, "error").mockImplementation(() => {});
   rust = new Rust();
-  const session = new Session(rust);
+  session = new Session(rust);
   const place = document.body.appendChild(document.createElement("div"));
   root = createRoot(place);
   // There is no WebGL here, so every test also shows that the rest works.
@@ -144,17 +151,65 @@ test("one step can be taken only while time stands still", async () => {
   expect(rust.told).toEqual([{ clock: { advance: 0.002 } }]);
 });
 
-test("an order that Rust refuses says why", async () => {
+test("the speed is picked from those of the shell", async () => {
+  rust.send(1, 5, "running", { speed: 0.5 });
+  await screen();
+  const speeds = document.querySelector<HTMLSelectElement>('[aria-label="Speed"]');
+  if (!speeds) {
+    throw new Error("there is no speed to pick");
+  }
+  expect(speeds.selectedOptions[0]?.textContent).toBe("0.5×");
+  expect(texts('[aria-label="Speed"] option').at(-1)).toBe("10×");
+  await act(async () => {
+    speeds.selectedIndex = speeds.options.length - 1;
+    speeds.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(rust.told).toEqual([{ clock: { speed: 10 } }]);
+});
+
+test("a run that has ended can only be started again", async () => {
+  expect(button("Start again").disabled).toBe(true);
+  rust.send(1, 2000, "passed");
+  await screen();
+  expect(button("Pause").disabled).toBe(true);
+  expect(button("One step").disabled).toBe(true);
+  await press("Start again");
+  expect(rust.told).toEqual(["start again"]);
+});
+
+test("a run is recorded once, and the window says where", async () => {
+  rust.send(1, 5, "running");
+  await screen();
+  expect(text(".status")).not.toContain("Record");
+  await press("Record this run, from its start");
+  expect(rust.told).toEqual(["keep"]);
+  const recording = "C:\\Users\\a\\recordings\\route-1.tjlog";
+  rust.send(2, 5, "running", { recording });
+  await screen();
+  expect(button("This run is recorded").disabled).toBe(true);
+  expect(text(".status")).toContain("Recording to route-1.tjlog");
+  expect(values()).toMatchObject({ Recording: recording });
+  rust.send(3, 2000, "passed", { recording });
+  await screen();
+  expect(text(".status")).toContain("Recorded in route-1.tjlog");
+});
+
+test("an order that Rust refuses says why, until one is carried out", async () => {
   rust.refuse = "time goes ahead by whole steps";
   rust.send(1, 5, "running");
   await screen();
   await press("Pause");
   expect(text(".problem")).toBe("time goes ahead by whole steps");
+  rust.refuse = undefined;
+  await press("Pause");
+  expect(text(".problem")).toBeUndefined();
 });
 
 test("a frame that cannot be read says why, and is not called drawn", async () => {
   rust.sendBytes(new ArrayBuffer(10));
   await screen();
+  // An order that is carried out does not make it any better.
+  await act(async () => session.tell({ clock: "pause" }));
   expect(text(".problem")).toContain("the window reads frames of version");
   expect(rust.drawnFrames).toEqual([]);
 });

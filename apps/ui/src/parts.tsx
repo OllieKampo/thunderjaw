@@ -6,6 +6,8 @@ interface IconProps {
   main?: boolean;
   /** Small, for the heading of a panel. */
   small?: boolean;
+  /** Whether what it does is being done. */
+  on?: boolean;
   off?: boolean;
   press: () => void;
   /** Lines in a square of 16. */
@@ -13,11 +15,12 @@ interface IconProps {
 }
 
 /** A button with a picture on it. */
-export function Icon({ label, main, small, off, press, children }: IconProps) {
+export function Icon({ label, main, small, on, off, press, children }: IconProps) {
+  const looks = [main && "main", small && "small", on && "on"].filter(Boolean);
   return (
     <button
       type="button"
-      className={`icon ${main ? "main" : ""} ${small ? "small" : ""}`}
+      className={`icon ${looks.join(" ")}`}
       aria-label={label}
       title={label}
       disabled={off}

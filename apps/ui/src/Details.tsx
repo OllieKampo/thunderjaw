@@ -23,6 +23,7 @@ interface Props {
 /** The side at the right: the values of what is selected, and the run. */
 export function Details({ session, selected, fold }: Props) {
   const stage = useSession(session, ({ stage }) => stage);
+  const recording = useSession(session, ({ frame }) => frame?.recording);
   if (!stage) {
     return <Section title="Selected" aside={fold} />;
   }
@@ -52,6 +53,7 @@ export function Details({ session, selected, fold }: Props) {
         <Row name="Seed">{stage.seed}</Row>
         <Row name="Fixed step">{formatLength(stage.step)}</Row>
         <Row name="Length">{formatSetting(stage.duration)} s</Row>
+        {recording && <Row name="Recording">{recording}</Row>}
       </Section>
     </>
   );

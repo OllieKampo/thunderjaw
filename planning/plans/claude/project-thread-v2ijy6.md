@@ -41,7 +41,7 @@ The window shows a scenario that the simulator plays: its world, its robots, whe
 - [x] `feat(shell): play a scenario behind the window`: step 1
 - [x] `feat(app): draw the world, the robots and what they see`: steps 2 and 3
 - [x] `feat(app): show the scene, its layers and its values`: step 4
-- [ ] `feat(app): add the speed, a new start and the recording`: step 5
+- [x] `feat(app): add the speed, a new start and the recording`: step 5
 - [ ] `test(app): hold the window's log to the runner's`: step 6
 
 ## Checks
@@ -53,7 +53,7 @@ The window shows a scenario that the simulator plays: its world, its robots, whe
 
 ## Next step
 
-The fourth commit point. `Live` has all of it already: `SPEEDS`, `start_again` and `keep`. `Feed` and `apps/desktop` need a command for the last two, and the front end a speed menu, two buttons and the recording's file in the status bar.
+The fifth commit point. `tools/app.py check` also builds `thunderjaw-run`, and `window.test.ts` plays the route at 10 times real time, records it and compares it with a log of the runner. `THUNDERJAW_RECORDINGS` names the folder for a test. Then the records, `docs/app.md` and the `run-app` skill.
 
 ## In progress
 
@@ -70,6 +70,7 @@ Nothing.
 - 2027-01-01: a path has 4,096 points at the most. Then every second one goes, so an hour costs no more to draw than some minutes. The route looks 300,000 steps ahead.
 - 2027-01-01: the grid is one square whose lines a shader draws, in place of fog and fixed lines. It serves any size of world, in 2D and 3D. In **Top**, the mouse makes the view **Free**.
 - 2027-01-02: the scene lists each robot with its sensors, and leaves out the drawing's second list of the same as frames. A robot shows the last reading of each of its sensors too.
+- 2027-01-02: **Record** can't be pressed a second time, for a recording is of the whole run. A new start begins a run that is not recorded, and leaves the old recording as one of a run that was stopped.
 - 2027-01-01: the `Pacer` makes up for 250 ms at the most and lets part of a step wait. The shell's stand-in had 100 ms and refused it.
 - 2027-01-01, tried outside the repository with the code of phase 7: paced unevenly at six speeds, the log had the runner's bytes each time. The 16 s of the route take 14 ms with a log and 2.4 ms without sensors, on an Intel Xeon at 2.3 GHz.
 

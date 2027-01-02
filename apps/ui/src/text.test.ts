@@ -4,6 +4,7 @@ import type { Condition } from "./stage";
 import {
   formatCount,
   formatFact,
+  formatFile,
   formatLength,
   formatPose,
   formatSetting,
@@ -46,6 +47,11 @@ test("a value has its unit, and an angle that stays its degrees", () => {
     "1.00, 0.00 m",
   );
   expect(formatFact({ name: "", value: [11], unit: "" }, true)).toBe("11");
+});
+
+test("a file is called by its name on every system", () => {
+  expect(formatFile("/home/a/route-1.tjlog")).toBe("route-1.tjlog");
+  expect(formatFile("C:\\a\\route-1.tjlog")).toBe("route-1.tjlog");
 });
 
 test("a condition says what is measured and what is asked", () => {

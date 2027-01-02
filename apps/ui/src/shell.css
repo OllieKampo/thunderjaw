@@ -156,6 +156,7 @@ select {
 
 .icon {
   display: inline-grid;
+  flex: none;
   place-items: center;
   width: 30px;
   height: 30px;
@@ -164,6 +165,7 @@ select {
   background: var(--background);
   border: 1px solid var(--line);
   cursor: pointer;
+  fill: none;
 }
 
 .icon.small {
@@ -175,6 +177,12 @@ select {
 .icon:disabled {
   color: var(--muted);
   cursor: not-allowed;
+}
+
+.icon.on {
+  color: var(--rose);
+  border-color: var(--rose);
+  fill: currentColor;
 }
 
 .icon:hover:enabled {
@@ -190,7 +198,6 @@ select {
 .icon svg {
   width: 15px;
   height: 15px;
-  fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
   stroke-linecap: round;
@@ -409,10 +416,11 @@ select {
   gap: 16px;
   min-height: 0;
   padding: 0 14px;
+  overflow-x: auto;
 }
 
 .columns.script {
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(240px, 1.1fr) repeat(2, minmax(200px, 1fr));
 }
 
 .columns.log {
@@ -530,6 +538,7 @@ ol.lines {
 .view {
   position: relative;
   grid-area: view;
+  container-type: inline-size;
   min-height: 0;
   overflow: hidden;
 }
@@ -580,6 +589,14 @@ ol.lines {
   pointer-events: none;
 }
 
+/* In a narrow view they would lie over each other. The panels say the same. */
+@container (max-width: 520px) {
+  .view .pose,
+  .view .legend {
+    display: none;
+  }
+}
+
 .view .without {
   position: relative;
   display: grid;
@@ -628,6 +645,8 @@ ol.lines {
 }
 
 .status .problem {
+  overflow: hidden;
   color: var(--text);
+  text-overflow: ellipsis;
   user-select: text;
 }

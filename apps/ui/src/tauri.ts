@@ -15,4 +15,10 @@ export const tauri: Link = {
   async tell(command) {
     await invoke("tell", { command });
   },
+  async startAgain() {
+    await invoke("start_again");
+  },
+  async keep() {
+    await invoke("keep");
+  },
 };

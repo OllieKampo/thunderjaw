@@ -3,7 +3,9 @@ import { type Frame, readFrame } from "./frame";
 import type { Looks, Stage } from "./stage";
 
 /** How something is told to a robot or to the clock: `Command` in `core`. */
-export type Command = { clock: "pause" | "resume" | { advance: number } };
+export type Command = {
+  clock: "pause" | "resume" | { advance: number } | { speed: number };
+};
 
 /** The way to Rust. The window goes through Tauri, and a test has its own. */
 export interface Link {
@@ -16,6 +18,10 @@ export interface Link {
   drawn(number: number): Promise<void>;
   /** Passes an order on. Fails with the reason if it is refused. */
   tell(command: Command): Promise<void>;
+  /** Plays the scenario from its start again. */
+  startAgain(): Promise<void>;
+  /** Keeps a recording of this run, from its start to its end. */
+  keep(): Promise<void>;
 }
 
 /**
@@ -29,7 +35,8 @@ export class Session {
   #stage: Stage | undefined;
   #refused: string | undefined;
   #frame: Frame | undefined;
-  #problem: string | undefined;
+  #refusal: string | undefined;
+  #broken: string | undefined;
   #waiting: ArrayBuffer | undefined;
   #listeners = new Set<() => void>();
 
@@ -60,9 +67,12 @@ export class Session {
     return this.#waiting !== undefined;
   }
 
-  /** What went wrong last, for the person to read. */
+  /**
+   * What is wrong, for the person to read: why no frame can be shown, or why
+   * the last order was refused.
+   */
   get problem(): string | undefined {
-    return this.#problem;
+    return this.#broken ?? this.#refusal;
   }
 
   /** Calls `listener` after every change, until what this gives is called. */
@@ -72,11 +82,19 @@ export class Session {
   };
 
   async start(): Promise<void> {
-    await this.#try(this.#link.open((message) => this.#receive(message)));
+    await this.#link.open((message) => this.#receive(message)).catch(this.#break);
   }
 
-  async tell(command: Command): Promise<void> {
-    await this.#try(this.#link.tell(command));
+  tell(command: Command): Promise<void> {
+    return this.#order(this.#link.tell(command));
+  }
+
+  startAgain(): Promise<void> {
+    return this.#order(this.#link.startAgain());
+  }
+
+  keep(): Promise<void> {
+    return this.#order(this.#link.keep());
   }
 
   #receive(message: Looks | ArrayBuffer): void {
@@ -105,31 +123,41 @@ export class Session {
       this.#frame = readFrame(bytes);
     } catch (problem) {
       // Rust is not told, so after two of these it sends no more.
-      this.#report(problem);
+      this.#break(problem);
       return;
     }
     this.#changed();
-    void this.#try(this.#link.drawn(this.#frame.number));
+    this.#link.drawn(this.#frame.number).catch(this.#break);
   }
 
-  async #try(work: Promise<void>): Promise<void> {
+  async #order(given: Promise<void>): Promise<void> {
+    let refusal: string | undefined;
     try {
-      await work;
+      await given;
     } catch (problem) {
-      this.#report(problem);
+      refusal = inWords(problem);
+    }
+    if (refusal !== this.#refusal) {
+      this.#refusal = refusal;
+      this.#changed();
     }
   }
 
-  #report(problem: unknown): void {
-    this.#problem = problem instanceof Error ? problem.message : String(problem);
+  readonly #break = (problem: unknown): void => {
+    this.#broken = inWords(problem);
     this.#changed();
-  }
+  };
 
   #changed(): void {
     for (const listener of this.#listeners) {
       listener();
     }
   }
+}
+
+/** What went wrong. Tauri fails with the text itself, and not with an Error. */
+function inWords(problem: unknown): string {
+  return problem instanceof Error ? problem.message : String(problem);
 }
 
 /**

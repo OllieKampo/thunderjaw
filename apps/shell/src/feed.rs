@@ -1,5 +1,7 @@
 //! What goes to the window, and when.
 
+use std::path::Path;
+
 use crate::Live;
 use crate::flow::Flow;
 use serde::Serialize;
@@ -69,6 +71,19 @@ impl Feed {
     pub fn tell(&mut self, command: &Command) -> Result<(), String> {
         let run = self.run.as_mut().map_err(|why| why.clone())?;
         run.tell(command).map_err(|why| why.to_string())
+    }
+
+    /// Plays the scenario from its start again.
+    pub fn start_again(&mut self) -> Result<(), String> {
+        let run = self.run.as_mut().map_err(|why| why.clone())?;
+        run.start_again().map_err(|why| why.to_string())
+    }
+
+    /// Keeps the recording of this run in this folder.
+    pub fn keep(&mut self, folder: &Path) -> Result<(), String> {
+        let run = self.run.as_mut().map_err(|why| why.clone())?;
+        let kept = run.keep(folder).map(drop);
+        kept.map_err(|why| format!("the recording can't be kept: {why}"))
     }
 
     /// The run, if there is one.
@@ -199,6 +214,9 @@ mod tests {
         assert_eq!(feed.pass(STEP), Some(Message::Stage(text)));
         assert_eq!(feed.pass(STEP), None);
         let order = Command::Clock(ClockCommand::Pause);
-        assert_eq!(feed.tell(&order), Err("line 3: no".to_owned()));
+        let refused = Err("line 3: no".to_owned());
+        assert_eq!(feed.tell(&order), refused);
+        assert_eq!(feed.start_again(), refused);
+        assert_eq!(feed.keep(Path::new("nowhere")), refused);
     }
 }

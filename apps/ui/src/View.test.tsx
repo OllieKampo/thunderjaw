@@ -70,6 +70,8 @@ beforeEach(async () => {
     },
     async drawn() {},
     async tell() {},
+    async startAgain() {},
+    async keep() {},
   });
   await session.start();
   root = createRoot(document.body.appendChild(document.createElement("div")));

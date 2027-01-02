@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { Controls, Record } from "./Controls";
 import { Details } from "./Details";
 import { Dock } from "./Dock";
 import type { Frame } from "./frame";
@@ -6,7 +7,7 @@ import { Icon, Pick } from "./parts";
 import { SceneTree, type Selection } from "./SceneTree";
 import { LAYERS } from "./scene";
 import { type Session, useSession } from "./session";
-import { formatCount, formatLength, formatTime } from "./text";
+import { formatCount, formatFile, formatLength, formatTime } from "./text";
 import { useTheme } from "./theme";
 import { View } from "./View";
 
@@ -46,6 +47,7 @@ export function Shell({ session }: { session: Session }) {
           <Clock session={session} />
         </span>
         <State session={session} />
+        <Record session={session} />
         <Icon label={`Switch to the ${other} theme`} press={switchTheme}>
           <circle cx="8" cy="8" r="5" />
           <path d="M8 3a5 5 0 0 0 0 10z" fill="currentColor" />
@@ -103,29 +105,6 @@ function Name({ session }: { session: Session }) {
   );
 }
 
-function Controls({ session }: { session: Session }) {
-  const state = useSession(session, ({ frame }) => frame?.state);
-  const step = useSession(session, ({ stage }) => stage?.step) ?? 0;
-  const paused = state === "paused";
-  const goes = paused || state === "running";
-  const label = paused ? "Resume" : "Pause";
-  const order = paused ? "resume" : "pause";
-  return (
-    <div className="controls">
-      <Icon label={label} main off={!goes} press={() => session.tell({ clock: order })}>
-        {paused ? <path d="M5 3.5v9l7-4.5z" /> : <path d="M5 3.5v9M11 3.5v9" />}
-      </Icon>
-      <Icon
-        label="One step"
-        off={!paused}
-        press={() => session.tell({ clock: { advance: step } })}
-      >
-        <path d="M4 3.5v9l6-4.5zM12.5 3.5v9" />
-      </Icon>
-    </div>
-  );
-}
-
 function Clock({ session }: { session: Session }) {
   const time = useSession(session, ({ frame }) => frame?.time ?? 0);
   return <time>{formatTime(time)}</time>;
@@ -159,15 +138,22 @@ function StatusBar({ session }: { session: Session }) {
     ({ problem, frame }) => problem ?? frame?.problem,
   );
   const speed = useSession(session, ({ frame }) => frame?.speed);
+  const recording = useSession(session, ({ frame }) => frame?.recording);
+  const isOn = name === "Running" || name === "Paused";
   return (
     <footer className="status">
       <span className={name === "Running" ? "live" : undefined}>{name}</span>
       <StepCount session={session} />
       {speed !== undefined && <span>Speed {speed}×</span>}
       <span>Orders from the script</span>
+      {recording && (
+        <span title={recording}>
+          {isOn ? "Recording to" : "Recorded in"} {formatFile(recording)}
+        </span>
+      )}
       <span>Release {__RELEASE__}</span>
       {problem && (
-        <span className="problem" role="alert">
+        <span className="problem" role="alert" title={problem}>
           {problem}
         </span>
       )}

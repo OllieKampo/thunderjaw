@@ -12,6 +12,8 @@ export interface Stage {
   /** In seconds, like every time. */
   step: number;
   duration: number;
+  /** The speeds to pick from, as seconds of the run in one real second. */
+  speeds: number[];
   /** The place in the world that everything drawn is measured from. */
   origin: Triple;
   /** The corners of the box that holds all there is to see. */

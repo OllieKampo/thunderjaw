@@ -11,7 +11,7 @@ use std::thread;
 use std::time::Instant;
 
 use tauri::ipc::{Channel, InvokeResponseBody};
-use tauri::{RunEvent, State};
+use tauri::{AppHandle, Manager, RunEvent, State};
 use thunderjaw_core::{Command, Duration};
 use thunderjaw_shell::{Feed, Live, Message, Scenario};
 
@@ -55,6 +55,30 @@ fn drawn(number: u64, link: State<'_, Shared>) {
 #[tauri::command(async)]
 fn tell(command: Command, link: State<'_, Shared>) -> Result<(), String> {
     link.lock().feed.tell(&command)
+}
+
+/// Plays the scenario from its start again.
+#[tauri::command(async)]
+fn start_again(link: State<'_, Shared>) -> Result<(), String> {
+    link.lock().feed.start_again()
+}
+
+/// Keeps the recording of this run.
+#[tauri::command(async)]
+fn keep(app: AppHandle, link: State<'_, Shared>) -> Result<(), String> {
+    let folder = recordings(&app).map_err(|why| why.to_string())?;
+    link.lock().feed.keep(&folder)
+}
+
+/// Where recordings go: the app's own folder for data, which it may write to
+/// without asking.
+fn recordings(app: &AppHandle) -> tauri::Result<PathBuf> {
+    // A test leaves nothing among a person's own.
+    #[cfg(feature = "driver")]
+    if let Some(folder) = std::env::var_os("THUNDERJAW_RECORDINGS") {
+        return Ok(folder.into());
+    }
+    Ok(app.path().app_local_data_dir()?.join("recordings"))
 }
 
 /// Lets time pass for the run as it does on the wall, for as long as the app
@@ -110,19 +134,25 @@ fn main() {
     let app = tauri::Builder::default().manage(link);
     #[cfg(feature = "driver")]
     let app = app.plugin(tauri_plugin_wdio_webdriver::init());
-    app.invoke_handler(tauri::generate_handler![open, drawn, tell])
-        .setup(move |_| {
-            thread::spawn(move || keep_time(&clock));
-            Ok(())
-        })
-        .build(tauri::generate_context!())
-        .expect("the app's window can be opened")
-        .run(move |_, event| {
-            // The process ends without letting go of anything.
-            if let RunEvent::Exit = event
-                && let Some(run) = last.lock().feed.run()
-            {
-                run.close();
-            }
-        });
+    let app = app.invoke_handler(tauri::generate_handler![
+        open,
+        drawn,
+        tell,
+        start_again,
+        keep
+    ]);
+    app.setup(move |_| {
+        thread::spawn(move || keep_time(&clock));
+        Ok(())
+    })
+    .build(tauri::generate_context!())
+    .expect("the app's window can be opened")
+    .run(move |_, event| {
+        // The process ends without letting go of anything.
+        if let RunEvent::Exit = event
+            && let Some(run) = last.lock().feed.run()
+        {
+            run.close();
+        }
+    });
 }
