@@ -273,6 +273,21 @@ fn a_run_by_hand_is_the_same_without_the_window() {
 }
 
 #[test]
+fn a_run_that_still_catches_up_is_compared_once_it_is_there() {
+    let mut live = open("route.toml");
+    advance(&mut live, 2_200);
+    live.change(&Change::NextSeed).unwrap();
+    assert!(live.catch_up(10));
+    live.compare();
+    assert!(!live.wait_for_comparison(), "it has not begun");
+    assert_eq!(live.frame(1).values.compared.unwrap().is, Outcome::Busy);
+    arrive(&mut live);
+    assert!(live.wait_for_comparison());
+    let found = live.frame(2).values.compared.unwrap();
+    assert_eq!((found.is, found.time), (Outcome::Same, 4.0));
+}
+
+#[test]
 fn a_new_start_keeps_who_drives_and_forgets_what_they_did() {
     let mut live = open("route.toml");
     advance(&mut live, 1_000);

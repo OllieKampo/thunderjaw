@@ -39,11 +39,20 @@ pub enum Outcome {
 
 /// The run again, on a thread of its own.
 pub(crate) struct Again {
+    /// None before it begins, and once it is done.
     work: Option<JoinHandle<Compared>>,
     found: Compared,
 }
 
 impl Again {
+    /// Is to begin once the run is where the person has seen it already.
+    pub(crate) fn later() -> Self {
+        Self {
+            work: None,
+            found: Compared::new(Outcome::Busy, Time::ZERO, None),
+        }
+    }
+
     /// Runs what is on this tape so far.
     pub(crate) fn start(tape: &Tape) -> Self {
         let log = tape.bytes();
@@ -53,12 +62,17 @@ impl Again {
                     Compared::new(Outcome::Failed, Time::ZERO, Some(error.to_string()))
                 })
             })),
-            found: Compared::new(Outcome::Busy, Time::ZERO, None),
+            ..Self::later()
         }
     }
 
     pub(crate) fn is_busy(&self) -> bool {
-        self.work.is_some()
+        self.found.is == Outcome::Busy
+    }
+
+    /// Whether it has yet to begin.
+    pub(crate) fn is_to_come(&self) -> bool {
+        self.is_busy() && self.work.is_none()
     }
 
     /// What is known so far.

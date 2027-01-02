@@ -139,7 +139,11 @@ impl Live {
             }
             self.step();
         }
-        self.is_behind()
+        let is_behind = self.is_behind();
+        if !is_behind && self.again.as_ref().is_some_and(Again::is_to_come) {
+            self.again = Some(Again::start(&self.tape));
+        }
+        is_behind
     }
 
     fn is_behind(&self) -> bool {
@@ -310,10 +314,15 @@ impl Live {
 
     /// Runs the run so far once more from its log, beside this one and without
     /// the window, and compares every step. The frames say what comes of it.
-    /// Nothing happens if that is still going on.
+    /// Nothing happens if that is still going on. A run that still catches up
+    /// is there first, for its log does not have yet what the person has seen.
     pub fn compare(&mut self) {
         if !self.again.as_ref().is_some_and(Again::is_busy) {
-            self.again = Some(Again::start(&self.tape));
+            self.again = Some(if self.is_behind() {
+                Again::later()
+            } else {
+                Again::start(&self.tape)
+            });
             self.changed = true;
         }
     }
