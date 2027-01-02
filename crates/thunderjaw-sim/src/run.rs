@@ -1,6 +1,6 @@
 //! One run of a scenario, from its first step to its verdict.
 
-use crate::check::{Judge, Verdict};
+use crate::check::{Judge, Standing, Verdict};
 use crate::{Error, Keep, Recorder, Report, Result, Scenario, Simulation};
 use std::collections::VecDeque;
 use std::io::Write;
@@ -231,6 +231,27 @@ impl<T: Float> Run<T> {
     /// How the checks stand now. After the end, that is how they went.
     pub fn verdict(&self) -> Verdict<T> {
         self.judge.verdict()
+    }
+
+    /// How each check stands, in their order, for somebody who watches: whether
+    /// it is decided already, or what is still to come can change it. After the
+    /// end each one passed or failed.
+    pub fn standings(&self) -> Vec<Standing> {
+        if self.is_over() {
+            let ends = |passed| match passed {
+                true => Standing::Passed,
+                false => Standing::Failed,
+            };
+            let results = self.verdict().results.into_iter();
+            return results.map(|result| ends(result.passed)).collect();
+        }
+        self.judge.standings().collect()
+    }
+
+    /// How many orders of the script were given out so far. They go by their
+    /// time, and those of one time by their place in the file.
+    pub fn orders_given(&self) -> usize {
+        self.scenario.script.len() - self.script.len()
     }
 
     /// Gives a robot an order from outside the script, as

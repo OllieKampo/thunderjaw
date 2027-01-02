@@ -5,17 +5,15 @@
 // On Windows a release would open a console beside its window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::Instant;
 
-use tauri::State;
 use tauri::ipc::{Channel, InvokeResponseBody};
-use thunderjaw_core::{Command, Duration, Point3};
-use thunderjaw_shell::{Feed, Run, StandIn};
-
-/// The length of a step of the simulation.
-const STEP: Duration = Duration::from_millis(2);
+use tauri::{AppHandle, Manager, RunEvent, State};
+use thunderjaw_core::{Command, Duration};
+use thunderjaw_shell::{Feed, Live, Message};
 
 /// How long the loop rests before it looks at the clock again. Shorter than
 /// any screen's picture, so that one is ready whenever the window asks.
@@ -24,8 +22,8 @@ const REST: std::time::Duration = std::time::Duration::from_millis(4);
 /// What the loop and the window's commands share.
 struct Link {
     feed: Feed,
-    /// Where frames go, once the window has opened it.
-    frames: Option<Channel<InvokeResponseBody>>,
+    /// Where messages go, once the window has opened it.
+    messages: Option<Channel<InvokeResponseBody>>,
 }
 
 /// The link, as Tauri hands it to a command.
@@ -38,12 +36,12 @@ impl Shared {
     }
 }
 
-/// The window is ready for frames. A window that was loaded again says so
+/// The window is ready for messages. A window that was loaded again says so
 /// once more, and the run goes on where it was.
 #[tauri::command(async)]
-fn open(frames: Channel<InvokeResponseBody>, link: State<'_, Shared>) {
+fn open(messages: Channel<InvokeResponseBody>, link: State<'_, Shared>) {
     let mut link = link.lock();
-    link.frames = Some(frames);
+    link.messages = Some(messages);
     link.feed.open();
 }
 
@@ -56,10 +54,31 @@ fn drawn(number: u64, link: State<'_, Shared>) {
 /// The person gives an order. What is wrong with it comes back as text.
 #[tauri::command(async)]
 fn tell(command: Command, link: State<'_, Shared>) -> Result<(), String> {
-    link.lock()
-        .feed
-        .tell(&command)
-        .map_err(|why| why.to_string())
+    link.lock().feed.tell(&command)
+}
+
+/// Plays the scenario from its start again.
+#[tauri::command(async)]
+fn start_again(link: State<'_, Shared>) -> Result<(), String> {
+    link.lock().feed.start_again()
+}
+
+/// Keeps the recording of this run.
+#[tauri::command(async)]
+fn keep(app: AppHandle, link: State<'_, Shared>) -> Result<(), String> {
+    let folder = recordings(&app).map_err(|why| why.to_string())?;
+    link.lock().feed.keep(&folder)
+}
+
+/// Where recordings go: the app's own folder for data, which it may write to
+/// without asking.
+fn recordings(app: &AppHandle) -> tauri::Result<PathBuf> {
+    // A test leaves nothing among a person's own.
+    #[cfg(feature = "driver")]
+    if let Some(folder) = std::env::var_os("THUNDERJAW_RECORDINGS") {
+        return Ok(folder.into());
+    }
+    Ok(app.path().app_local_data_dir()?.join("recordings"))
 }
 
 /// Lets time pass for the run as it does on the wall, for as long as the app
@@ -72,9 +91,14 @@ fn keep_time(link: &Shared) {
         let gone = i64::try_from((now - before).as_nanos()).unwrap_or(i64::MAX);
         before = now;
         let mut link = link.lock();
-        if let Some(frame) = link.feed.pass(Duration::from_nanos(gone))
-            && let Some(frames) = &link.frames
-            && frames.send(InvokeResponseBody::Raw(frame)).is_err()
+        // Both go through the one channel, which keeps their order.
+        let message = match link.feed.pass(Duration::from_nanos(gone)) {
+            Some(Message::Stage(text)) => InvokeResponseBody::Json(text),
+            Some(Message::Frame(bytes)) => InvokeResponseBody::Raw(bytes),
+            None => continue,
+        };
+        if let Some(messages) = &link.messages
+            && messages.send(message).is_err()
         {
             // The window is gone, or is being loaded again.
             link.feed.close();
@@ -82,31 +106,36 @@ fn keep_time(link: &Shared) {
     }
 }
 
-/// The scene to show. A test can ask for loose points, to measure how large
-/// frames may be.
-fn scene() -> StandIn {
-    let scene = StandIn::new(Point3::origin());
-    #[cfg(feature = "driver")]
-    if let Ok(points) = std::env::var("THUNDERJAW_POINTS") {
-        return scene.with_points(points.parse().expect("a number of points"));
-    }
-    scene
-}
-
 fn main() {
+    let file = std::env::args_os().nth(1).map(PathBuf::from);
+    let run = file.map_or_else(Live::built_in, |file| Live::open(&file));
     let link = Shared(Arc::new(Mutex::new(Link {
-        feed: Feed::new(Run::new(scene(), STEP)),
-        frames: None,
+        feed: Feed::new(run.map_err(|why| why.to_string())),
+        messages: None,
     })));
-    let clock = link.clone();
+    let (clock, last) = (link.clone(), link.clone());
     let app = tauri::Builder::default().manage(link);
     #[cfg(feature = "driver")]
     let app = app.plugin(tauri_plugin_wdio_webdriver::init());
-    app.invoke_handler(tauri::generate_handler![open, drawn, tell])
-        .setup(move |_| {
-            thread::spawn(move || keep_time(&clock));
-            Ok(())
-        })
-        .run(tauri::generate_context!())
-        .expect("the app's window can be opened");
+    let app = app.invoke_handler(tauri::generate_handler![
+        open,
+        drawn,
+        tell,
+        start_again,
+        keep
+    ]);
+    app.setup(move |_| {
+        thread::spawn(move || keep_time(&clock));
+        Ok(())
+    })
+    .build(tauri::generate_context!())
+    .expect("the app's window can be opened")
+    .run(move |_, event| {
+        // The process ends without letting go of anything.
+        if let RunEvent::Exit = event
+            && let Some(run) = last.lock().feed.run()
+        {
+            run.close();
+        }
+    });
 }

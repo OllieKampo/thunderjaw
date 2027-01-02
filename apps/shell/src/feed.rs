@@ -1,35 +1,76 @@
 //! What goes to the window, and when.
 
+use std::path::Path;
+
+use crate::Live;
 use crate::flow::Flow;
-use crate::{Refused, Run};
+use serde::Serialize;
 use thunderjaw_core::{Command, Duration};
+use thunderjaw_sim::Result;
 
 /// A run and the window that watches it.
 ///
-/// Real time goes in through [`pass`](Self::pass), which gives a frame back
-/// when one should go. Whoever calls it carries the bytes to the window, and
-/// hands on what the window says.
-#[derive(Clone, Debug)]
+/// Real time goes in through [`pass`](Self::pass), which gives a message back
+/// when one should go. Whoever calls it carries it to the window, and hands on
+/// what the window says.
 pub struct Feed {
-    run: Run,
+    /// The run, or why there is none.
+    run: Result<Live, String>,
     flow: Flow,
     open: bool,
+    /// Whether the window knows what it looks at.
+    is_set: bool,
+}
+
+/// What goes to the window. The order matters: a frame belongs to the stage
+/// before it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Message {
+    /// What stands still, or why there is nothing to see, as JSON. It is
+    /// `{"stage": ...}` with a [`Stage`](crate::Stage) at first, `{"again":
+    /// ...}` with all of the same one when its route is found only later, or
+    /// `{"refused": "..."}`.
+    Stage(String),
+    /// A packed [`Frame`](crate::Frame).
+    Frame(Vec<u8>),
+}
+
+/// What the window looks at.
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Looks<'a> {
+    Stage(&'a crate::Stage),
+    Again(&'a crate::Stage),
+    Refused(&'a str),
+}
+
+impl Looks<'_> {
+    fn message(&self) -> Message {
+        Message::Stage(serde_json::to_string(self).expect("it is plain data"))
+    }
 }
 
 impl Feed {
-    /// A run that no window watches yet.
-    pub fn new(run: Run) -> Self {
-        let flow = Flow::default();
-        let open = false;
-        Self { run, flow, open }
+    /// A run that no window watches yet, or the reason why there is none.
+    pub fn new(run: Result<Live, String>) -> Self {
+        Self {
+            run,
+            flow: Flow::default(),
+            open: false,
+            is_set: false,
+        }
     }
 
-    /// The window is ready for frames. One that was loaded again says so once
-    /// more: the run goes on where it was, and what was on its way is gone.
+    /// The window is ready for messages. One that was loaded again says so
+    /// once more: the run goes on where it was, and what was on its way is
+    /// gone.
     pub fn open(&mut self) {
         self.open = true;
+        self.is_set = false;
         self.flow = Flow::default();
-        self.run.show_again();
+        if let Ok(run) = &mut self.run {
+            run.show_again();
+        }
     }
 
     /// The window is gone, or is being loaded again.
@@ -42,21 +83,55 @@ impl Feed {
         self.flow.drawn(number);
     }
 
-    /// Passes an order on to the run.
-    pub fn tell(&mut self, command: &Command) -> Result<(), Refused> {
-        self.run.tell(command)
+    /// Passes an order on to the run. What is wrong comes back as text.
+    pub fn tell(&mut self, command: &Command) -> Result<(), String> {
+        let run = self.run.as_mut().map_err(|why| why.clone())?;
+        run.tell(command).map_err(|why| why.to_string())
     }
 
-    /// Lets this much real time pass, and gives the frame to send, packed, if
-    /// there is something new and the window can take it. No time passes
-    /// before there is a window to see it.
-    pub fn pass(&mut self, gone: Duration) -> Option<Vec<u8>> {
+    /// Plays the scenario from its start again.
+    pub fn start_again(&mut self) -> Result<(), String> {
+        let run = self.run.as_mut().map_err(|why| why.clone())?;
+        run.start_again().map_err(|why| why.to_string())
+    }
+
+    /// Keeps the recording of this run in this folder.
+    pub fn keep(&mut self, folder: &Path) -> Result<(), String> {
+        let run = self.run.as_mut().map_err(|why| why.clone())?;
+        let kept = run.keep(folder).map(drop);
+        kept.map_err(|why| format!("the recording can't be kept: {why}"))
+    }
+
+    /// The run, if there is one.
+    pub fn run(&mut self) -> Option<&mut Live> {
+        self.run.as_mut().ok()
+    }
+
+    /// Lets this much real time pass, and gives what should go to the window,
+    /// if there is something new and the window can take it. No time passes
+    /// before the window knows what it looks at.
+    pub fn pass(&mut self, gone: Duration) -> Option<Message> {
         if !self.open {
             return None;
         }
-        self.run.pass(gone);
-        if self.run.changed() && self.flow.may_send() {
-            Some(self.run.frame(self.flow.send()).pack())
+        let is_first = !self.is_set;
+        self.is_set = true;
+        let run = match &mut self.run {
+            Ok(run) => run,
+            Err(why) => return is_first.then(|| Looks::Refused(why).message()),
+        };
+        if !is_first {
+            run.pass(gone);
+        }
+        let is_found = run.find_route();
+        if is_first {
+            return Some(Looks::Stage(run.stage()).message());
+        } else if is_found {
+            return Some(Looks::Again(run.stage()).message());
+        }
+        if run.changed() && self.flow.may_send() {
+            let number = self.flow.send();
+            Some(Message::Frame(run.frame(number).pack()))
         } else {
             None
         }
@@ -66,40 +141,89 @@ impl Feed {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::StandIn;
-    use thunderjaw_core::{ClockCommand, Point3};
+    use crate::ahead::{Ahead, Ways};
+    use thunderjaw_core::ClockCommand;
+    use thunderjaw_sim::Scenario;
 
     const STEP: Duration = Duration::from_millis(2);
 
+    /// Ten seconds on an empty floor.
+    fn live() -> Live {
+        let mut live = Live::new("empty", Scenario::default()).unwrap();
+        // It would come whenever it is found.
+        live.wait_for_route();
+        live
+    }
+
     fn feed() -> Feed {
-        Feed::new(Run::new(StandIn::new(Point3::origin()), STEP))
+        Feed::new(Ok(live()))
+    }
+
+    /// Opens the window and takes the stage, which comes first.
+    fn open(feed: &mut Feed) {
+        feed.open();
+        let Some(Message::Stage(text)) = feed.pass(STEP) else {
+            panic!("the window does not know what it looks at");
+        };
+        assert!(text.starts_with(r#"{"stage":{"name":"empty""#), "{text}");
     }
 
     /// The number and the step of a packed frame.
-    fn read(frame: &[u8]) -> (f64, f64) {
-        let number = |at: usize| f64::from_le_bytes(frame[at..at + 8].try_into().unwrap());
-        (number(16), number(24))
+    fn read(message: Option<Message>) -> (u64, u64) {
+        let Some(Message::Frame(frame)) = message else {
+            panic!("this is no frame: {message:?}");
+        };
+        let length = u32::from_le_bytes(frame[4..8].try_into().unwrap());
+        let text = &frame[8..8 + length as usize];
+        let values: serde_json::Value = serde_json::from_slice(text).unwrap();
+        let number = |name: &str| values[name].as_u64().unwrap();
+        (number("number"), number("step"))
     }
 
     #[test]
     fn two_frames_go_and_the_third_waits_until_one_is_drawn() {
         let mut feed = feed();
-        feed.open();
-        assert_eq!(read(&feed.pass(STEP).unwrap()), (1.0, 1.0));
-        assert_eq!(read(&feed.pass(STEP).unwrap()), (2.0, 2.0));
+        open(&mut feed);
+        assert_eq!(read(feed.pass(STEP)), (1, 1));
+        assert_eq!(read(feed.pass(STEP)), (2, 2));
         for _ in 0..10 {
             assert_eq!(feed.pass(STEP), None);
         }
         feed.drawn(1);
         // Time went on all the while, and the frame shows where it is now.
-        assert_eq!(read(&feed.pass(STEP).unwrap()), (3.0, 13.0));
+        assert_eq!(read(feed.pass(STEP)), (3, 13));
         assert_eq!(feed.pass(STEP), None);
+    }
+
+    #[test]
+    fn a_route_that_is_found_late_comes_once_and_stops_nothing() {
+        let (found, ways) = std::sync::mpsc::channel();
+        let mut live = live();
+        live.ahead = Ahead::of(ways);
+        let mut feed = Feed::new(Ok(live));
+        open(&mut feed);
+        assert_eq!(read(feed.pass(STEP)), (1, 1));
+        let (trails, marks) = (Vec::new(), Vec::new());
+        found.send(Ways { trails, marks }).unwrap();
+        feed.drawn(1);
+        let mut came = Vec::new();
+        while came.is_empty() {
+            match feed.pass(Duration::ZERO) {
+                Some(Message::Stage(text)) => came.push(text),
+                _ => std::thread::yield_now(),
+            }
+        }
+        assert!(
+            came[0].starts_with(r#"{"again":{"name":"empty""#),
+            "{came:?}"
+        );
+        assert_eq!(read(feed.pass(STEP)), (2, 2));
     }
 
     #[test]
     fn nothing_goes_while_nothing_changes() {
         let mut feed = feed();
-        feed.open();
+        open(&mut feed);
         feed.tell(&Command::Clock(ClockCommand::Pause)).unwrap();
         assert!(feed.pass(STEP).is_some(), "the window shows the pause");
         assert_eq!(feed.pass(STEP), None);
@@ -109,23 +233,37 @@ mod tests {
     fn time_stands_still_without_a_window() {
         let mut feed = feed();
         assert_eq!(feed.pass(STEP), None);
-        feed.open();
-        assert_eq!(read(&feed.pass(Duration::ZERO).unwrap()), (1.0, 0.0));
+        open(&mut feed);
+        assert_eq!(read(feed.pass(Duration::ZERO)), (1, 0));
         feed.close();
         assert_eq!(feed.pass(STEP), None);
-        feed.open();
-        assert_eq!(read(&feed.pass(Duration::ZERO).unwrap()), (1.0, 0.0));
+        open(&mut feed);
+        assert_eq!(read(feed.pass(Duration::ZERO)), (1, 0));
     }
 
     #[test]
     fn a_window_that_was_loaded_again_gets_the_run_where_it_is() {
         let mut feed = feed();
-        feed.open();
+        open(&mut feed);
         feed.pass(STEP);
         feed.tell(&Command::Clock(ClockCommand::Pause)).unwrap();
         feed.pass(STEP);
         assert_eq!(feed.pass(STEP), None, "two are on their way");
+        open(&mut feed);
+        assert_eq!(read(feed.pass(STEP)), (1, 1));
+    }
+
+    #[test]
+    fn a_scenario_that_was_refused_says_why_in_the_window() {
+        let mut feed = Feed::new(Err("line 3: no".to_owned()));
         feed.open();
-        assert_eq!(read(&feed.pass(STEP).unwrap()), (1.0, 1.0));
+        let text = r#"{"refused":"line 3: no"}"#.to_owned();
+        assert_eq!(feed.pass(STEP), Some(Message::Stage(text)));
+        assert_eq!(feed.pass(STEP), None);
+        let order = Command::Clock(ClockCommand::Pause);
+        let refused = Err("line 3: no".to_owned());
+        assert_eq!(feed.tell(&order), refused);
+        assert_eq!(feed.start_again(), refused);
+        assert_eq!(feed.keep(Path::new("nowhere")), refused);
     }
 }

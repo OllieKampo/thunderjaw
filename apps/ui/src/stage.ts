@@ -1,0 +1,98 @@
+/**
+ * What stands still while a scenario is played, as Rust sends it once. The
+ * fields are those of `Stage` in `apps/shell/src/stage.rs`, which says more of
+ * each.
+ *
+ * Places are in metres from `origin`.
+ */
+export interface Stage {
+  name: string;
+  /** As text, for a number here is exact only up to 2^53. */
+  seed: string;
+  /** In seconds, like every time. */
+  step: number;
+  duration: number;
+  /** The speeds to pick from, as seconds of the run in one real second. */
+  speeds: number[];
+  /** The place in the world that everything drawn is measured from. */
+  origin: Triple;
+  /** The corners of the box that holds all there is to see. */
+  bounds: [Triple, Triple];
+  /** How long, wide and high that box is. */
+  size: Triple;
+  /** The middle of its floor, in the world and not from `origin`. */
+  middle: [number, number];
+  solids: Part[];
+  robots: Robot[];
+  sensors: Sensor[];
+  script: Line[];
+  checks: Condition[];
+}
+
+export type Triple = [number, number, number];
+
+/** x, y, z, then the rotation as x, y, z, w. */
+export type Place = [number, number, number, number, number, number, number];
+
+/** A solid, or a part of a robot's body, which is placed on the robot. */
+export interface Part {
+  shape: Shape;
+  at: Place;
+}
+
+export type Shape =
+  | { box: { size: Triple } }
+  | { sphere: { radius: number } }
+  | { cylinder: { radius: number; height: number } }
+  | { capsule: { radius: number; height: number } };
+
+export interface Robot {
+  name: string;
+  kind: string;
+  body: Part[];
+  facts: Fact[];
+  /** The way that the script takes it, once Rust has found it. */
+  route: Triple[];
+  /** Where it is on that way as each of its orders comes. */
+  marks: Triple[];
+}
+
+export interface Sensor {
+  name: string;
+  /** The robot that it is on, by its place in the list. */
+  robot: number;
+  kind: string;
+  /** How many readings it gives a second. */
+  hz: number;
+  at: Place;
+  facts: Fact[];
+}
+
+/** A number, or a few that belong together, with a name and a unit. */
+export interface Fact {
+  name: string;
+  value: number[];
+  unit: string;
+}
+
+/** A line of the script. */
+export interface Line {
+  time: number;
+  robot: number;
+  order: string;
+}
+
+/** Something that has to be true for the run to pass. */
+export interface Condition {
+  name: string;
+  unit: string;
+  atMost: number | null;
+  atLeast: number | null;
+  when: "at_end" | "always" | "once";
+}
+
+/**
+ * What the window looks at, the same once more with more in it, or why there
+ * is nothing to see.
+ */
+export type Looks = { stage: Stage } | { again: Stage } | { refused: string };

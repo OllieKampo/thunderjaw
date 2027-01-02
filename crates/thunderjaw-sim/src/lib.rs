@@ -45,7 +45,7 @@ mod sensor;
 mod simulation;
 mod world;
 
-pub use check::{Check, CheckResult, Measure, Measured, Verdict, When};
+pub use check::{Check, CheckResult, Measure, Measured, Standing, Verdict, When};
 pub use clock::{Clock, Pacer};
 pub use error::{Error, OutsideError, Result};
 pub use record::{Header, Keep, Recorder};

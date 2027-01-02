@@ -1,67 +1,134 @@
+import type { Fact, Triple } from "./stage";
+
 /**
  * What the window shows at one moment, as Rust sent it.
  *
  * The layout is the one of `Frame` in `apps/shell/src/frame.rs`, which has a
- * table of it. What is read is in `f64`, and what is drawn in `f32`, measured
- * from `origin`. The arrays lie over the bytes that came, without a copy.
+ * table of it and says more of each field. What is read is in `f64`, and what
+ * is drawn in `f32`, measured from the stage's origin. The arrays lie over the
+ * bytes that came, without a copy.
  */
-export interface Frame {
+export interface Frame extends Values {
+  /** Seven numbers for each robot: x, y, z, then the rotation as x, y, z, w. */
+  poses: Float32Array;
+  /** The way that each robot went, up to where it is, three numbers a point. */
+  paths: Float32Array[];
+  /** What each lidar saw last. */
+  scans: Scan[];
+}
+
+/** What is read at one moment. Times are in seconds since the start. */
+interface Values {
   /** By which Rust is told that it was drawn. */
   number: number;
   /** Steps since the start. */
   step: number;
-  /** In seconds. */
   time: number;
-  /** In seconds. */
-  stepLength: number;
-  paused: boolean;
-  /** The place in the world that the markers and the points are measured from. */
-  origin: [number, number, number];
-  /** Seven numbers each: x, y, z, then the rotation as x, y, z, w. */
-  markers: Float32Array;
-  /** Three numbers each: x, y, z. */
+  /** How many seconds pass in a real one. */
+  speed: number;
+  state: "running" | "paused" | "passed" | "failed" | "over" | "broken";
+  robots: Moving[];
+  /** The last that came from each sensor. */
+  sensors: ({ time: number; facts: Fact[] } | null)[];
+  checks: Standing[];
+  /** How many lines of the script were given out. */
+  given: number;
+  /** The newest of what happened, the last of it at the end. */
+  events: { time: number; robot: number; what: string }[];
+  /** The file that this run is recorded in. */
+  recording: string | null;
+  problem: string | null;
+}
+
+/** How a robot moves, in the world, in metres, radians and seconds. */
+export interface Moving {
+  place: Triple;
+  yaw: number;
+  /** Whichever way it goes. */
+  speed: number;
+  turn: number;
+  order: string | null;
+  since: number;
+  collisions: number;
+}
+
+/** How a condition of the scenario stands. */
+export interface Standing {
+  is: "open" | "so_far" | "passed" | "failed";
+  value: number | null;
+  /** What the runner says of it at the end. */
+  answer: string | null;
+}
+
+export interface Scan {
+  /** Which sensor, by its place in the list. */
+  sensor: number;
+  /** How many beams met something. */
+  hits: number;
+  /** Where the lidar was, then the ends of those beams, then of the others. */
   points: Float32Array;
 }
 
 /** The layout that this reads. `Frame::VERSION` in Rust is the same number. */
-export const VERSION = 1;
+export const VERSION = 2;
 
-const HEAD = 72;
-export const MARKER = 7;
+const HEAD = 8;
+export const POSE = 7;
 const POINT = 3;
+
+/** How many there are of everything that is drawn. */
+interface Counts {
+  robots: number;
+  paths: number[];
+  /** Of each scan: the sensor, the hits and the misses. */
+  scans: Triple[];
+}
 
 /** Takes a frame apart. Throws if the bytes are not one that it knows. */
 export function readFrame(bytes: ArrayBuffer): Frame {
-  if (bytes.byteLength < HEAD) {
-    throw new Error(
-      `a frame has at least ${HEAD} bytes, and this one has ${bytes.byteLength}`,
-    );
-  }
+  const has = bytes.byteLength;
   const head = new DataView(bytes);
+  if (has < HEAD) {
+    throw new Error(`a frame has at least ${HEAD} bytes, and this one has ${has}`);
+  }
   const version = head.getUint32(0, true);
   if (version !== VERSION) {
     throw new Error(
       `the window reads frames of version ${VERSION}, and this one has version ${version}`,
     );
   }
-  const markers = head.getUint32(8, true) * MARKER;
-  const points = head.getUint32(12, true) * POINT;
-  const whole = HEAD + 4 * (markers + points);
-  if (bytes.byteLength !== whole) {
-    throw new Error(
-      `the frame says that it has ${whole} bytes, and ${bytes.byteLength} came`,
-    );
+  let at = HEAD + head.getUint32(4, true);
+  if (has < at) {
+    throw new Error(`the text of the frame ends at ${at} bytes, and ${has} came`);
   }
-  const read = (at: number) => head.getFloat64(at, true);
+  const text = new TextDecoder().decode(new Uint8Array(bytes, HEAD, at - HEAD));
+  const { counts, ...values } = JSON.parse(text) as Values & { counts: Counts };
+
+  const points = (count: number) => count * POINT;
+  const sizes = [
+    counts.robots * POSE,
+    ...counts.paths.map(points),
+    ...counts.scans.map(([, hits, misses]) => points(1 + hits + misses)),
+  ];
+  const whole = at + 4 * sizes.reduce((sum, size) => sum + size, 0);
+  if (has !== whole) {
+    throw new Error(`the frame says that it has ${whole} bytes, and ${has} came`);
+  }
+  // Every system that the app runs on is little-endian, as the bytes are.
+  const arrays = sizes.map((size) => {
+    const array = new Float32Array(bytes, at, size);
+    at += 4 * size;
+    return array;
+  });
+  const [poses = new Float32Array(), ...rest] = arrays;
+  const scans = rest.splice(counts.paths.length);
   return {
-    number: read(16),
-    step: read(24),
-    time: read(32),
-    stepLength: read(40),
-    paused: head.getUint32(4, true) === 1,
-    origin: [read(48), read(56), read(64)],
-    // Every system that the app runs on is little-endian, as the bytes are.
-    markers: new Float32Array(bytes, HEAD, markers),
-    points: new Float32Array(bytes, HEAD + 4 * markers, points),
+    ...values,
+    poses,
+    paths: rest,
+    scans: scans.map((points, index) => {
+      const [sensor, hits] = counts.scans[index] ?? [0, 0];
+      return { sensor, hits, points };
+    }),
   };
 }

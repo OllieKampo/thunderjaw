@@ -7,8 +7,10 @@ description: Open the desktop app's window, look at it and press its buttons, on
 
 ## With a screen
 
-`just app` builds the app and opens its window. It says what is missing,
-if anything is, and how to get it. The first build takes a few minutes.
+`just app` builds the app and opens its window, which plays the scenario
+of the gate of 0.2.0. `just app scenarios/route.toml` plays a file. It
+says what is missing, if anything is, and how to get it. The first build
+takes a few minutes.
 
 ## Without a screen, as in a cloud session
 
@@ -45,8 +47,12 @@ if anything is, and how to get it. The first build takes a few minutes.
    xvfb-run -a -s "-screen 0 1440x900x24" node /tmp/look.mts
    ```
 
-   `press` takes a button's label, `text` a CSS selector, `page` the body
-   of a function to run in the page, and `until` waits for something.
+   `Driver.start` takes a scenario's file, if it should play another.
+   `press` takes a button's label, `pick` that of a list and what to pick,
+   `text` a CSS selector, `page` the body of a function to run in the
+   page, and `until` waits for something. Recordings go among a person's
+   own, unless `{ THUNDERJAW_RECORDINGS: "/tmp/recordings" }` comes after
+   the file.
 
 After a change, build again first: `npm run build` in `apps/ui` for the
 front end, then
@@ -61,9 +67,9 @@ runs the window's test alone, under `xvfb-run` if there is no screen.
 - If something went wrong, the status bar says so.
 - Without a graphics card the processor draws, which is slower and gives
   the same picture.
-- To see large frames, pass
-  `Driver.start({ THUNDERJAW_POINTS: "100000" })`. To see the window
-  without WebGL on Linux, pass `{ MESA_GLES_VERSION_OVERRIDE: "2.0" }`.
+- To see much at once, play a scenario whose lidars have many beams.
+- To see the window without WebGL on Linux, start it with
+  `Driver.start(undefined, { MESA_GLES_VERSION_OVERRIDE: "2.0" })`.
 
 ## When it does not work
 

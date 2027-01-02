@@ -1,18 +1,24 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { PNG } from "pngjs";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { Driver } from "./driver";
+import { built, Driver } from "./driver";
 
 /** Where the pictures go, which CI keeps. Git ignores it. */
 const pictures = join(import.meta.dirname, "../../../target/window");
+const scenarios = join(import.meta.dirname, "../../../scenarios");
 
 let window: Driver;
 
 beforeAll(async () => {
   mkdirSync(pictures, { recursive: true });
-  window = await Driver.start();
+  // The gate's scenario, but it does not end while it is looked at.
+  const route = readFileSync(join(scenarios, "route.toml"), "utf8");
+  const file = join(pictures, "long.toml");
+  writeFileSync(file, route.replace(/^duration = .*$/m, "duration = 3600.0"));
+  window = await Driver.start(file);
 }, 60_000);
 
 afterAll(() => window?.stop());
@@ -36,10 +42,14 @@ function palette(...names: string[]): Promise<string[]> {
 
 /**
  * Takes a picture, keeps it, and gives the share of the view that each of
- * these colours has. Colours that are close count as the same, because a
- * screen may have a colour profile of its own.
+ * these colours has, and how many rows of pixels the view is high. Colours
+ * that are close count as the same, because a screen may have a colour profile
+ * of its own.
  */
-async function shares(name: string, colours: string[]): Promise<number[]> {
+async function shares(
+  name: string,
+  colours: string[],
+): Promise<{ found: number[]; rows: number }> {
   const bytes = await window.picture();
   writeFileSync(join(pictures, `${process.platform}-${name}.png`), bytes);
   const picture = PNG.sync.read(bytes);
@@ -66,20 +76,27 @@ async function shares(name: string, colours: string[]): Promise<number[]> {
       }
     }
   }
-  return counts.map((count) => count / (width * height));
+  return { found: counts.map((count) => count / (width * height)), rows: height };
 }
 
-/** Holds the picture to what the scene has: a floor, its lines and a marker. */
+/**
+ * Holds the picture to what the scene has: the floor, its lines, the walls and
+ * their edges, and the robot with its path and the hits of its lidar.
+ */
 async function expectTheScene(name: string): Promise<void> {
-  const colours = await palette("background", "line", "cyan");
-  const [background, line, marker] = await shares(name, colours);
-  expect(background).toBeGreaterThan(0.8);
-  // Thin lines all over. Much more of their colour would be a wide band.
-  expect(line).toBeGreaterThan(0.005);
-  expect(line).toBeLessThan(0.1);
-  // An arrowhead about 45 pixels long, and flatter the further off it is.
-  expect(marker).toBeGreaterThan(0.00005);
-  expect(marker).toBeLessThan(0.002);
+  const colours = await palette("background", "line", "panel", "muted", "cyan");
+  const { found, rows } = await shares(name, colours);
+  const [floor, line, wall, edge, live] = found;
+  const all = `${name}: ${found}`;
+  expect(floor, all).toBeGreaterThan(0.5);
+  // Thin lines, which fill about 20 rows at most if laid side by side. Much
+  // more of their colour would be wide bands. It is counted in rows, because a
+  // line is as thin in a small window, and so takes a larger share of it.
+  for (const thin of [line, edge, live]) {
+    expect(thin, all).toBeGreaterThan(0.0001);
+    expect(Number(thin) * rows, all).toBeLessThan(40);
+  }
+  expect(wall, all).toBeGreaterThan(0.01);
 }
 
 test("it draws the frames that Rust sends", async () => {
@@ -126,4 +143,80 @@ test("it has another theme", async () => {
   // One more frame, so that the picture is of the new theme.
   await sleep(300);
   await expectTheScene("other-theme");
+});
+
+test("it can be looked at in 3D", async () => {
+  await window.press("3D");
+  await sleep(300);
+  await expectTheScene("space");
+});
+
+/** Starts the runner with these words, and waits for its answer. */
+function runner(...words: string[]) {
+  const program = built("thunderjaw-run", "debug");
+  const { status, stdout, stderr } = spawnSync(program, words, { encoding: "utf8" });
+  return { status, said: stdout + stderr };
+}
+
+// The gate of release 0.2.0. What every speed and every moment of a new start
+// leave in the log is checked without a window, in `apps/shell`.
+test("the gate: the window's log of the route is the runner's", async () => {
+  const route = join(scenarios, "route.toml");
+  const [ours, theirs] = [join(pictures, "recordings"), join(pictures, "runner.tjlog")];
+  rmSync(ours, { recursive: true, force: true });
+  const other = await Driver.start(route, { THUNDERJAW_RECORDINGS: ours });
+  try {
+    await other.until("it drives", async () =>
+      (await other.text(".side.right")).includes("0.50 m/s"),
+    );
+    await other.press("Start again");
+    await other.pick("Speed", "10×");
+    await other.press("Record this run, from its start");
+    await other.until("the run is over", async () =>
+      /Passed|Failed|Stopped/.test(await other.text(".status")),
+    );
+    expect(await other.text(".status")).toMatch(
+      /^PassedStep 8,000 .*Recorded in route-1\.tjlog/,
+    );
+    writeFileSync(join(pictures, `${process.platform}-end.png`), await other.picture());
+  } finally {
+    await other.stop();
+  }
+  expect(runner(route, "--log", theirs)).toMatchObject({ status: 0 });
+  const compared = runner("--compare", join(ours, "route-1.tjlog"), theirs);
+  expect(compared).toMatchObject({ status: 0 });
+});
+
+test("a recording is whole when the window is closed in the middle of it", async () => {
+  const folder = join(pictures, "closed");
+  rmSync(folder, { recursive: true, force: true });
+  const file = join(pictures, "long.toml");
+  const other = await Driver.start(file, { THUNDERJAW_RECORDINGS: folder });
+  try {
+    await other.press("Record this run, from its start");
+    await other.until("it records", async () =>
+      (await other.text(".status")).includes("Recording to long-1.tjlog"),
+    );
+    await other.close();
+  } finally {
+    await other.stop();
+  }
+  // It answers 1 for a log that was cut off.
+  const again = runner("--again", join(folder, "long-1.tjlog"));
+  expect(again).toMatchObject({ status: 0 });
+});
+
+test("a mistake in the file is shown with its line", async () => {
+  const file = join(pictures, "mistake.toml");
+  writeFileSync(file, "format = 1\nseed = 2\nduraton = 3.0\n");
+  const other = await Driver.start(file);
+  try {
+    const said = await other.text("main");
+    expect(said).toContain("can't be played");
+    expect(said).toContain("mistake.toml");
+    expect(said).toContain("line 3");
+    expect(said).toContain("duraton");
+  } finally {
+    await other.stop();
+  }
 });

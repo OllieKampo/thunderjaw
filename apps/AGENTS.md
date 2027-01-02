@@ -2,10 +2,9 @@
 
 The app is one window in three parts, and none of them is published.
 
-- `shell/`: what runs behind the window, without Tauri: the frames and
-  their layout, and which goes when. Until the simulator has a clock, it
-  keeps the pace as well. It is tested like any crate, and `just check`
-  covers it.
+- `shell/`: what runs behind the window, without Tauri: the run and its
+  log, the frames and their layout, and which goes when. It is tested
+  like any crate, and `just check` covers it.
 - `ui/`: the front end, in TypeScript with React and three.js. It draws
   what Rust sends and passes on what the person does.
 - `desktop/`: the window, in Tauri. It joins the two and holds no logic
@@ -19,14 +18,16 @@ for every change that can be seen.
 
 - The front end never advances the world, and never works out a number
   that a view shows from a drawn position. Rust does both.
-- The layout of a frame is written in `shell/src/frame.rs` and read in
-  `ui/src/frame.ts`. Change both together, raise `VERSION` in both, and
-  write the stored frame again with
-  `cargo test -p thunderjaw-shell -- --ignored`.
-- What is drawn is `f32`, measured from the frame's origin. What is read
-  is `f64`.
-- An order is a `Command` of `core`, as JSON. The app has no order of its
-  own.
+- What stands still is a `Stage`, in `shell/src/stage.rs` and
+  `ui/src/stage.ts`. What changes is a `Frame`, in `shell/src/frame.rs`
+  and `ui/src/frame.ts`. Change both sides together, and store both
+  again with `cargo test -p thunderjaw-shell -- --ignored`. If the
+  layout of the bytes changed, raise `VERSION` on both sides.
+- What is drawn is `f32`, measured from the stage's origin. What is read
+  is `f64`, as JSON.
+- An order to a robot or to the clock is a `Command` of `core`, as JSON.
+  The app has none of its own. A new start and a recording are no orders,
+  and have a command of the window each.
 - React draws the panels. The view is drawn outside React, and only when
   something changed.
 - Colours come from `ui/src/palette.css`, each in the one role that

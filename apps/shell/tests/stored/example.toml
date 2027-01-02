@@ -1,0 +1,98 @@
+# Something of everything that the window can show, 5 km from the world's
+# origin. The stored stage and the stored frame are of this run.
+format = 1
+seed = 18446744073709551615
+duration = 4.0
+
+[world]
+solids = [
+    { shape = { box = { size = [0.2, 6.0, 1.0] } }, at = { x = 5003.0, y = -4000.0, z = 0.5 } },
+    { shape = { cylinder = { radius = 0.2, height = 1.5 } }, at = { x = 5000.0, y = -3998.0, z = 0.75 } },
+    { shape = { sphere = { radius = 0.4 } }, at = { x = 4998.5, y = -3999.0, z = 0.4 } },
+    { shape = { capsule = { radius = 0.15, height = 1.0 } }, at = { x = 4999.0, y = -4002.5, z = 0.2, yaw = 0.3, pitch = 1.5 } },
+]
+
+[[robots]]
+name = "rover"
+start = { x = 5000.0, y = -4000.0, yaw = 0.25 }
+model = { diff_drive = {} }
+
+[[robots.sensors]]
+name = "wheels"
+hz = 50.0
+sensor = { wheel_odometry = {} }
+
+[[robots.sensors]]
+name = "lidar"
+hz = 10.0
+at = { x = 0.1, z = 0.3, yaw = 0.1, pitch = 0.02 }
+sensor = { lidar2 = { beams = 24, max_range = 4.0, range_noise = 0.0 } }
+faults = { delay = 0.13, loss = 0.1 }
+
+[[robots]]
+name = "car"
+start = { x = 5000.0, y = -4001.5, yaw = 3.0 }
+model = { ackermann = {} }
+
+[[robots.sensors]]
+name = "imu"
+hz = 100.0
+sensor = { imu = {} }
+
+[[robots]]
+name = "platform"
+start = { x = 5001.0, y = -3997.0, yaw = -1.5 }
+model = { omni = {} }
+
+[[robots.sensors]]
+name = "gps"
+hz = 2.0
+at = { z = 0.5 }
+sensor = { gps = {} }
+
+[[script]]
+time = 0.5
+robot = "platform"
+order = { velocity = { forward = 0.2, sideways = 0.4 } }
+
+[[script]]
+time = 0.0
+robot = "rover"
+order = { velocity = { forward = 1.0, turn = 0.1 } }
+
+[[script]]
+time = 1.0
+robot = "car"
+order = { velocity = { forward = 0.5, turn = 0.3 } }
+
+[[script]]
+time = 3.0
+robot = "platform"
+order = "stop"
+
+[[pass]]
+name = "gets there"
+measure = { distance = { robot = "platform", to = [5002.0, -3998.0, 0.0] } }
+at_most = 3.0
+
+[[pass]]
+name = "stays near"
+measure = { distance = { robot = "car", to = [5000.0, -4001.5, 0.0] } }
+at_most = 0.5
+when = "always"
+
+[[pass]]
+name = "leaves"
+measure = { distance = { robot = "rover", to = [5000.0, -4000.0, 0.0] } }
+at_least = 1.0
+when = "once"
+
+[[pass]]
+name = "touches nothing"
+measure = { collisions = { robot = "rover" } }
+at_most = 0
+
+[[pass]]
+name = "knows where it is"
+measure = { note = "error" }
+at_most = 0.1

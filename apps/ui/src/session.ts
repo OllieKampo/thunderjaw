@@ -1,33 +1,57 @@
+import { useSyncExternalStore } from "react";
 import { type Frame, readFrame } from "./frame";
+import type { Looks, Stage } from "./stage";
 
 /** How something is told to a robot or to the clock: `Command` in `core`. */
-export type Command = { clock: "pause" | "resume" | { advance: number } };
+export type Command = {
+  clock: "pause" | "resume" | { advance: number } | { speed: number };
+};
 
 /** The way to Rust. The window goes through Tauri, and a test has its own. */
 export interface Link {
-  /** Starts the frames. Each comes as bytes, in order. */
-  open(frame: (bytes: ArrayBuffer) => void): Promise<void>;
+  /**
+   * Starts the messages, which come in order: first what the window looks at,
+   * then the frames of that, each as bytes.
+   */
+  open(message: (message: Looks | ArrayBuffer) => void): Promise<void>;
   /** Says that this frame was drawn, so that another may come. */
   drawn(number: number): Promise<void>;
   /** Passes an order on. Fails with the reason if it is refused. */
   tell(command: Command): Promise<void>;
+  /** Plays the scenario from its start again. */
+  startAgain(): Promise<void>;
+  /** Keeps a recording of this run, from its start to its end. */
+  keep(): Promise<void>;
 }
 
 /**
- * The newest frame, and whoever wants to know of it.
+ * What the window looks at, the newest frame of it, and whoever wants to know.
  *
  * Frames come when Rust sends them, and are shown when the screen is drawn
  * anew. Only the newest is, and then Rust is told.
  */
 export class Session {
   #link: Link;
+  #stage: Stage | undefined;
+  #refused: string | undefined;
   #frame: Frame | undefined;
-  #problem: string | undefined;
+  #refusal: string | undefined;
+  #broken: string | undefined;
   #waiting: ArrayBuffer | undefined;
   #listeners = new Set<() => void>();
 
   constructor(link: Link) {
     this.#link = link;
+  }
+
+  /** What stands still, if there is anything to see yet. */
+  get stage(): Stage | undefined {
+    return this.#stage;
+  }
+
+  /** Why there is nothing to see: what is wrong with the scenario. */
+  get refused(): string | undefined {
+    return this.#refused;
   }
 
   /** The frame on the screen, if any came yet. */
@@ -43,9 +67,12 @@ export class Session {
     return this.#waiting !== undefined;
   }
 
-  /** What went wrong last, for the person to read. */
+  /**
+   * What is wrong, for the person to read: why no frame can be shown, or why
+   * the last order was refused.
+   */
   get problem(): string | undefined {
-    return this.#problem;
+    return this.#broken ?? this.#refusal;
   }
 
   /** Calls `listener` after every change, until what this gives is called. */
@@ -55,18 +82,40 @@ export class Session {
   };
 
   async start(): Promise<void> {
-    await this.#try(this.#link.open((bytes) => this.#receive(bytes)));
+    await this.#link.open((message) => this.#receive(message)).catch(this.#break);
   }
 
-  async tell(command: Command): Promise<void> {
-    await this.#try(this.#link.tell(command));
+  tell(command: Command): Promise<void> {
+    return this.#order(this.#link.tell(command));
   }
 
-  #receive(bytes: ArrayBuffer): void {
-    if (!this.#waiting) {
-      requestAnimationFrame(() => this.#show());
+  startAgain(): Promise<void> {
+    return this.#order(this.#link.startAgain());
+  }
+
+  keep(): Promise<void> {
+    return this.#order(this.#link.keep());
+  }
+
+  #receive(message: Looks | ArrayBuffer): void {
+    if (message instanceof ArrayBuffer) {
+      if (!this.#waiting) {
+        requestAnimationFrame(() => this.#show());
+      }
+      this.#waiting = message;
+      return;
     }
-    this.#waiting = bytes;
+    if ("again" in message) {
+      this.#stage = message.again;
+      this.#changed();
+      return;
+    }
+    // A frame from before belongs to another stage.
+    this.#frame = undefined;
+    this.#waiting = undefined;
+    this.#stage = "stage" in message ? message.stage : undefined;
+    this.#refused = "refused" in message ? message.refused : undefined;
+    this.#changed();
   }
 
   #show(): void {
@@ -79,29 +128,49 @@ export class Session {
       this.#frame = readFrame(bytes);
     } catch (problem) {
       // Rust is not told, so after two of these it sends no more.
-      this.#report(problem);
+      this.#break(problem);
       return;
     }
     this.#changed();
-    void this.#try(this.#link.drawn(this.#frame.number));
+    this.#link.drawn(this.#frame.number).catch(this.#break);
   }
 
-  async #try(work: Promise<void>): Promise<void> {
+  async #order(given: Promise<void>): Promise<void> {
+    let refusal: string | undefined;
     try {
-      await work;
+      await given;
     } catch (problem) {
-      this.#report(problem);
+      refusal = inWords(problem);
+    }
+    if (refusal !== this.#refusal) {
+      this.#refusal = refusal;
+      this.#changed();
     }
   }
 
-  #report(problem: unknown): void {
-    this.#problem = problem instanceof Error ? problem.message : String(problem);
+  readonly #break = (problem: unknown): void => {
+    this.#broken = inWords(problem);
     this.#changed();
-  }
+  };
 
   #changed(): void {
     for (const listener of this.#listeners) {
       listener();
     }
   }
+}
+
+/** What went wrong. Tauri fails with the text itself, and not with an Error. */
+function inWords(problem: unknown): string {
+  return problem instanceof Error ? problem.message : String(problem);
+}
+
+/**
+ * One value of the newest frame, or of the session. Whoever calls this is
+ * drawn again only when that value changes, so one that changes with every
+ * frame belongs in a component of its own. A list or an object of a frame is
+ * another one each time.
+ */
+export function useSession<T>(session: Session, pick: (session: Session) => T): T {
+  return useSyncExternalStore(session.subscribe, () => pick(session));
 }

@@ -12,16 +12,18 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 /**
- * The app as Cargo built it, for the test or as people start it. Cargo says
- * where, for a person can have it build in another folder, and an old build
- * in the usual one would be tested in place of the new.
+ * The app or the runner as Cargo built it, for the test or as people start
+ * it. Cargo says where, for a person can have it build in another folder, and
+ * an old build in the usual one would be tested in place of the new.
  */
-export function builtApp(profile: "debug" | "release"): string {
+export function built(
+  name: "thunderjaw-app" | "thunderjaw-run",
+  profile: "debug" | "release",
+): string {
   const asked = ["metadata", "--format-version=1", "--no-deps"];
   const answer = execFileSync("cargo", asked, { cwd: import.meta.dirname });
   const folder = JSON.parse(answer.toString()).target_directory as string;
-  const program =
-    process.platform === "win32" ? "thunderjaw-app.exe" : "thunderjaw-app";
+  const program = process.platform === "win32" ? `${name}.exe` : name;
   const path = join(folder, profile, program);
   if (!existsSync(path)) {
     throw new Error(`there is no ${path}; \`just check-app\` builds it`);
@@ -52,10 +54,16 @@ export class Driver {
     app.stderr?.on("data", keep);
   }
 
-  /** Opens the window, with more in its environment if it is given. */
-  static async start(environment: Record<string, string> = {}): Promise<Driver> {
+  /**
+   * Opens the window, with the scenario in this file if one is given, and with
+   * more in its environment.
+   */
+  static async start(
+    file?: string,
+    environment: Record<string, string> = {},
+  ): Promise<Driver> {
     const port = await freePort();
-    const app = spawn(builtApp("debug"), {
+    const app = spawn(built("thunderjaw-app", "debug"), file ? [file] : [], {
       env: { ...process.env, ...environment, TAURI_WEBDRIVER_PORT: String(port) },
     });
     const driver = new Driver(app, port);
@@ -79,13 +87,28 @@ export class Driver {
     return driver;
   }
 
-  /** Closes the window. */
+  /** Ends the app, whatever it does. */
   async stop(): Promise<void> {
-    if (this.#app.exitCode === null && this.#app.signalCode === null) {
+    if (!this.#isGone()) {
       const gone = new Promise((done) => this.#app.once("exit", done));
       this.#app.kill();
       await gone;
     }
+  }
+
+  /** Closes the window as a person does, and waits until the app has ended. */
+  async close(): Promise<void> {
+    // The app may be gone before it answers.
+    await this.#ask("DELETE", `${this.#session}/window`).catch(() => {});
+    for (const end = Date.now() + PATIENCE; !this.#isGone(); await sleep(50)) {
+      if (Date.now() > end) {
+        throw new Error("the app goes on without its window");
+      }
+    }
+  }
+
+  #isGone(): boolean {
+    return this.#app.exitCode !== null || this.#app.signalCode !== null;
   }
 
   /** Runs the body of a function in the page, and gives what it returns. */
@@ -108,6 +131,21 @@ export class Driver {
     await this.#ask("POST", `${this.#session}/element/${element}/click`, {});
   }
 
+  /**
+   * Picks what says this from the list with this label. The list opens outside
+   * the page, where no driver can press anything, so the page is told.
+   */
+  async pick(label: string, says: string): Promise<void> {
+    await this.page(
+      `const list = document.querySelector(\`select[aria-label="\${arguments[0]}"]\`);
+       list.selectedIndex = [...list.options].findIndex(
+         (option) => option.textContent === arguments[1]);
+       list.dispatchEvent(new Event("change", { bubbles: true }));`,
+      label,
+      says,
+    );
+  }
+
   /** A picture of what the window shows, as a PNG. */
   async picture(): Promise<Buffer> {
     const picture = await this.#ask("GET", `${this.#session}/screenshot`);
@@ -119,7 +157,7 @@ export class Driver {
     const end = Date.now() + PATIENCE;
     let last: unknown;
     while (Date.now() < end) {
-      if (this.#app.exitCode !== null || this.#app.signalCode !== null) {
+      if (this.#isGone()) {
         throw new Error(`the app ended before ${what}. It printed:\n${this.log}`);
       }
       try {

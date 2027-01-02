@@ -1,108 +1,182 @@
-import { Mesh, Points, Vector3 } from "three";
+import {
+  Box3,
+  type BufferAttribute,
+  LineSegments,
+  Mesh,
+  type Object3D,
+  Vector3,
+} from "three";
 import { expect, test } from "vitest";
-import type { Frame } from "./frame";
-import { AXES, WorldScene } from "./scene";
+import { LAYERS, type Layers, WorldScene } from "./scene";
+import { place, solid } from "./solids";
+import type { Part, Shape } from "./stage";
+import { storedFrame, storedStage } from "./stored";
 
-/** A frame with one marker, at this place and with this heading. */
-function frame(x: number, y: number, heading: number): Frame {
-  const turn = [0, 0, Math.sin(heading / 2), Math.cos(heading / 2)];
-  return {
-    number: 1,
-    step: 0,
-    time: 0,
-    stepLength: 0.002,
-    paused: false,
-    origin: [0, 0, 0],
-    markers: new Float32Array([x, y, 0, ...turn]),
-    points: new Float32Array(),
-  };
+/** The stored world, as it is drawn at the stored moment. */
+function world() {
+  const world = new WorldScene();
+  world.build(storedStage());
+  world.show(storedFrame());
+  world.scene.updateMatrixWorld();
+  return world;
 }
 
-function marker(world: WorldScene): Mesh {
-  let found: Mesh | undefined;
-  world.scene.traverseVisible((thing) => {
-    found = thing instanceof Mesh ? thing : found;
+/** What is seen of a scene: each thing with a shape, if nothing hides it. */
+function seen({ scene }: WorldScene): Set<Object3D> {
+  const things = new Set<Object3D>();
+  scene.traverseVisible((thing) => {
+    if ("geometry" in thing) {
+      things.add(thing);
+    }
   });
-  if (!found) {
-    throw new Error("there is no marker");
-  }
-  found.updateWorldMatrix(true, false);
-  return found;
+  return things;
 }
 
-test("z is up on the screen, and y is to the left of x", () => {
-  const world = new WorldScene();
-  world.resize(800, 600);
-  const [x, y, z] = AXES.map(([, way]) => world.letter(way));
-  const middle = world.letter(new Vector3());
-  expect(z?.x).toBeCloseTo(middle.x);
-  expect(z?.y).toBeGreaterThan(middle.y + 0.1);
-  expect(y?.x).toBeLessThan(middle.x - 0.1);
-  expect(x?.x).toBeGreaterThan(middle.x + 0.1);
+test("a solid is drawn as large as it is, in its place", () => {
+  const upright: Part["at"] = [1, 2, 3, 0, 0, 0, 1];
+  const shapes: [Shape, number[]][] = [
+    [{ box: { size: [0.2, 6, 1] } }, [0.1, 3, 0.5]],
+    [{ sphere: { radius: 0.4 } }, [0.4, 0.4, 0.4]],
+    [{ cylinder: { radius: 0.2, height: 1.5 } }, [0.2, 0.2, 0.75]],
+    [{ capsule: { radius: 0.15, height: 1 } }, [0.15, 0.15, 0.5]],
+  ];
+  const { edge, face } = {
+    edge: new LineSegments().material,
+    face: new Mesh().material,
+  };
+  for (const [shape, half] of shapes) {
+    const drawn = solid({ shape, at: upright }, face as never, edge as never);
+    // Its faces and its edges each fill the same box.
+    for (const part of drawn.children) {
+      const box = new Box3().setFromObject(part, true);
+      const middle = box.getCenter(new Vector3()).toArray();
+      const size = box.getSize(new Vector3()).toArray();
+      for (const axis of [0, 1, 2] as const) {
+        expect(middle[axis]).toBeCloseTo(upright[axis], 6);
+        expect(size[axis]).toBeCloseTo(2 * (half[axis] ?? 0), 3);
+      }
+    }
+  }
 });
 
-test("a positive heading turns the marker anticlockwise, seen from above", () => {
-  const world = new WorldScene();
-  world.camera.up.set(1, 0, 0);
-  world.camera.position.set(0, 0, 10);
-  world.camera.lookAt(0, 0, 0);
-  world.camera.updateMatrixWorld();
-  // With x up the screen, y is to its left, and so is a quarter turn.
-  world.show(frame(1, 2, Math.PI / 2));
-  const shape = marker(world);
-  const at = shape.localToWorld(new Vector3());
-  const tip = shape.localToWorld(new Vector3(1, 0, 0));
-  expect(at.toArray()).toEqual([1, 2, 0]);
-  expect(tip.y).toBeCloseTo(3);
-  expect(tip.x).toBeCloseTo(1);
-  expect(tip.project(world.camera).x).toBeLessThan(at.project(world.camera).x - 0.1);
+test("a solid that is turned is drawn turned", () => {
+  // A quarter of a round about z: what was long along x is now along y.
+  const at: Part["at"] = [0, 0, 0, 0, 0, Math.SQRT1_2, Math.SQRT1_2];
+  const box = new Mesh();
+  place(box, at);
+  box.updateMatrixWorld();
+  const tip = box.localToWorld(new Vector3(2, 0, 0)).toArray();
+  expect(tip[0]).toBeCloseTo(0);
+  expect(tip[1]).toBeCloseTo(2);
 });
 
-test("the shape of a marker points along its own x", () => {
-  const world = new WorldScene();
-  world.show(frame(0, 0, 0));
-  const { geometry } = marker(world);
-  geometry.computeBoundingBox();
-  const box = geometry.boundingBox;
-  expect(box?.max.x).toBeGreaterThan(-(box?.min.x ?? 0));
-  expect(box?.max.y).toBeCloseTo(-(box?.min.y ?? 0));
-  expect(box?.min.z).toBe(0);
+test("a robot is an arrowhead as large as its body, where that is", () => {
+  const scene = world();
+  const { poses } = storedFrame();
+  const arrows = [...seen(scene)].filter(
+    (thing): thing is Mesh => thing instanceof Mesh && Array.isArray(thing.material),
+  );
+  expect(arrows).toHaveLength(3);
+  for (const [index, { body }] of storedStage().robots.entries()) {
+    const arrow = arrows[index] as Mesh;
+    const [x = 0, y = 0] = poses.slice(7 * index);
+    const yaw = storedFrame().robots[index]?.yaw ?? Number.NaN;
+    // The middle of a car is ahead of its frame.
+    const ahead = body[0]?.at[0] ?? Number.NaN;
+    expect(ahead).toBe(index === 1 ? 0.25 : 0);
+    const at = arrow.localToWorld(new Vector3());
+    expect(at.x).toBeCloseTo(x + ahead * Math.cos(yaw), 5);
+    expect(at.y).toBeCloseTo(y + ahead * Math.sin(yaw), 5);
+
+    const shape = body[0]?.shape ?? { sphere: { radius: 0 } };
+    const long =
+      "cylinder" in shape
+        ? 2 * shape.cylinder.radius
+        : "box" in shape
+          ? shape.box.size[0]
+          : 0;
+    const tip = arrow.localToWorld(new Vector3(0.5, 0, 0)).sub(at);
+    expect(tip.length()).toBeCloseTo(long / 2);
+    // Ahead is the way of its yaw, anticlockwise from x.
+    expect(Math.atan2(tip.y, tip.x)).toBeCloseTo(yaw, 5);
+  }
+});
+
+test("each beam goes from where the lidar was to where it ends", () => {
+  const [rays] = [...seen(world())].filter(
+    (thing): thing is LineSegments =>
+      thing instanceof LineSegments && thing.material.opacity < 1,
+  );
+  const [scan] = storedFrame().scans;
+  if (!rays || !scan) {
+    throw new Error("there is no scan");
+  }
+  const places = rays.geometry.getAttribute("position") as BufferAttribute;
+  const { count } = rays.geometry.drawRange;
+  expect(count).toBe(2 * 24);
+  const ends = [];
+  for (let end = 0; end < count; end++) {
+    const place = new Vector3().fromBufferAttribute(
+      places,
+      rays.geometry.index?.getX(end) ?? -1,
+    );
+    ends.push(...place.toArray());
+  }
+  const [x, y, z, ...rest] = scan.points;
+  const wanted = [];
+  for (let beam = 0; beam < rest.length; beam += 3) {
+    wanted.push(x, y, z, ...rest.slice(beam, beam + 3));
+  }
+  expect(ends).toEqual(wanted);
+});
+
+test("each layer hides something, and nothing of another", () => {
+  const scene = world();
+  const names = Object.keys(LAYERS) as (keyof Layers)[];
+  const all = Object.fromEntries(
+    names.map((name) => [name, true]),
+  ) as unknown as Layers;
+  scene.layers = all;
+  const whole = seen(scene);
+  const hidden = new Set<Object3D>();
+  for (const name of names) {
+    scene.layers = { ...all, [name]: false };
+    const left = seen(scene);
+    const gone = [...whole].filter((thing) => !left.has(thing));
+    expect(gone.length, name).toBeGreaterThan(0);
+    for (const thing of gone) {
+      expect(hidden.has(thing), name).toBe(false);
+      hidden.add(thing);
+    }
+  }
+  // The solids and the robots are in no layer.
+  scene.layers = Object.fromEntries(
+    names.map((name) => [name, false]),
+  ) as unknown as Layers;
+  expect(seen(scene).size).toBe(whole.size - hidden.size);
+  expect(seen(scene).size).toBe(2 * 4 + 3);
+});
+
+test("what is gone in the next frame is no longer shown", () => {
+  const scene = world();
+  const before = seen(scene).size;
+  scene.show(storedFrame({ paths: [], scans: [] }));
+  // Three paths, and the rays and the dots of one scan.
+  expect(seen(scene).size).toBe(before - 5);
+  scene.show(storedFrame());
+  expect(seen(scene).size).toBe(before);
 });
 
 test("the axes stay at the world's origin, however far it is", () => {
-  const world = new WorldScene();
-  world.show({ ...frame(0, 0, 0), origin: [1000, -2000, 0] });
-  // The grid comes first, and the axes after it.
-  const [, axes] = world.scene.children.filter(({ type }) => type === "LineSegments");
-  expect(axes?.position.toArray()).toEqual([-1000, 2000, -0]);
+  const scene = world();
+  const origin = new Vector3(-5000, 4000, 0);
+  expect(scene.letter(new Vector3()).distanceTo(origin)).toBe(0);
 });
 
-test("markers and points that are gone are no longer shown", () => {
-  const world = new WorldScene();
-  const many = frame(0, 0, 0);
-  world.show({
-    ...many,
-    markers: new Float32Array([...many.markers, ...many.markers]),
-    points: new Float32Array([1, 2, 3, 4, 5, 6]),
-  });
-  const shown = () => {
-    let count = 0;
-    world.scene.traverseVisible((thing) => {
-      count += Number(thing instanceof Mesh || thing.type === "Points");
-    });
-    return count;
-  };
-  expect(shown()).toBe(3);
-  world.show(many);
-  expect(shown()).toBe(1);
-});
-
-test("three.js has no need to read the points by itself", () => {
-  const world = new WorldScene();
-  for (let count = 1; count <= 2; count++) {
-    world.show({ ...frame(0, 0, 0), points: new Float32Array(3 * count) });
-    const points = world.scene.children.find((thing) => thing instanceof Points);
-    // Without this it works the sphere out from all of them, for each frame.
-    expect(points?.geometry.boundingSphere).toBeTruthy();
-  }
+test("another scenario takes the place of the one before", () => {
+  const scene = world();
+  const before = seen(scene).size;
+  scene.build(storedStage());
+  scene.show(storedFrame());
+  expect(seen(scene).size).toBe(before);
 });

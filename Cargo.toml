@@ -27,6 +27,7 @@ authors = ["Ollie Kampo"]
 # Our own crates, at the version above: `just rules` refuses another. A crate
 # on crates.io is found by its version, and here by its path.
 thunderjaw-core = { path = "crates/thunderjaw-core", version = "0.2.0", default-features = false }
+thunderjaw-sim = { path = "crates/thunderjaw-sim", version = "0.2.0" }
 # Not published: what the app's window runs behind it.
 thunderjaw-shell = { path = "apps/shell", version = "0.2.0" }
 # Every result is the same on every platform, so both choices matter.

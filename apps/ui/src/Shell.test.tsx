@@ -2,42 +2,49 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { Frame } from "./frame";
 import { Shell } from "./Shell";
 import { type Command, type Link, Session } from "./session";
-import { storedBytes } from "./stored-frame";
+import { bytesWith, storedStage } from "./stored";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
 /** Rust's end of the link: what it was told, and a way to send a frame. */
 class Rust implements Link {
   drawnFrames: number[] = [];
-  told: Command[] = [];
+  told: (Command | "start again" | "keep")[] = [];
   refuse: string | undefined;
-  #send: (bytes: ArrayBuffer) => void = () => {};
+  #send: Parameters<Link["open"]>[0] = () => {};
 
-  async open(frame: (bytes: ArrayBuffer) => void) {
-    this.#send = frame;
+  async open(message: Parameters<Link["open"]>[0]) {
+    this.#send = message;
+    message({ stage: storedStage() });
   }
   async drawn(number: number) {
     this.drawnFrames.push(number);
   }
-  async tell(command: Command) {
+  async tell(command: Rust["told"][number]) {
     this.told.push(command);
     if (this.refuse) {
       // Tauri fails with the text itself, and not with an Error.
       throw this.refuse;
     }
   }
+  startAgain() {
+    return this.tell("start again");
+  }
+  keep() {
+    return this.tell("keep");
+  }
 
-  /** Sends the stored frame with these numbers changed in it. */
-  send(number: number, step: number, paused: boolean) {
-    const bytes = storedBytes().buffer;
-    const head = new DataView(bytes);
-    head.setUint32(4, Number(paused), true);
-    head.setFloat64(16, number, true);
-    head.setFloat64(24, step, true);
-    head.setFloat64(32, step * 0.002, true);
-    this.#send(bytes);
+  /** Sends the stored frame with other values in it. */
+  send(
+    number: number,
+    step: number,
+    state: Frame["state"],
+    changed: Partial<Frame> = {},
+  ) {
+    this.#send(bytesWith({ number, step, time: step * 0.002, state, ...changed }));
   }
 
   sendBytes(bytes: ArrayBuffer) {
@@ -46,6 +53,7 @@ class Rust implements Link {
 }
 
 let rust: Rust;
+let session: Session;
 let root: Root;
 /** What waits for the screen to be drawn anew, which here is by hand. */
 let waiting: FrameRequestCallback[];
@@ -65,6 +73,24 @@ const button = (label: string) => {
   return found;
 };
 const press = (label: string) => act(async () => button(label).click());
+/** What each of these says, in the order of the page. */
+const texts = (selector: string) =>
+  [...document.querySelectorAll(selector)].map(({ textContent }) => textContent);
+/** Picks one line of the scene, by all that it says. */
+const pick = (says: string) =>
+  act(async () =>
+    [...document.querySelectorAll<HTMLButtonElement>(".tree button")]
+      .find(({ textContent }) => textContent === says)
+      ?.click(),
+  );
+/** The values at the right, by name. */
+const values = () =>
+  Object.fromEntries(
+    [...document.querySelectorAll(".side.right .row")].map((row) => [
+      row.firstChild?.textContent,
+      row.lastChild?.textContent,
+    ]),
+  );
 
 beforeEach(async () => {
   waiting = [];
@@ -73,7 +99,7 @@ beforeEach(async () => {
   );
   vi.spyOn(console, "error").mockImplementation(() => {});
   rust = new Rust();
-  const session = new Session(rust);
+  session = new Session(rust);
   const place = document.body.appendChild(document.createElement("div"));
   root = createRoot(place);
   // There is no WebGL here, so every test also shows that the rest works.
@@ -93,8 +119,8 @@ test("without WebGL the view says so", () => {
 
 test("the time and the count are those of the newest frame, and Rust is told", async () => {
   expect(text(".status")).toContain("Starting");
-  rust.send(1, 6200, false);
-  rust.send(2, 6210, false);
+  rust.send(1, 6200, "running");
+  rust.send(2, 6210, "running");
   await screen();
   expect(text("time")).toBe("00:12.420");
   expect(text(".status")).toContain("Running");
@@ -103,12 +129,12 @@ test("the time and the count are those of the newest frame, and Rust is told", a
 });
 
 test("the button pauses and resumes, by what the frame says", async () => {
-  rust.send(1, 5, false);
+  rust.send(1, 5, "running");
   await screen();
   await press("Pause");
   // Nothing is paused until Rust says so.
   expect(button("Pause").disabled).toBe(false);
-  rust.send(2, 5, true);
+  rust.send(2, 5, "paused");
   await screen();
   expect(text(".status")).toContain("Paused");
   await press("Resume");
@@ -116,28 +142,190 @@ test("the button pauses and resumes, by what the frame says", async () => {
 });
 
 test("one step can be taken only while time stands still", async () => {
-  rust.send(1, 5, false);
+  rust.send(1, 5, "running");
   await screen();
   expect(button("One step").disabled).toBe(true);
-  rust.send(2, 5, true);
+  rust.send(2, 5, "paused");
   await screen();
   await press("One step");
   expect(rust.told).toEqual([{ clock: { advance: 0.002 } }]);
 });
 
-test("an order that Rust refuses says why", async () => {
+test("the speed is picked from those of the shell", async () => {
+  rust.send(1, 5, "running", { speed: 0.5 });
+  await screen();
+  const speeds = document.querySelector<HTMLSelectElement>('[aria-label="Speed"]');
+  if (!speeds) {
+    throw new Error("there is no speed to pick");
+  }
+  expect(speeds.selectedOptions[0]?.textContent).toBe("0.5×");
+  expect(texts('[aria-label="Speed"] option').at(-1)).toBe("10×");
+  await act(async () => {
+    speeds.selectedIndex = speeds.options.length - 1;
+    speeds.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(rust.told).toEqual([{ clock: { speed: 10 } }]);
+});
+
+test("a run that has ended can only be started again", async () => {
+  expect(button("Start again").disabled).toBe(true);
+  rust.send(1, 2000, "passed");
+  await screen();
+  expect(button("Pause").disabled).toBe(true);
+  expect(button("One step").disabled).toBe(true);
+  await press("Start again");
+  expect(rust.told).toEqual(["start again"]);
+});
+
+test("a run is recorded once, and the window says where", async () => {
+  rust.send(1, 5, "running");
+  await screen();
+  expect(text(".status")).not.toContain("Record");
+  await press("Record this run, from its start");
+  expect(rust.told).toEqual(["keep"]);
+  const recording = "C:\\Users\\a\\recordings\\route-1.tjlog";
+  rust.send(2, 5, "running", { recording });
+  await screen();
+  expect(button("This run is recorded").disabled).toBe(true);
+  expect(text(".status")).toContain("Recording to route-1.tjlog");
+  expect(values()).toMatchObject({ Recording: recording });
+  rust.send(3, 2000, "passed", { recording });
+  await screen();
+  expect(text(".status")).toContain("Recorded in route-1.tjlog");
+});
+
+test("an order that Rust refuses says why, until one is carried out", async () => {
   rust.refuse = "time goes ahead by whole steps";
-  rust.send(1, 5, false);
+  rust.send(1, 5, "running");
   await screen();
   await press("Pause");
   expect(text(".problem")).toBe("time goes ahead by whole steps");
+  rust.refuse = undefined;
+  await press("Pause");
+  expect(text(".problem")).toBeUndefined();
 });
 
 test("a frame that cannot be read says why, and is not called drawn", async () => {
   rust.sendBytes(new ArrayBuffer(10));
   await screen();
-  expect(text(".problem")).toContain("at least 72 bytes");
+  // An order that is carried out does not make it any better.
+  await act(async () => session.tell({ clock: "pause" }));
+  expect(text(".problem")).toContain("the window reads frames of version");
   expect(rust.drawnFrames).toEqual([]);
+});
+
+test("the scene lists the robots, each with its sensors", () => {
+  expect(texts(".tree button")).toEqual([
+    "World 4 shapes",
+    "rover Differential drive",
+    "wheels Wheel odometry, 50 Hz",
+    "lidar Lidar 2D, 10 Hz",
+    "car Ackermann steering",
+    "imu IMU, 100 Hz",
+    "platform Omnidirectional",
+    "gps GPS, 2 Hz",
+  ]);
+  expect(texts('.tree [aria-pressed="true"]')).toEqual(["rover Differential drive"]);
+});
+
+test("the values are those of what is selected", async () => {
+  // Before the first frame there is only what the scenario says.
+  expect(values()).toMatchObject({ Robot: "rover", "Wheel base": "0.3 m" });
+  expect(values()).not.toHaveProperty("Place");
+  rust.send(1, 1000, "running");
+  await screen();
+  expect(values()).toMatchObject({
+    Place: "5001.99, -3999.26 m",
+    Heading: "0.46 rad (26°)",
+    Speed: "0.99 m/s",
+    Order: "1 m/s, turn 0.1 rad/s",
+    Collisions: "0",
+  });
+  expect(texts(".side.right h2")).toEqual(["Selected", "wheels", "lidar", "Run"]);
+
+  await pick("car Ackermann steering");
+  expect(values()).toMatchObject({
+    Robot: "car",
+    Since: "00:01.000",
+    "Max steering angle": "0.6 rad (34.4°)",
+  });
+  await pick("gps GPS, 2 Hz");
+  expect(values()).toMatchObject({ Sensor: "gps", On: "platform", Rate: "2 Hz" });
+  await pick("World 4 shapes");
+  expect(values()).toMatchObject({
+    Shapes: "4",
+    Robots: "3",
+    Size: "5 × 6.21 × 1.5 m",
+    Middle: "5000.60, -3999.89 m",
+  });
+  // The run is there whatever is selected.
+  expect(values()).toMatchObject({ Seed: "18446744073709551615", Length: "4 s" });
+});
+
+test("what goes wrong in the run is told, and what was refused before it", async () => {
+  const problem = "the recording was cut off: the disk is full";
+  rust.send(1, 5, "running", { problem });
+  await screen();
+  expect(text(".problem")).toBe(problem);
+  rust.send(2, 6, "broken", { problem: "a robot goes too far" });
+  await screen();
+  expect(text(".problem")).toBe("a robot goes too far");
+  expect(text(".top .badge")).toBe("Stopped");
+  expect(button("Pause").disabled).toBe(true);
+  rust.refuse = "the folder cannot be made";
+  await press("Record this run, from its start");
+  expect(text(".problem")).toBe("the folder cannot be made");
+});
+
+test("a side folds away and comes back", async () => {
+  await press("Hide the scene");
+  expect(document.querySelector(".tree")).toBeNull();
+  await press("Show the scene");
+  expect(document.querySelector(".tree")).not.toBeNull();
+  await press("Hide the values");
+  expect(values()).toEqual({});
+});
+
+test("the script shows the order that was given last", async () => {
+  const given = () => texts(".script [aria-current] .order");
+  expect(given()).toEqual([]);
+  rust.send(1, 5, "running", { given: 0 });
+  await screen();
+  expect(given()).toEqual([]);
+  // Rust says how many were, whatever the time is.
+  rust.send(2, 5, "running", { given: 2 });
+  await screen();
+  expect(given()).toEqual(["0.2 m/s, sideways 0.4 m/s"]);
+});
+
+test("each condition shows how it stands, and at the end the runner's words", async () => {
+  expect(new Set(texts(".check .badge"))).toEqual(new Set(["Open"]));
+  rust.send(1, 1000, "running");
+  await screen();
+  expect(texts(".check .badge")).toEqual(["Open", "Fail", "Pass", "So far", "Open"]);
+  expect(texts(".check small")[0]).toBe("0.74 m away, at most 3 at the end");
+  rust.send(2, 2000, "failed", {
+    checks: [
+      { is: "passed", value: 0.573, answer: "0.573 at 4 s, with 2.43 to spare" },
+    ],
+  });
+  await screen();
+  expect(texts(".check .badge")[0]).toBe("Pass");
+  expect(texts(".check small")[0]).toBe(
+    "0.573 at 4 s, with 2.43 to spare; at most 3 at the end",
+  );
+  expect(text(".top .badge")).toBe("Failed");
+});
+
+test("the log has what happened and the last reading of each sensor", async () => {
+  await press("Log");
+  expect(texts(".log ul li")[0]).toBe("--:--.--- rover/wheels ");
+  rust.send(1, 1000, "running", { events: [{ time: 0.5, robot: 2, what: "stop" }] });
+  await screen();
+  expect(texts(".log ol li")).toEqual(["00:00.500 platform stop"]);
+  expect(texts(".log ul li")[1]).toMatch(
+    /^00:0\d\.\d00 rover\/lidar beams that hit 11, nearest \d\.\d\d m$/,
+  );
 });
 
 test("the theme is the system's at the start", async () => {

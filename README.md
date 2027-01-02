@@ -29,8 +29,8 @@ just check    # what CI checks on every system
 just oldest   # the tests on the oldest Rust version we support
 just wasm     # the tests in WebAssembly, as a browser runs it
 just package  # pack the crates for crates.io, and publish nothing
-just app      # open the window that the desktop app begins with
-just run scenarios/route.toml  # drive a robot without it: pass or fail
+just run scenarios/route.toml  # drive a robot without a window: pass or fail
+just app scenarios/route.toml  # watch the same in the app's window
 just status   # the branch, its plan and the open milestones
 ```
 

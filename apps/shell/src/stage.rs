@@ -1,0 +1,275 @@
+//! What stands still while a scenario is played.
+
+use crate::Live;
+use crate::ahead::Ways;
+use crate::fact::{self, Fact};
+use crate::watch::{self, Trail};
+use serde::Serialize;
+use thunderjaw_core::{Float, Point3, Shape, Solid, Transform3, Vector3, nalgebra};
+use thunderjaw_sim::{Measure, Result, Run, SolidSpec, When};
+
+/// Everything about a scenario that does not change while it is played. The
+/// window gets it once, as JSON, before the first [`Frame`](crate::Frame).
+///
+/// `apps/ui/src/stage.ts` has the same fields. Places are measured from the
+/// [`origin`](Self::origin), as they are in a frame, and have seven numbers:
+/// x, y, z, then the rotation as x, y, z, w.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Stage {
+    /// The scenario's name.
+    pub name: String,
+    /// Its seed, as text, for JavaScript has no whole numbers of 64 bits.
+    pub seed: String,
+    /// The length of a step, in seconds.
+    pub step: f64,
+    /// How long the run takes, in seconds.
+    pub duration: f64,
+    /// The speeds to pick from: [`Live::SPEEDS`](crate::Live::SPEEDS).
+    pub speeds: [f64; 7],
+    /// The place in the world that what is drawn is measured from. An `f32`
+    /// has seven digits, so 1,000 km out it is off by 6 cm, but by no more
+    /// than 0.03 mm within 500 m of this place.
+    pub origin: [f64; 3],
+    /// The corners of the box that holds all there is to see.
+    pub bounds: [[f64; 3]; 2],
+    /// How long, wide and high that box is.
+    pub size: [f64; 3],
+    /// The middle of its floor, in the world and not from the origin.
+    pub middle: [f64; 2],
+    /// What stands in the world.
+    pub solids: Vec<Part>,
+    /// The robots, in the order of the file.
+    pub robots: Vec<Robot>,
+    /// The sensors of all robots, in the same order.
+    pub sensors: Vec<Sensor>,
+    /// The script, in the order of its times.
+    pub script: Vec<Line>,
+    /// What has to be true for the run to pass.
+    pub checks: Vec<Condition>,
+}
+
+/// A solid, or a part of a robot's body.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Part {
+    /// What it looks like.
+    pub shape: Shape,
+    /// Where it is: for a part of a robot, on the robot.
+    pub at: [f64; 7],
+}
+
+/// A robot.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Robot {
+    /// Its name.
+    pub name: String,
+    /// What moves it, in words.
+    pub kind: &'static str,
+    /// What it runs into things with.
+    pub body: Vec<Part>,
+    /// Its settings.
+    pub facts: Vec<Fact>,
+    /// The way that the script takes it, if nobody else drives it. It is empty
+    /// until it is found.
+    pub route: Vec<[f64; 3]>,
+    /// Where it is on that way as each of its orders comes.
+    pub marks: Vec<[f64; 3]>,
+}
+
+/// A sensor.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Sensor {
+    /// Its name on its robot.
+    pub name: String,
+    /// The robot that it is on, by its place in the list.
+    pub robot: usize,
+    /// What it is, in words.
+    pub kind: &'static str,
+    /// How many readings it gives a second. That is a rate that fits the
+    /// steps, which can be up to 5% off the one in the file.
+    pub hz: f64,
+    /// Where it is on the robot.
+    pub at: [f64; 7],
+    /// Its settings.
+    pub facts: Vec<Fact>,
+}
+
+/// A line of the script.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Line {
+    /// When, in seconds since the start.
+    pub time: f64,
+    /// For which robot, by its place in the list.
+    pub robot: usize,
+    /// What it is told, in words.
+    pub order: String,
+}
+
+/// Something that has to be true for the run to pass.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Condition {
+    /// Its name.
+    pub name: String,
+    /// What is counted or measured, as the words after the number.
+    pub unit: String,
+    /// The highest value that is within the limit.
+    pub at_most: Option<f64>,
+    /// The lowest one.
+    pub at_least: Option<f64>,
+    /// Which moment counts: `at_end`, `always` or `once`.
+    pub when: When,
+}
+
+impl Stage {
+    /// What stands still in this run, which has made no step yet. The scripted
+    /// route is not in it before [`goes`](Self::goes).
+    pub(crate) fn new(name: &str, run: &Run) -> Result<Self> {
+        let scenario = run.scenario();
+        let clock = run.simulation().clock();
+        let bounds = reach(run);
+        let origin = origin_near(&nalgebra::center(&bounds[0], &bounds[1]));
+        let place = |at: Transform3| placed(&at, &origin);
+        let fixed = |at: Transform3| placed(&at, &Point3::origin());
+        let part = |spec: &SolidSpec, place: &dyn Fn(Transform3) -> [f64; 7]| Part {
+            shape: spec.shape,
+            at: place(spec.at.transform()),
+        };
+
+        let specs = &scenario.robots;
+        let robots = specs.iter().map(|spec| {
+            let (kind, facts) = fact::robot(&spec.model);
+            Robot {
+                name: spec.name.clone(),
+                kind,
+                body: vec![part(&spec.body, &fixed)],
+                facts,
+                route: Vec::new(),
+                marks: Vec::new(),
+            }
+        });
+        let sensors = specs.iter().enumerate().flat_map(|(robot, spec)| {
+            spec.sensors.iter().map(move |sensor| {
+                let (kind, facts) = fact::sensor(sensor);
+                let every = clock.step() * clock.steps_between(sensor.hz)?;
+                Ok(Sensor {
+                    name: sensor.name.clone(),
+                    robot,
+                    kind,
+                    hz: 1.0 / every.as_secs::<f64>(),
+                    at: fixed(sensor.at.transform()),
+                    facts,
+                })
+            })
+        });
+        let mut script: Vec<_> = (scenario.script.iter())
+            .map(|cue| Line {
+                time: cue.time.as_secs(),
+                robot: specs
+                    .iter()
+                    .position(|spec| spec.name == cue.robot)
+                    .expect("a run refuses a script with an unknown robot"),
+                order: fact::order(&cue.order),
+            })
+            .collect();
+        script.sort_by(|one, other| one.time.total_cmp(&other.time));
+        let checks = scenario.pass.iter().map(|check| Condition {
+            name: check.name.clone(),
+            unit: match &check.measure {
+                Measure::Distance { .. } => "m away".to_owned(),
+                Measure::Collisions { .. } => "collisions".to_owned(),
+                Measure::Note(name) => name.clone(),
+                other => format!("{other:?}"),
+            },
+            at_most: check.at_most,
+            at_least: check.at_least,
+            when: check.when,
+        });
+
+        let mut stage = Self {
+            name: name.to_owned(),
+            seed: scenario.seed.to_string(),
+            step: clock.step().as_secs(),
+            duration: scenario.duration.as_secs(),
+            speeds: Live::SPEEDS,
+            origin: origin.coords.into(),
+            bounds: Default::default(),
+            size: Default::default(),
+            middle: Default::default(),
+            solids: (scenario.world.solids.iter())
+                .map(|spec| part(spec, &place))
+                .collect(),
+            robots: robots.collect(),
+            sensors: sensors.collect::<Result<_>>()?,
+            script,
+            checks: checks.collect(),
+        };
+        stage.holds(bounds);
+        Ok(stage)
+    }
+
+    /// Takes the scripted route, and makes room for it.
+    pub(crate) fn goes(&mut self, ways: &Ways) {
+        let origin = Point3::from(self.origin);
+        let near = |points: &[Point3<f64>]| -> Vec<[f64; 3]> {
+            points.iter().map(|point| (point - origin).into()).collect()
+        };
+        let ways_of_robots = ways.trails.iter().zip(&ways.marks);
+        for (robot, (trail, marks)) in self.robots.iter_mut().zip(ways_of_robots) {
+            (robot.route, robot.marks) = (near(trail.points()), near(marks));
+        }
+        let bounds = (self.bounds).map(|corner| origin + Vector3::from(corner));
+        let points = ways.trails.iter().flat_map(Trail::points);
+        self.holds(points.fold(bounds, |bounds, point| around(bounds, [*point; 2])));
+    }
+
+    /// Notes how far all reaches, by its corners in the world.
+    fn holds(&mut self, [from, to]: [Point3<f64>; 2]) {
+        let origin = Point3::from(self.origin);
+        self.bounds = [(from - origin).into(), (to - origin).into()];
+        self.size = (to - from).into();
+        let middle = nalgebra::center(&from, &to);
+        self.middle = [middle.x, middle.y];
+    }
+}
+
+/// The place to measure a scene from that lies around `middle`: a whole
+/// number of kilometres, so the lines of a grid stay where they are.
+fn origin_near(middle: &Point3<f64>) -> Point3<f64> {
+    middle.map(|along| (along / 1_000.0).round() * 1_000.0)
+}
+
+/// A pose as seven numbers, from the origin.
+pub(crate) fn placed(at: &Transform3, origin: &Point3<f64>) -> [f64; 7] {
+    let [x, y, z] = (at.translation - origin.coords).into();
+    // nalgebra keeps a quaternion as x, y, z, w, and so does three.js.
+    let [i, j, k, w] = at.rotation.coords.into();
+    [x, y, z, i, j, k, w]
+}
+
+/// The corners of the box that holds every solid, and every robot where it is.
+fn reach(run: &Run) -> [Point3<f64>; 2] {
+    let scenario = run.scenario();
+    let bodies = watch::poses(run)
+        .zip(&scenario.robots)
+        .map(|(pose, spec)| Solid {
+            shape: spec.body.shape,
+            at: pose * spec.body.at.transform(),
+        });
+    let solids = scenario.world.solids.iter().map(SolidSpec::solid);
+    let boxes = solids.chain(bodies).map(|solid| {
+        let axes = [Vector3::x(), Vector3::y(), Vector3::z()];
+        let half = Vector3::from(axes.map(|axis| solid.extent(&axis)));
+        let middle = Point3::from(solid.at.translation);
+        [middle - half, middle + half]
+    });
+    boxes.reduce(around).unwrap_or_default()
+}
+
+/// The corners of the box around two.
+fn around([from, to]: [Point3<f64>; 2], [other, end]: [Point3<f64>; 2]) -> [Point3<f64>; 2] {
+    [
+        from.coords.zip_map(&other.coords, Float::smaller).into(),
+        to.coords.zip_map(&end.coords, Float::larger).into(),
+    ]
+}

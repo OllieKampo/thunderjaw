@@ -99,6 +99,21 @@ pub struct CheckResult<T: Float = f64> {
     pub decided_by: Option<Measured<T>>,
 }
 
+/// How a [`Check`] stands while its run still goes on, for somebody who
+/// watches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Standing {
+    /// What is still to come decides it.
+    Open,
+    /// It holds so far, and what is still to come can only spoil it.
+    SoFar,
+    /// It is met, whatever comes.
+    Passed,
+    /// It is not met, whatever comes.
+    Failed,
+}
+
 /// A value that decided a [`Check`].
 ///
 /// If several are equally good or bad, it is the first of them.
@@ -134,26 +149,33 @@ impl<T: Float> fmt::Display for Verdict<T> {
     }
 }
 
-impl<T: Float> fmt::Display for CheckResult<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let passed = if self.passed { "pass" } else { "FAIL" };
-        write!(f, "{passed}  {}: ", self.name)?;
+impl<T: Float> CheckResult<T> {
+    /// What decided it, in words: `0.0034 at 8.094 s, with 0.0066 to spare`.
+    /// This is its line without the name.
+    pub fn reason(&self) -> String {
         let Some(Measured {
             value,
             margin,
             time,
         }) = self.decided_by
         else {
-            return write!(f, "never measured");
+            return "never measured".to_owned();
         };
         let seconds = (time - Time::ZERO).as_secs::<f64>();
-        write!(f, "{} at {seconds} s", rounded(value.to_f64()))?;
+        let value = format!("{} at {seconds} s", rounded(value.to_f64()));
         match margin.to_f64() {
             // It is not a number, or so large that it has no end.
-            margin if !margin.is_finite() => Ok(()),
-            margin if margin < 0.0 => write!(f, ", which is {} too far", rounded(-margin)),
-            margin => write!(f, ", with {} to spare", rounded(margin)),
+            margin if !margin.is_finite() => value,
+            margin if margin < 0.0 => format!("{value}, which is {} too far", rounded(-margin)),
+            margin => format!("{value}, with {} to spare", rounded(margin)),
         }
+    }
+}
+
+impl<T: Float> fmt::Display for CheckResult<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let passed = if self.passed { "pass" } else { "FAIL" };
+        write!(f, "{passed}  {}: {}", self.name, self.reason())
     }
 }
 
@@ -300,16 +322,44 @@ impl<T: Float> Judge<T> {
     pub(crate) fn verdict(&self) -> Verdict<T> {
         let results = self.0.iter().map(|watched| CheckResult {
             name: watched.check.name.clone(),
-            passed: (watched.decided_by).is_some_and(|measured| measured.margin >= T::zero()),
+            passed: watched.passes(),
             decided_by: watched.decided_by,
         });
         Verdict {
             results: results.collect(),
         }
     }
+
+    /// How each check stands while there is more to come.
+    pub(crate) fn standings(&self) -> impl Iterator<Item = Standing> {
+        self.0.iter().map(Watched::stands)
+    }
 }
 
 impl<T: Float> Watched<T> {
+    fn passes(&self) -> bool {
+        (self.decided_by).is_some_and(|measured| measured.margin >= T::zero())
+    }
+
+    fn stands(&self) -> Standing {
+        // A count only goes up. So one beyond its limit never comes back, and
+        // one that is high enough stays so.
+        let is_count = matches!(self.check.measure, Measure::Collisions { .. });
+        let count = T::lit(f64::from(self.collisions));
+        let is_beyond = is_count && self.check.at_most.is_some_and(|most| count > most);
+        let is_safe = is_count && self.check.at_most.is_none();
+        match (self.check.when, self.passes()) {
+            _ if self.decided_by.is_none() => Standing::Open,
+            (When::Once, true) => Standing::Passed,
+            (When::Always, false) => Standing::Failed,
+            (When::AtEnd | When::Once, false) if is_beyond => Standing::Failed,
+            (When::AtEnd | When::Always, true) if is_safe => Standing::Passed,
+            (When::Always, true) => Standing::SoFar,
+            (When::AtEnd, true) if is_count => Standing::SoFar,
+            (When::AtEnd, _) | (When::Once, false) => Standing::Open,
+        }
+    }
+
     fn measured(&mut self, value: T, time: Time) {
         let margin = self.check.margin(value);
         let decides = match (self.check.when, &self.decided_by) {
@@ -329,7 +379,7 @@ impl<T: Float> Watched<T> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CheckResult, Measured, Verdict, rounded};
+    use super::{Check, CheckResult, Measure, Measured, Standing, Verdict, Watched, When, rounded};
     use thunderjaw_core::Time;
 
     #[test]
@@ -380,5 +430,105 @@ FAIL  is heard: never measured";
         let results = Vec::new();
         let wanted = "nothing was checked, so it did not pass";
         assert_eq!(Verdict::<f64> { results }.to_string(), wanted);
+    }
+
+    /// Every way that up to `steps` more values can go on after `last`. A
+    /// count only goes up.
+    fn futures(last: f64, is_count: bool, steps: usize) -> Vec<Vec<f64>> {
+        if steps == 0 {
+            return vec![vec![]];
+        }
+        let next = (0..5)
+            .map(f64::from)
+            .filter(|next| !is_count || *next >= last);
+        let all = next.flat_map(|next| {
+            let rest = futures(next, is_count, steps - 1).into_iter();
+            rest.map(move |rest| [vec![next], rest].concat())
+        });
+        all.collect()
+    }
+
+    /// By what the words mean: with everything tried that can still come.
+    #[test]
+    fn a_standing_is_decided_when_nothing_to_come_changes_it() {
+        let after = |check: &Check, values: &[f64]| {
+            let mut watched = Watched {
+                check: check.clone(),
+                robot: None,
+                collisions: 0,
+                decided_by: None,
+            };
+            for value in values {
+                watched.collisions = *value as u32;
+                watched.measured(*value, Time::ZERO);
+            }
+            watched
+        };
+        let limits = [None, Some(1.0), Some(2.0), Some(3.0)];
+        let limits = limits
+            .iter()
+            .flat_map(|least| limits.map(|most| (*least, most)));
+        let limits: Vec<_> = limits
+            .filter(|(least, most)| (*least, *most) != (None, None))
+            .filter(|(least, most)| most.is_none_or(|most| least.is_none_or(|least| least <= most)))
+            .collect();
+        let robot = || "rover".to_owned();
+        let mut seen = Vec::new();
+        for measure in [
+            Measure::Collisions { robot: robot() },
+            Measure::Note(robot()),
+        ] {
+            let is_count = matches!(measure, Measure::Collisions { .. });
+            for (when, (at_least, at_most)) in [When::AtEnd, When::Always, When::Once]
+                .iter()
+                .flat_map(|when| limits.iter().map(move |limits| (*when, *limits)))
+            {
+                let check = Check {
+                    at_least,
+                    at_most,
+                    when,
+                    ..Check::new("it", measure.clone())
+                };
+                assert_eq!(after(&check, &[]).stands(), Standing::Open);
+                for values in [1, 2]
+                    .iter()
+                    .flat_map(|steps| futures(0.0, is_count, *steps))
+                {
+                    let last = values[values.len() - 1];
+                    let ends = futures(last, is_count, 2);
+                    let ends = ends.iter().map(|more| {
+                        let all = [&values[..], more].concat();
+                        after(&check, &all).passes()
+                    });
+                    let ends: Vec<_> = ends.collect();
+                    let now = after(&check, &values);
+                    let wanted = match (ends.contains(&true), ends.contains(&false)) {
+                        (true, false) => vec![Standing::Passed],
+                        (false, _) => vec![Standing::Failed],
+                        (true, true) if now.passes() => vec![Standing::SoFar, Standing::Open],
+                        (true, true) => vec![Standing::Open],
+                    };
+                    let stands = now.stands();
+                    assert!(
+                        wanted.contains(&stands),
+                        "{stands:?}: {check:?}, {values:?}"
+                    );
+                    // A number can come back within its limits, and then only
+                    // the last one counts.
+                    if stands == Standing::Open && now.passes() {
+                        assert!(!is_count && when == When::AtEnd);
+                    }
+                    seen.push(stands);
+                }
+            }
+        }
+        for stands in [
+            Standing::Open,
+            Standing::SoFar,
+            Standing::Passed,
+            Standing::Failed,
+        ] {
+            assert!(seen.contains(&stands));
+        }
     }
 }

@@ -9,7 +9,7 @@ use thunderjaw_core::{
 };
 use thunderjaw_sim::{
     At, Check, DiffDrive, Error, Faults, Lidar2, Measure, Omni, Result, Run, Scenario, Scene,
-    Sensor, Verdict, WheelOdometry, When,
+    Sensor, Standing, Verdict, WheelOdometry, When,
 };
 
 fn at<T: Float>(x: f64, y: f64, yaw: f64) -> At<T> {
@@ -60,6 +60,7 @@ fn told<T: Float>(run: &mut Run<T>) -> Vec<(i64, RobotId, Action<T>)> {
         let begins = run.simulation().clock().now().as_nanos() / 1_000_000;
         let report = run.step().expect("nothing goes wrong");
         all.extend((report.orders.iter()).map(|(robot, order)| (begins, *robot, *order)));
+        assert_eq!(run.orders_given(), all.len());
     }
     all
 }
@@ -416,6 +417,14 @@ fn distances_and_collisions_are_those_of_the_truth() {
         }
         assert_eq!(hits, [3, 1]);
         let verdict = run.verdict();
+        for (stands, result) in run.standings().iter().zip(&verdict.results) {
+            // After the end, nothing is open any more.
+            let wanted = match result.passed {
+                true => Standing::Passed,
+                false => Standing::Failed,
+            };
+            assert_eq!(*stands, wanted, "{result}");
+        }
         let decided = |place: usize| {
             let result = &verdict.results[place];
             let measured = result.decided_by.expect("it was measured");
